@@ -835,14 +835,6 @@ export default {
     aus: "Australia",
     sa: "South America",
   },
-  power: {
-    title: "Power distribution",
-    hint: "Drag the dot · tap a corner · hold for maximum · tap the middle to reset",
-    weapons: "Weapons {n}",
-    engines: "Engines {n}",
-    shields: "Shields {n}",
-    lastSet: "Last set",
-  },
   missiles: {
     armedLastSet: "armed · last set",
     armed: "{n} armed",
@@ -1876,12 +1868,6 @@ export default {
       week: "Last 7 days",
       month: "Last 30 days",
       year: "Last 12 months",
-    },
-    status: {
-      active: "Not finished",
-      complete: "Completed",
-      failed: "Failed",
-      withdrawn: "Withdrawn",
     },
     what: {
       down: "Downed",

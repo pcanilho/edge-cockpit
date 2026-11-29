@@ -416,7 +416,7 @@ async function fire(k, node) {
 }
 
 // Readouts that follow what you press, since the game doesn't report them.
-const local = { speed: 50, laser: 50, spacing: 50, beam: 50, missiles: 2, pips: [4, 4, 4], navmode: 0 };
+const local = { speed: 50, laser: 50, spacing: 50, beam: 50, missiles: 2, navmode: 0 };
 function after(k) {
   if (k.label === 'Missiles +') local.missiles = Math.min(8, local.missiles + 1);
   else if (k.label === 'Missiles reset') local.missiles = 1;
@@ -2009,7 +2009,6 @@ function dayTime(iso) {
 }
 const dayOnly = iso => dayTime(iso).replace(/ \d\d:\d\d$/, '');
 const RANGE_TEXT = group('hist.range');
-const STATUS_TEXT = group('hist.status');
 const GROUP_TEXT = group('hist.group');
 const WHAT_TEXT = group('hist.what');
 const H = group('hist.col');

@@ -1,7 +1,7 @@
 // Your own pages: the format and the rules every control keeps.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cleanPage, cleanItem, refuse, refuseItem, unset, switchable, isDanger, duplicate, blank, lefts, pageForShip, WIDTHS, SPACE, GRID } from '../ui/lib/custom.js';
+import { cleanPage, cleanItem, refuse, refuseItem, unset, isDanger, duplicate, blank, lefts, pageForShip, WIDTHS, SPACE, GRID } from '../ui/lib/custom.js';
 
 const K = (label, o = {}) => [label, { label, action: o.action || label.toLowerCase().replace(/ /g, '_'), ...o }];
 const keys = new Map([K('Lights on'), K('Lights off'), K('Lights'), K('Ping'), K('Shields'), K('Eject', { action: 'v_eject', role: 'critical' }),
@@ -11,7 +11,6 @@ test('a switch only takes an action with set-on and set-off binds', () => {
   assert.equal(refuse('switch', 'Lights', keys), '');
   assert.match(refuse('switch', 'Shields', keys), /set-on/);
   assert.match(refuse('onoffkey', 'Ping', keys), /set-on/);
-  assert.deepEqual(switchable(keys), ['Lights']);
 });
 
 test('keys that end a flight or dump cargo only go behind a guard or a slide', () => {

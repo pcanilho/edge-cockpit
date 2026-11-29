@@ -110,16 +110,6 @@ export function unset(it) {
   return !it.key;
 }
 
-/** Keys a switch can take: the bases with both a set-on and a set-off key. */
-export function switchable(keys) {
-  const out = [];
-  for (const label of keys.keys()) {
-    const m = /^(.*) on$/i.exec(label);
-    if (m && keys.has(`${m[1]} off`)) out.push(m[1]);
-  }
-  return out.sort();
-}
-
 const snap = v => Math.round(v / GRID) * GRID;
 const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
 const str = (v, max = 60) => (typeof v === 'string' ? v.slice(0, max) : '');
