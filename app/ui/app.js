@@ -27,7 +27,7 @@ import { reportText, issueBody } from './lib/report.js';
 import * as history from './lib/history.js';
 import * as sig from './signature.js';
 import { tally as tallyFinds } from './lib/signature.js';
-import { tr, trn, trf, group, applyDom } from './lib/i18n.js';
+import { tr, trn, trf, group, applyDom, DATES, NUMS } from './lib/i18n.js';
 
 // The page's own text, from the strings table, before anything reads it.
 applyDom();
@@ -188,7 +188,7 @@ async function reloadBinds() {
 // When a game update (or a deleted USER folder) wipes the player's binds, Keybinds says so
 // and Restore puts the newest copy back in the game's Control Profiles.
 let backups = null;
-const when = s => new Date(s * 1000).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const when = s => new Date(s * 1000).toLocaleString(DATES, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 async function paintBackups() {
   backups = await bridge.bindsBackups().catch(() => null);
   const newest = backups?.copies?.[0];
@@ -1440,6 +1440,14 @@ document.querySelectorAll('#plates-seg button').forEach(b => controls.pressable(
   setOpt('plates', on ? opts.plates.filter(x => x !== v) : SHIP_PLATES.filter(x => x === v || opts.plates.includes(x)));
 } }));
 document.querySelectorAll('#size-seg button').forEach(b => controls.pressable(b, { up: () => { tick('toggle'); setOpt('size', b.dataset.v); } }));
+// Language: every word is looked up as the modules load, so a new one takes a reload.
+{
+  const want = store.get('lang', 'auto');
+  document.querySelectorAll('#lang-seg button').forEach(b => {
+    b.classList.toggle('cur', b.dataset.v === want);
+    controls.pressable(b, { up: () => { if (b.dataset.v === store.get('lang', 'auto')) return; tick('toggle'); store.set('lang', b.dataset.v); location.reload(); } });
+  });
+}
 function paintScreenOpts() {
   document.querySelectorAll('#plates-seg button').forEach(b => b.classList.toggle('cur', opts.plates.includes(b.dataset.v)));
   document.querySelectorAll('#size-seg button').forEach(b => b.classList.toggle('cur', b.dataset.v === opts.size));
@@ -1712,7 +1720,7 @@ const LEGEND = [
   ['<div class="well key fam-wpn"><div class="cap"><span class="lg">Fire</span><svg class="ring-h" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><circle class="f" cx="8" cy="8" r="6" pathLength="1"/></svg></div></div>', tr('legend.hold'), tr('legend.holdNote')],
   [`<div class="well key fam-wpn"><div class="cap"><span class="lg">Decoy</span><span class="tg">${tr('keys.tag.long')}</span></div></div>`, tr('legend.long'), tr('legend.longNote')],
   ['<div class="well key fam-sys cut"><div class="cap"><span class="lg">Flight ready</span><span class="notch"></span></div></div>', tr('legend.macro'), tr('legend.macroNote')],
-  [`<div class="well pair fam-flt"><div class="cap half a"><span class="lg">${tr('common.on')}</span><span class="led"></span></div><div class="cap half b"><span class="lg">${tr('common.off')}</span><span class="led"></span></div></div>`, tr('legend.pair'), tr('legend.pairNote'), tr('legend.pairLive')],
+  [`<div class="well pair fam-flt"><div class="cap half a"><span class="lg">${tr('keys.pairOn')}</span><span class="led"></span></div><div class="cap half b"><span class="lg">${tr('keys.pairOff')}</span><span class="led"></span></div></div>`, tr('legend.pair'), tr('legend.pairNote'), tr('legend.pairLive')],
   [`<div class="well key fam-flt"><div class="cap glamp glamp-on"><span class="lg">G-safe</span><span class="lv"></span><span class="lvt">${tr('common.on')}</span></div></div>`, tr('legend.lamp'), tr('legend.lampNote'), null, true],
   [`<div class="well key fam-emg"><div class="cap"><span class="lg">Self destruct</span><span class="tg">${tr('keys.tag.guard')}</span></div></div>`, tr('legend.guard'), tr('legend.guardNote')],
   [`<div class="guard"><div class="cover"><span class="hinge"></span><span>${tr('keys.liftCover')}</span></div></div>`, tr('legend.cover'), tr('legend.coverNote')],
@@ -2014,7 +2022,7 @@ function fitMakerName() {
 // ---------- the Log page: what the game log said this session ----------
 /** Minutes played, as the Log page shows them: 1 h 05, 42 min. */
 const played = m => (m >= 60 ? tr('log.hours', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }) : tr('recap.mins', { m }));
-const hhmm = ts => ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+const hhmm = ts => ts ? new Date(ts).toLocaleTimeString(DATES, { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 const shipLabel = m => lookup(shipsDb.ships, overrides.ships, m)?.name || shipName(m);
 const lastRow = kind => logRows.find(r => r.kind === kind);
 // ---------- history: each session's log, kept by the app so it outlives the game's backups ----------
@@ -2084,12 +2092,12 @@ function noteBalance() {
 }
 
 const span = played;
-const aUEC = n => Math.round(n).toLocaleString('en-US');
+const aUEC = n => Math.round(n).toLocaleString(NUMS);
 const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${aUEC(Math.abs(n))}`;
 function dayTime(iso) {
   const d = new Date(iso), now = new Date(), days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86_400_000);
-  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  return tr('log.day', { day: days === 0 ? tr('log.today') : days === 1 ? tr('log.yesterday') : d.toLocaleDateString([], days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' }), time: t });
+  const t = d.toLocaleTimeString(DATES, { hour: '2-digit', minute: '2-digit', hour12: false });
+  return tr('log.day', { day: days === 0 ? tr('log.today') : days === 1 ? tr('log.yesterday') : d.toLocaleDateString(DATES, days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' }), time: t });
 }
 const dayOnly = iso => dayTime(iso).replace(/ \d\d:\d\d$/, '');
 const RANGE_TEXT = group('hist.range');
@@ -2203,7 +2211,7 @@ function paintFinds() {
   const all = tallyFinds(sig.finds(), range, Date.now());
   $('lg-prange').innerHTML = ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join('');
   $('lg-people-note').innerHTML = `<span>${tr('finds.note')}</span>`;
-  const day = t => { const d = new Date(t); return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hhmm(t)}`; };
+  const day = t => { const d = new Date(t); return `${d.toLocaleDateString(DATES, { day: 'numeric', month: 'short' })} ${hhmm(t)}`; };
   const rows = all.slice(0, PEOPLE_ROWS).map(f => `<tr><td><b>${esc(f.name)}</b><small>${tr(`sig.kind.${f.kind}`)}</small></td><td>${f.place ? esc(f.place) : `<i>${tr('finds.noPlace')}</i>`}</td><td class="n">${f.scans}</td><td class="n">${f.rocks}</td><td>${day(f.last)}</td></tr>`).join('');
   $('lg-finds').innerHTML = `<tr><th>${tr('finds.col.rock')}</th><th>${tr('finds.col.where')}</th><th class="n">${tr('finds.col.scans')}</th><th class="n">${tr('finds.col.rocks')}</th><th>${tr('finds.col.last')}</th></tr>`
     + (rows || `<tr><td class="empty" colspan="5">${tr('finds.empty')}</td></tr>`);
@@ -2218,7 +2226,7 @@ function paintPeople() {
   const day = iso => {
     if (!iso) return '';
     const d = new Date(iso), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
-    return tr('people.when', { day: days === 0 ? tr('people.today') : days === 1 ? tr('people.yesterday') : d.toLocaleDateString([], { day: 'numeric', month: 'short' }), time: hhmm(iso) });
+    return tr('people.when', { day: days === 0 ? tr('people.today') : days === 1 ? tr('people.yesterday') : d.toLocaleDateString(DATES, { day: 'numeric', month: 'short' }), time: hhmm(iso) });
   };
   $('lg-people-note').innerHTML = (all.length ? `<span>${trn(`people.note.${v.range}`, all.length)}</span>` : '')
     + (pages > 1 ? `<span class="pager hpg"><button class="pg" data-pp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-pp="1" aria-label="${tr('wd.next')}">›</button></span>` : '');
@@ -2544,7 +2552,7 @@ function startPhone() {
 
 // ---------- clock and scale ----------
 function clock() {
-  $('clock').textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  $('clock').textContent = new Date().toLocaleTimeString(DATES, { hour: '2-digit', minute: '2-digit', hour12: false });
   if (opts.night === 'auto') paintNight();
   paintPatch();
   world.paint();

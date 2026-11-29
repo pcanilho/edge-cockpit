@@ -1037,6 +1037,11 @@ label.hx input { position: absolute; visibility: hidden; pointer-events: none; }
 .plist .opt { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 12px 16px; height: auto; min-height: 0; padding-block: 14px; flex: none; }
 .plist .opt .seg.which { grid-column: 1 / -1; grid-row: 2; display: flex; }
 .plist .opt .seg.which button { flex: 1 1 auto; padding: 0 4px; letter-spacing: .1em; }
+/* Portuguese words run longer: the device rows close up their spacing instead of cutting a word. */
+/* Tags like LONGO, LANG sit beside a translated label: a little less spacing keeps them clear. */
+html:not([lang=en]) .cap .tg { letter-spacing: .08em; }
+:lang(pt) .plist .opt .seg.which button { padding: 0 2px; letter-spacing: .02em; }
+:lang(pt) .plist .opt .seg.mode button { letter-spacing: .04em; }
 .plist .opt .seg.mode { grid-column: 3; grid-row: 1; }
 .plist .opt .forget { grid-column: 4; grid-row: 1; height: 56px; }
 .plist .ico { width: 34px; height: 34px; color: var(--accent); }

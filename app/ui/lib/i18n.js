@@ -6,7 +6,19 @@
 // so a language must be chosen before the modules load.
 import en from '../locales/en.js';
 
-export const LANG = 'en';
+/** Languages the console speaks, by tag, with their own name for the picker. */
+export const LANGS = { en: 'English', 'pt-PT': 'Português' };
+/** The language picked in Settings ('auto' or missing follows Windows), read once before anything is drawn. */
+function pick() {
+  let want = 'auto';
+  try { want = JSON.parse(localStorage.getItem('xfd-lang')) || 'auto'; } catch { /* no storage: auto */ }
+  if (want in LANGS) return want;
+  const sys = (globalThis.navigator?.languages || []).map(l => l.toLowerCase());
+  return sys.some(l => l === 'pt-pt' || l === 'pt') ? 'pt-PT' : 'en';
+}
+export const LANG = pick();
+/** Locales for numbers and dates: English keeps 1,234 and the system's own date format, as before. */
+export const NUMS = LANG === 'en' ? 'en-US' : LANG, DATES = LANG === 'en' ? [] : LANG;
 const PLURALS = new Set(['zero', 'one', 'two', 'few', 'many', 'other']);
 const rules = new Intl.PluralRules(LANG), ordinals = new Intl.PluralRules(LANG, { type: 'ordinal' });
 
@@ -20,7 +32,9 @@ function flatten(o, pre = '', out = new Map()) {
   }
   return out;
 }
+// English underneath, so a key the other language lacks still shows words, never a key name.
 const table = flatten(en);
+if (LANG !== 'en') flatten((await import(`../locales/${LANG}.js`)).default, '', table);
 
 /** Every key in the table (for the tests). */
 export const keys = () => [...table.keys()];
@@ -96,5 +110,6 @@ export function applyDom(root = document) {
   for (const el of root.querySelectorAll('[data-i18n-aria-label]')) el.setAttribute('aria-label', tr(el.dataset.i18nAriaLabel));
   for (const el of root.querySelectorAll('[data-i18n-title]')) el.setAttribute('title', tr(el.dataset.i18nTitle));
   // Words the stylesheet draws (content: var(--t-name)) come from the css.* keys.
+  if (root === document) document.documentElement.lang = LANG;
   if (root === document) for (const [k, v] of Object.entries(group('css'))) document.documentElement.style.setProperty(`--t-${k}`, JSON.stringify(v));
 }
