@@ -802,7 +802,7 @@ pub fn grab_scan_strip() -> Option<(crate::scan::Img, i32, i32)> {
                 let ok = BitBlt(mem, 0, 0, sw, sh, Some(screen), origin.x + x, origin.y + y, SRCCOPY).is_ok();
                 let img = ok.then(|| {
                     let raw = std::slice::from_raw_parts(bits as *const u8, (sw * sh * 4) as usize);
-                    let px = raw.chunks_exact(4).map(|p| [p[2], p[1], p[0]]).collect();
+                    let px = raw.as_chunks::<4>().0.iter().map(|p| [p[2], p[1], p[0]]).collect();
                     crate::scan::Img { w: sw as usize, h: sh as usize, px }
                 });
                 SelectObject(mem, old);
