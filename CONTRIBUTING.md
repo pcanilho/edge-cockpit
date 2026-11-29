@@ -17,7 +17,7 @@ Issues get a first reply within 14 days.
 2. Run the checks below before you push.
 3. Open the pull request against `main` and describe what changed and how you tested it. Pull requests are reviewed, must pass every required check, and are squash-merged.
 
-By contributing you agree that your work is released under the [MIT License](LICENSE).
+By contributing you agree that your work is released under [GPL-3.0-or-later](LICENSE).
 
 ## Requirements for a change
 
