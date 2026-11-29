@@ -310,7 +310,9 @@ test('every log pattern gets past the Rust line filter', async () => {
     partyMember: N('Party NovaRider connected.: '), partyInvite: N('NovaRider Party Invite Received: Accept Invitation?: '),
     partyQt: N('NovaRider has started to QT to your current location: '), partyCalib: N('Quantum Travel Calibration Started By NovaRider: '),
     partyIn: N('You have joined party: '),
-    partyLeader: N('New Party Leader NovaRider is now party leader.: '), partyDeclined: N('Invitation Declined NovaRider has declined: '),
+    partyLeader: N('New Party Leader NovaRider is now party leader.: '), partyMembers: N('New Member Joined NovaRider has joined the party.: '),
+    partyLaunch: N('Initiated by NovaRider Party Launching: Join Party In PU?: '), partyOf: N('You have joined NovaRider: '),
+    destroyed: "<Vehicle Destroyed> Vehicle 'ANVL_Asgard_9' [9] class 'ANVL_Asgard' (owner player [2], driver [0]) destroyed: reason [Combat] level [0] -> [2] flags [1] killer 'x' [3] authority [0]",
     crewJoined: N("New Member Joined NovaRider has joined channel 'Drake Cutlass Black : me'.: "), friend: N('Friend Added NovaRider: '),
     crimeBy: N('NovaRider committed Assault against you: '), paidBy: N('NovaRider has sent you: 25,000 aUEC: '), paidTo: N('You sent NovaRider: 25,000 aUEC: '),
   };
@@ -624,6 +626,20 @@ test('MPUV in a Polaris hangar: seat follows the ship you are in', () => {
     g = reduce(g, parseLine(line));
     assert.deepEqual([g.seated, g.ship], [seated, ship], line);
   }
+});
+
+test('4.10.200 Vehicle Destroyed: only your own ship counts as wrecked', () => {
+  const ME = '<AccountLoginCharacterStatus_Character> Character: createdAt 1 - updatedAt 1 - geid 2001 - accountId 1 - name pilot - state STATE_CURRENT';
+  const CREW = 'Added notification "You have joined channel \'Anvil Asgard : pilot\'.: " [4]';
+  const vd = (owner, to, killer) => `<2026-11-17T15:21:23.898Z> [Notice] <Vehicle Destroyed> Vehicle 'ANVL_Asgard_932957595142' [932957595142] class 'ANVL_Asgard' (owner player [${owner}], driver [0]) destroyed: reason [Combat] level [0] -> [${to}] flags [4066] killer '${killer}' [201000000002] authority [0] [Team_CGP4][Vehicle]`;
+  const run = lines => lines.map(parseLine).filter(Boolean).reduce(reduce, EMPTY);
+  assert.equal(run([ME, '<Context Establisher Done>', CREW, vd(9999, 2, 'Kaboos_Raider')]).wrecked, 0, 'another player\'s Asgard');
+  const s = run([ME, '<Context Establisher Done>', CREW, vd(2001, 1, 'Kaboos_Raider')]);
+  assert.equal(s.wrecked, 1);
+  assert.equal(s.wreckedBy, 'Kaboos_Raider');
+  const self = run([ME, '<Context Establisher Done>', CREW, vd(2001, 2, 'ANVL_Asgard_932957595142')]);
+  assert.equal(self.wrecked, 2);
+  assert.equal(self.wreckedBy, null, 'self-destruct names the ship itself');
 });
 
 // ---------- Log page history ----------

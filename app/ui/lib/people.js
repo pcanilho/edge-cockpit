@@ -9,7 +9,8 @@ export const KINDS = ['downed-you', 'hit-ship', 'crime', 'you-downed', 'party', 
 const LABEL = { 'downed-you': 'Downed you', 'hit-ship': 'Hit your ship', crime: 'Crime against you', 'you-downed': 'You downed them',
   party: 'Party', friend: 'Friend', crew: 'Same crew', aboard: 'Aboard their ship', paid: 'Money' };
 const PARTY = { online: 'Came online', offline: 'Went offline', invite: 'Sent you a party invite', qt: 'Jumped to you',
-  calibrating: 'Started a party jump', calibrated: 'Calibrated a party jump', leader: 'Became party leader', declined: 'Declined your party invite' };
+  calibrating: 'Started a party jump', calibrated: 'Calibrated a party jump', leader: 'Became party leader', 'member-joined': 'Joined your party',
+  'member-left': 'Left your party', launch: 'Launched the party into the verse', joined: 'You joined their party' };
 
 /** A player's handle, or null for NPCs, unknowns and you. */
 const player = (name, me) => {
@@ -98,7 +99,7 @@ export function lastText(last, ship = s => s) {
     case 'you-downed': return 'You downed them';
     case 'party': return PARTY[last.what] || 'Party';
     case 'aboard': return `You boarded their ${last.ship ? ship(last.ship) : 'ship'}`;
-    case 'crew': return `Joined the crew channel of the ${last.ship ? ship(last.ship) : 'ship'}`;
+    case 'crew': return `${last.left ? 'Left' : 'Joined'} the crew channel of the ${last.ship ? ship(last.ship) : 'ship'}`;
     case 'friend': return last.added ? 'Added as a friend' : 'Sent you a friend request';
     case 'crime': return `Committed ${last.crime} against you`;
     case 'paid': return last.to ? `You sent them ${last.amount} aUEC` : `Sent you ${last.amount} aUEC`;
