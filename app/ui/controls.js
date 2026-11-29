@@ -21,6 +21,8 @@ export function arc(cx, cy, r0, r1, a0, a1) {
 }
 const lbl = (k, label) => esc(label ?? k?.label ?? '');
 const keyOf = l => (typeof l === 'string' ? K.key(l) : l);
+/** Whether this ship carries the kit a key needs. */
+export const fitted = l => { const k = keyOf(l); return !!k && K.fitted(k); };
 // A switch's name from its ON key, so a page saved under a key's old name shows the new one.
 const pairName = kOn => kOn.label.replace(/ on$/, '');
 
@@ -66,6 +68,9 @@ export function plate(x, w, title, { cls = '' } = {}) {
 export const placard = (x, y, text, cls = '') => h(`<div class="placard ${cls}" style="left:${x}px;top:${y}px">${esc(text)}</div>`);
 export const label = (x, y, w, text, cls = '') => h(`<div class="lab ${cls}" style="left:${x}px;top:${y}px;width:${w}px">${esc(text)}</div>`);
 export const screen = (x, y, w, ht, html = '', cls = '') => h(`<div class="screen ${cls}" style="${box(x, y, w, ht)}">${html}</div>`);
+/** Six missile tubes. The game never says how many are armed, so they never fill; a press of
+ * a missile key sweeps them once (see missileSweep in app.js) to show the key went out. */
+export const missileRack = (x, y, w, ht) => screen(x, y, w, ht, `<div class="tubes">${'<i></i>'.repeat(6)}</div><div class="lab">${esc(tr('scenes.missileRack'))}</div>`, 'mrack');
 
 /** A blank cover where a ship has no such kit. The app may make it a spare slot that takes a key of your choice. */
 export const blank = (x, y, w, ht, r, hint = '') => h(`<div class="well blank" style="${box(x, y, w, ht)};${r ? `border-radius:${r}px` : ''}"><div class="cap"><span class="lg">${tr('keys.notFitted')}</span>${hint ? `<span class="st ${hint === '+' ? 'plus' : ''}">${esc(hint)}</span>` : ''}</div></div>`);

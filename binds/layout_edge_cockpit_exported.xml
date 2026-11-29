@@ -6,7 +6,7 @@
   </devices>
  </CustomisationUIHeader>
  <modifiers/>
- <!-- spare: rctrl+rbracket rctrl+lalt+np_add -->
+ <!-- spare: rctrl+lalt+np_add -->
  <!-- was: v_toggle_all_doorlocks rshift+f6 -->
  <!-- was: v_open_all_doors rctrl+rshift+f4 -->
  <!-- was: v_close_all_doors rctrl+rshift+f5 -->
@@ -501,6 +501,12 @@
   <!-- Lights off -->
   <action name="v_lights_off">
    <rebind input="kb1_rctrl+insert"/>
+  </action>
+ </actionmap>
+ <actionmap name="spaceship_missiles">
+  <!-- Arm fewer missiles -->
+  <action name="v_weapon_decrease_max_missiles">
+   <rebind input="kb1_rctrl+rbracket"/>
   </action>
  </actionmap>
  <actionmap name="spaceship_targeting">

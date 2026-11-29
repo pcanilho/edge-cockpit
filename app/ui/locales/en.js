@@ -844,6 +844,9 @@ export default {
     nav: "NAV",
     readyAndAtc: "Ready & ATC",
     resetArmed: "Reset armed",
+    armMore: "Arm more",
+    armFewer: "Arm fewer",
+    missileRack: "Missile rack",
     operatorMode: "Operator mode",
     op: {
       flight: "Flight",

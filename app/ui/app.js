@@ -70,7 +70,7 @@ const KEYS = new Keys();
   }
 })(layout);
 // Kit a ship may lack, and the keys that need it.
-const KIT_KEYS = { missiles: ['Arm more missiles', 'Reset armed missiles', 'Missile mode'], emp: ['EMP'], qed: ['QED'], tractor: ['Tractor rotate', 'Tractor detach', 'Beam closer', 'Beam farther'] };
+const KIT_KEYS = { missiles: ['Arm more missiles', 'Arm fewer missiles', 'Reset armed missiles', 'Missile mode'], emp: ['EMP'], qed: ['QED'], tractor: ['Tractor rotate', 'Tractor detach', 'Beam closer', 'Beam farther'] };
 
 // ---------- your pages (lib/custom.js) ----------
 // Kept in this console's storage; each one joins the main deck after the curated pages, so
@@ -298,7 +298,8 @@ function paintBindHealth() {
   $('binds-dot').hidden = !bad && !lost;
   return h;
 }
-const keyText = spec => (spec || '').split('+').map(p => ({ ralt: 'RAlt', lalt: 'LAlt', rctrl: 'RCtrl', lctrl: 'LCtrl', rshift: 'RShift', lshift: 'LShift', backspace: 'Bksp' }[p] || p.toUpperCase())).join(' ');
+const keyText = spec => (spec || '').split('+').map(p => ({ ralt: 'RAlt', lalt: 'LAlt', rctrl: 'RCtrl', lctrl: 'LCtrl', rshift: 'RShift', lshift: 'LShift', backspace: 'Bksp',
+  comma: ',', period: '.', slash: '/', backslash: '\\', semicolon: ';', apostrophe: "'", lbracket: '[', rbracket: ']', minus: '-', equals: '=' }[p] || p.toUpperCase())).join(' ');
 
 // ---------- sound ----------
 let audio;
@@ -374,6 +375,17 @@ function failed(err, k, node) {
   else toast(msg);
 }
 
+// A missile key sweeps the rack's tubes once: feedback that the key went out, not a count.
+function missileSweep(k) {
+  const m = /_(increase|decrease|reset)_max_missiles$/.exec(k.action || '');
+  if (!m) return;
+  for (const r of document.querySelectorAll('.mrack')) {
+    r.classList.remove('increase', 'decrease', 'reset');
+    void r.offsetWidth;  // restart the animation on a quick second press
+    r.classList.add(m[1]);
+  }
+}
+
 async function send(k, mode, ms, node) {
   if (K.dry) return true;  // the page editor's Try it: presses light up, nothing is sent
   // Through the game when it takes this action: no keybind or focus needed. Anything but
@@ -384,6 +396,7 @@ async function send(k, mode, ms, node) {
     if (r !== 'ok') refused = r;
     else lastPress = { label: k.label, via: 'ok' };
     if (r === 'ok') {
+      missileSweep(k);
       if (info.focused && /^spaceship|^vehicle/.test(k.actionmap || '')) { watch.shipKeys++; paintPatch(); }
       if (!$('sheet').hidden) paintLink();
       return true;
@@ -398,6 +411,7 @@ async function send(k, mode, ms, node) {
     if (i) await sleep(80);
     try { await bridge.sendKey(spec, mode, ms, opts.anywhere); } catch (e) { failed(e, k, node); return false; }
   }
+  if (mode !== 'up') missileSweep(k);
   if (mode !== 'up' && info.focused && /^spaceship|^vehicle/.test(k.actionmap || '')) { watch.shipKeys++; paintPatch(); }
   return true;
 }

@@ -64,6 +64,19 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: ro
   background: linear-gradient(115deg, #ffffff0a 0 28%, transparent 28.2%), repeating-linear-gradient(0deg, #0000 0 2px, #00000022 2px 3px); }
 .screen > * { position: absolute; }
 
+/* ---------- missile rack: never filled from a count; a missile key sweeps it once ---------- */
+.mrack .tubes { left: 0; right: 0; top: 10px; display: flex; justify-content: center; gap: 8px; }
+.mrack .tubes i { width: 10px; height: 32px; border-radius: 5px 5px 2px 2px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); }
+.mrack .lab { left: 0; right: 0; bottom: 9px; text-align: center; font: 600 10px/1.2 var(--hud); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+@keyframes tube { 30% { background: var(--accent); } }
+.mrack.increase .tubes i, .mrack.decrease .tubes i, .mrack.reset .tubes i { animation: tube .45s ease-out calc(var(--n) * 45ms); }
+.mrack.reset .tubes i { animation-delay: 0ms; }
+.mrack .tubes i:nth-child(1) { --n: 0; } .mrack .tubes i:nth-child(2) { --n: 1; } .mrack .tubes i:nth-child(3) { --n: 2; }
+.mrack .tubes i:nth-child(4) { --n: 3; } .mrack .tubes i:nth-child(5) { --n: 4; } .mrack .tubes i:nth-child(6) { --n: 5; }
+.mrack.decrease .tubes i { animation-delay: calc((5 - var(--n)) * 45ms); }
+@media (prefers-reduced-motion: reduce) { .mrack .tubes i { animation-duration: .2s !important; animation-delay: 0ms !important; } }
+
 /* ---------- wells and keycaps ---------- */
 .well { --r: 12px; border-radius: var(--r); background: #050607; box-shadow: inset 0 2px 6px #000, inset 0 -1px 0 #ffffff0d, 0 1px 0 #ffffff14; }
 .well > .cap { position: absolute; inset: 5px 5px 9px; }
