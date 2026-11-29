@@ -144,4 +144,4 @@ Ship roles: [Star Citizen Wiki API](https://api.star-citizen.wiki). Commodity pr
 
 ## License
 
-[MIT](LICENSE)
+Copyright (c) 2026 pcanilho. [GPL-3.0-or-later](LICENSE). Releases up to 0.11.6 were MIT.

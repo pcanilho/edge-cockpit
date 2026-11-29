@@ -57,7 +57,7 @@
         "installerHooks": "installer-hooks.nsh"
       }
     },
-    "copyright": "Copyright (c) 2026 pcanilho. MIT License.",
+    "copyright": "Copyright (c) 2026 pcanilho. GPL-3.0-or-later.",
     "createUpdaterArtifacts": false
   },
   "plugins": {
