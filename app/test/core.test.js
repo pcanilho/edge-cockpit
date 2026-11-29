@@ -184,6 +184,9 @@ test('tallies a session for the recap', async () => {
   assert.deepEqual(t.ships, ['MISC_Prospector']);
   assert.equal(t.routes, 1);
   assert.equal(t.missions, 1);
+  // For the history: 39 minutes in the Prospector's seat, and the contract with how it ended.
+  assert.deepEqual(t.seatMs, { MISC_Prospector: 39 * 60_000 });
+  assert.deepEqual(t.contracts.map(c => [c.title, c.status]), [['Kill them', 'complete']]);
 });
 
 test('alerts on CrimeStat, armistice and a disabled ship', async () => {
@@ -492,6 +495,31 @@ test('place unknown: best trades in the system; stock as reported', () => {
   assert.equal(W.stockText({ scu: 0, status: 0 }), null);
 });
 
+test('your ship: runs sized to the hold, the balance and the stock', () => {
+  const m = { ...MARKET, holds: { 'Drake Cutlass Black': 46, 'Aegis Gladius': 0 } };
+  assert.equal(W.holdOf(m, 'Drake Cutlass Black'), 46);
+  assert.equal(W.holdOf(m, 'drake cutlass-black'), 46);
+  assert.equal(W.holdOf(m, 'Aegis Gladius'), 0);
+  assert.equal(W.holdOf(m, 'Anvil Carrack'), null);
+  assert.equal(W.holdOf(MARKET, 'Drake Cutlass Black'), null);
+  assert.deepEqual(W.shipRoutes(m, 'Stanton', 0), []);
+  const full = W.shipRoutes(m, 'Stanton', 46);
+  assert.ok(full.length > 3);
+  for (const r of full) {
+    assert.notEqual(r.buy.place, r.sell.place);
+    assert.equal(r.run, r.load * r.profit);
+    assert.ok(r.load > 0 && r.load <= 46);
+    if (r.limit === 'hold') assert.equal(r.load, 46);
+    if (r.limit === 'stock') assert.equal(r.load, r.buy.scu);
+  }
+  assert.deepEqual(full.map(r => r.run), full.map(r => r.run).sort((a, b) => b - a));
+  // A balance that buys 10 SCU of the dearest load cuts it, and never below what it can pay for.
+  const poor = W.shipRoutes(m, 'Stanton', 46, 100_000);
+  for (const r of poor) assert.ok(r.load * r.buy.price <= 100_000);
+  assert.ok(poor.some(r => r.limit === 'balance'));
+  assert.deepEqual(W.shipRoutes(m, 'Stanton', 46, 0), []);
+});
+
 test('the hangar lift names the place', () => {
   const lift = (id, st = 'RaisingPlatform') => parseLine(`<2026-11-16T19:04:43.026Z> [Notice] <CSCLoadingPlatformManager::OnLoadingPlatformStateChanged> [Loading Platform] Loading Platform Manager [LoadingPlatformManager_ShipElevator_${id}] Platform state changed to ${st} [Team_CoreGameplayFeatures][Cargo]`);
   assert.deepEqual(lift('HangarMediumTop_Area18'), { type: 'lift', to: 'rising', place: 'Area18' });
@@ -612,4 +640,43 @@ test('4.10.200 Vehicle Destroyed: only your own ship counts as wrecked', () => {
   const self = run([ME, '<Context Establisher Done>', CREW, vd(2001, 2, 'ANVL_Asgard_932957595142')]);
   assert.equal(self.wrecked, 2);
   assert.equal(self.wreckedBy, null, 'self-destruct names the ship itself');
+});
+
+// ---------- Log page history ----------
+test('history: kept sessions, contracts, ships and balance changes', async () => {
+  const H = await import('../ui/lib/history.js');
+  const lines = readFileSync(new URL('./fixtures/game-4.10.filtered.log', import.meta.url), 'utf8').split('\n');
+  let h = H.load('not json');
+  assert.deepEqual(h, H.empty());
+  h = H.addLog(h, 'Game Build 1.log', lines);
+  assert.equal(h.logs['Game Build 1.log'].length, 1);
+  const s = h.logs['Game Build 1.log'][0];
+  assert.deepEqual(s.ships, ['AEGS_Sabre_Firebird']);
+  assert.ok(s.min > 0 && s.seat.AEGS_Sabre_Firebird > 0 && s.seat.AEGS_Sabre_Firebird <= s.min);
+  // A log with no session is kept as read, so it is not read again.
+  h = H.addLog(h, 'menu only.log', ['<2026-11-16T19:00:00.000Z> Branch: sc-alpha-4.10.3']);
+  assert.deepEqual(h.logs['menu only.log'], []);
+  assert.deepEqual(H.load(JSON.stringify(h)), h);
+  const now = Date.parse(s.start) + 3_600_000;
+  assert.equal(H.sessions(h, 'week', now).length, 1);
+  assert.equal(H.sessions(h, 'week', now + 8 * 86_400_000).length, 0);
+  assert.equal(H.sessions(h, 'month', now + 8 * 86_400_000).length, 1);
+  // The session being played counts once, even when its log was read too.
+  assert.equal(H.sessions(h, 'week', now, s).length, 1);
+  assert.equal(H.sessions(h, 'week', now, { ...s, start: new Date(now).toISOString() }).length, 2);
+  const sh = H.ships([s, { ...s, combat: [{ at: s.end, what: 'destroyed', ship: 'AEGS_Sabre_Firebird' }] }]);
+  assert.deepEqual(sh.map(r => [r.ship, r.sessions, r.destroyed]), [['AEGS_Sabre_Firebird', 2, 1 + s.combat.filter(c => c.what === 'destroyed').length]]);
+  const c = H.contracts([{ contracts: [{ at: '2026-11-01T10:00:00Z', title: 'Deliver', status: 'complete' }, { at: '2026-11-02T10:00:00Z', title: 'Deliver', status: 'failed' }, { at: '2026-11-01T09:00:00Z', title: 'Bounty', status: 'withdrawn' }] }]);
+  assert.deepEqual(c.map(r => [r.title, r.taken, r.complete, r.failed, r.withdrawn, r.last]), [['Deliver', 2, 1, 1, 0, '2026-11-02T10:00:00Z'], ['Bounty', 1, 0, 0, 1, '2026-11-01T09:00:00Z']]);
+  // The first balance of a link is where counting starts; then each change is kept.
+  let m = H.addBalance(h, null, 1000, '2026-11-29T10:00:00Z');
+  assert.equal(m, h);
+  m = H.addBalance(m, 1000, 1000, '2026-11-29T10:00:01Z');
+  assert.equal(m, h);
+  m = H.addBalance(m, 1000, 46000, '2026-11-29T10:05:00Z', 'Area 18');
+  m = H.addBalance(m, 46000, 43200, '2026-11-29T10:06:00Z');
+  const t = H.money(m, 'week', Date.parse('2026-11-29T12:00:00Z'));
+  assert.deepEqual(t.rows.map(r => r.delta), [-2800, 45000]);
+  assert.deepEqual([t.earned, t.spent], [45000, 2800]);
+  assert.equal(t.rows[1].place, 'Area 18');
 });

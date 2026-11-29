@@ -7,6 +7,12 @@
 - **People checked against real 4.10 logs.** Players joining or leaving your party or your ship's crew channel, the leader whose party you join, and party launches into the verse now show; the wording follows log lines other community tools have collected from live play.
 - **Ship losses on 4.10.200 and later.** The game now writes who disabled or destroyed each ship near you. When it is your ship, the wreck warning shows and the People tab names who did it. Other players' ships are left alone.
 - **Mark a player Hostile or Friendly** with a tap (tap again to change or clear), kept on this PC. When the log names a hostile player again, for example a party invite or a hit on your ship, a red banner says so. The game doesn't log who is nearby, so it can only tell you once they act.
+- **History on the Log page.** Past sessions become a History card with Sessions, Combat, Contracts, Money and Ships, over a week, a month or a year. Edge Cockpit reads each of the game's log backups once (a year back on first start) and keeps what it said, so your history outlives the backups.
+- **Combat**: each time you were downed and each time your ship was disabled or destroyed, with who did it and the weapon when the log names them. The game stopped logging kills in 2026.
+- **Contracts**: every contract by the name the game gives it, with how often you took, completed, failed and withdrew it.
+- **Ships**: every ship you took a seat in, time in the seat, sessions, times disabled and destroyed, and when you last flew it. Loadouts aren't in the log.
+- **Money and your balance.** With the game link live, the Log page shows your aUEC balance and the Money tab keeps each change to it, with where you were. The game took the balance out of Game.log in 2025, so with the link off there is no balance: nothing is estimated.
+- **Verse > Your ship.** Runs for the ship you fly: for each commodity, where to buy and sell for the most profit per run, with the load cut to your hold, to what your balance buys and to the stock reported. Hold sizes come from UEX's list of ships, fetched with the places every 12 h. Distance and fuel are not counted.
 
 ## 0.11.6
 

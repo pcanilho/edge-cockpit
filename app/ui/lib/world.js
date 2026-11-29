@@ -202,6 +202,48 @@ export function routes(market, system) {
   return rows.sort((a, b) => b.profit - a.profit || a.name.localeCompare(b.name));
 }
 
+/** A ship's cargo grid in SCU from UEX's list: 0 for no hold, null when UEX doesn't list the ship.
+ *  Names are matched without case, spaces or punctuation ("Drake Cutlass Black"). */
+export function holdOf(market, name) {
+  if (!name || !market?.holds) return null;
+  if (name in market.holds) return market.holds[name];
+  const key = n => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const k = key(name);
+  for (const [n, scu] of Object.entries(market.holds)) if (key(n) === k) return scu;
+  return null;
+}
+
+/** Runs for your ship in a system, most profit per run first: for each commodity, the place to buy
+ *  and another to sell that pay most for one load. The load is your hold, cut to what your balance
+ *  buys (when the game link sends it) and to the stock reported at the buy place. Each row:
+ *  { name, buy, sell, load, limit: 'hold' | 'balance' | 'stock', profit (per SCU), run }. */
+export function shipRoutes(market, system, hold, balance = null) {
+  if (!hold) return [];
+  const by = new Map();
+  for (const q of market.quotes) {
+    if (market.places[q.place].system !== system) continue;
+    const r = by.get(q.name) || { buys: [], sells: [] };
+    if (q.buy > 0) r.buys.push({ price: q.buy, at: q.buy_at, place: q.place, scu: q.buy_scu });
+    if (q.sell > 0) r.sells.push({ price: q.sell, at: q.sell_at, place: q.place, status: q.sell_status });
+    by.set(q.name, r);
+  }
+  const rows = [];
+  for (const [name, r] of by) {
+    let best = null;
+    for (const buy of r.buys) {
+      const sell = r.sells.filter(s => s.place !== buy.place).sort((a, b) => b.price - a.price)[0];
+      if (!sell || sell.price <= buy.price) continue;
+      let load = hold, limit = 'hold';
+      if (balance != null && Math.floor(balance / buy.price) < load) { load = Math.max(0, Math.floor(balance / buy.price)); limit = 'balance'; }
+      if (buy.scu > 0 && buy.scu < load) { load = buy.scu; limit = 'stock'; }
+      const run = load * (sell.price - buy.price);
+      if (load > 0 && (!best || run > best.run)) best = { name, buy, sell, load, limit, profit: sell.price - buy.price, run };
+    }
+    if (best) rows.push(best);
+  }
+  return rows.sort((a, b) => b.run - a.run || a.name.localeCompare(b.name));
+}
+
 /** Where one commodity is cheapest to buy and pays most to sell in a system, best first. */
 export function whereTo(market, name, system, n = 4) {
   const qs = market.quotes.filter(q => q.name === name && market.places[q.place].system === system);
