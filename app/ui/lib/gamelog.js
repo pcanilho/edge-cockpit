@@ -47,6 +47,9 @@ export const PATTERNS = {
   kill: /<Actor Death> CActor::Kill: '([^']+)' \[\d+\] in zone '[^']*' killed by '([^']+)'(?: \[\d+\] using '([^']+)'(?: \[Class [^\]]*\])?(?: with damage type '(\w+)')?)?/,
   // <Vehicle Destruction> CVehicle::OnAdvanceDestroyLevel: Vehicle 'AEGS_Gladius_123' [123] ... driven by 'me' [1] advanced from destroy level 0 to 1 caused by 'them' ...
   wreck: /<Vehicle Destruction>.*?Vehicle '([^']+)'.*?advanced from destroy level (\d) to (\d)(?: caused by '([^']+)')?/,
+  // 4.10.200 on, for each vehicle near you: <Vehicle Destroyed> Vehicle 'ANVL_Asgard_932957595142' [932957595142] class 'ANVL_Asgard'
+  // (owner player [201990709919], driver [0]) destroyed: reason [Combat] level [0] -> [2] flags [4066] killer 'Name' [201000000002] authority [0]
+  destroyed: /<Vehicle Destroyed> Vehicle '([^']+)' \[(\d+)\] class '([\w-]+)' \(owner player \[(\d*)\].*?level \[(\d)\] -> \[(\d)\].*?killer '([^']*)'/,
   // Quantum: CSCItemNavigation::CalculateRoute|Projected Start Location is Stanton Gateway for route to destination pyro3 ...
   qtRoute: /\|CSCItemNavigation::CalculateRoute\|Projected Start Location is (.+?) for route to destination (\S+)/,
   qtArrived: /\|CSCItemNavigation::OnQuantumDriveArrived/,
@@ -94,9 +97,14 @@ export const PATTERNS = {
   partyQt: /"([\w-]+) has started to QT to your current location/,
   partyCalib: /"Quantum Travel Calibration (Started|Complete) By ?([\w-]*)/,
   // Other notices that name a player, as sc-log-tracker reads them from 4.5 on.
+  // Two-line notices, joined: "New Member Joined Name has joined the party.: ", "Member Left Name has left the party.: ",
+  // "New Member Joined Name has joined the channel 'Drake Cutlass Black : Owner'.: ", "You have joined Leader: " (their party),
+  // "Initiated by Name Party Launching: Join Party In PU?: ", "Party Launch Initiated by party leader Name.: ".
   partyLeader: /"New Party Leader ([\w-]+) is now party leader/,
-  partyDeclined: /"Invitation Declined ([\w-]+) has declined/,
-  crewJoined: /"New Member Joined ([\w-]+) has joined (?:the )?channel '(.+?) : [^']+'/,
+  partyMembers: /"(?:New Member Joined|Member Left) ([\w-]+) has (joined|left) the party/,
+  partyLaunch: /"(?:Initiated by ([\w-]+) Party Launching|Party Launch Initiated by party leader ([\w-]+))/,
+  partyOf: /"You have joined (?!party\b|channel\b)([\w-]+): /,
+  crewJoined: /"(?:New Member Joined|Member Left) ([\w-]+) has (joined|left) (?:the )?channel '(.+?) : [^']+'/,
   friend: /"(?:Friend Added ([\w-]+)|([\w-]+) Friend Request)/,
   crimeBy: /"([\w-]+) committed (.+?) against you/,
   paidBy: /"([\w-]+) has sent you:\s*([\d.,]+)\s*aUEC/,
@@ -243,6 +251,9 @@ export function parseLine(line) {
   if (m) return { type: 'build', changelist: m[1] };
   m = PATTERNS.wreck.exec(line);
   if (m) return { type: 'wreck', ship: shipModel(m[1]), level: Number(m[3]), by: m[4] || null };
+  m = PATTERNS.destroyed.exec(line);
+  if (m) return { type: 'wreck', ship: m[3], id: m[2], owner: m[4] || null, level: Number(m[6]),
+    by: !m[7] || m[7] === m[1] || /^none$/i.test(m[7]) ? null : m[7] };
   m = PATTERNS.lift.exec(line);
   // The lift's name ends with its place: HangarMediumTop_Area18. A bare system (HangarXLTop_Nyx) says no more than the system.
   if (m) { const at = /^Hangar[A-Za-z]*?_(.+)$/.exec(m[1])?.[1] || null; return { type: 'lift', to: LIFT[m[2]] || null, place: at && !/^(Stanton|Pyro|Nyx)$/.test(at) ? at : null }; }
@@ -323,10 +334,14 @@ export function parseLine(line) {
   if (m) return { type: 'party', what: m[1] === 'Started' ? 'calibrating' : 'calibrated', who: m[2] || null };
   m = PATTERNS.partyLeader.exec(line);
   if (m) return { type: 'party', what: 'leader', who: m[1] };
-  m = PATTERNS.partyDeclined.exec(line);
-  if (m) return { type: 'party', what: 'declined', who: m[1] };
+  m = PATTERNS.partyMembers.exec(line);
+  if (m) return { type: 'party', what: m[2] === 'joined' ? 'member-joined' : 'member-left', who: m[1] };
+  m = PATTERNS.partyLaunch.exec(line);
+  if (m) return { type: 'party', what: 'launch', who: m[1] || m[2] };
+  m = PATTERNS.partyOf.exec(line);
+  if (m) return { type: 'party', what: 'joined', who: m[1] };
   m = PATTERNS.crewJoined.exec(line);
-  if (m) return { type: 'person', kind: 'crew', who: m[1], ship: shipClass(m[2]) };
+  if (m) return { type: 'person', kind: 'crew', who: m[1], ship: shipClass(m[3]), left: m[2] === 'left' };
   m = PATTERNS.friend.exec(line);
   if (m) return { type: 'person', kind: 'friend', who: m[1] || m[2], added: !!m[1] };
   m = PATTERNS.crimeBy.exec(line);
@@ -468,7 +483,9 @@ function step(state, ev) {
     case 'menu': return state.menu ? state : { ...EMPTY, ...kept(state) };
     case 'build': return { ...state, build: { ...state.build, ...(ev.branch ? { branch: ev.branch } : { changelist: ev.changelist }) } };
     case 'wreck':
-      if (!state.seated || state.ship !== ev.ship || ev.level <= state.wrecked) return state;
+      // Vehicle Destroyed names every ship near you: one another player owns is never yours.
+      if (ev.owner && ev.owner !== '0' && state.me?.geid && ev.owner !== state.me.geid) return state;
+      if (!state.seated || !(ev.owner ? ourShip(state, ev) : state.ship === ev.ship) || ev.level <= state.wrecked) return state;
       return { ...live, wrecked: ev.level, wreckedBy: ev.by };
     case 'hangar': return { ...live, hangar: { status: ev.status, area: ev.area, lift: null } };
     case 'hangar-name': {

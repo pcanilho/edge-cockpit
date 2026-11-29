@@ -236,7 +236,7 @@ const MARKERS: &[&str] = &[
     "left the party", "kicked from the party", "Party Disbanded", "New Party Leader", "started to QT to your",
     "Quantum Travel Calibration",
     // Notices that name other players, for the Log page's People tab.
-    "New Member Joined", "Invitation Declined", "Friend Added", "Friend Request", " against you", "has sent you:", "\"You sent ",
+    "New Member Joined", "Member Left", "Initiated by", "<Vehicle Destroyed>", "Friend Added", "Friend Request", " against you", "has sent you:", "\"You sent ",
     // Purchases and sales at shops and commodity terminals, and what kind of contract you took (History card).
     "Sending SShopCommodityBuyRequest", "Sending SShopCommoditySellRequest", "Commodity Transaction Response Error",
     "Sending SShopBuyRequest", "Sending SShopSellRequest", "CreateMissionObjectiveMarker",
