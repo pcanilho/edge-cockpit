@@ -257,7 +257,7 @@ export function rotary(x, y, size, positions, { title, cycle, stateKey, pointer,
 }
 
 /** A free-turning knob read by the game as the mouse wheel: each detent is one click. */
-export function wheelKnob(x, y, size, { title, colour = 'var(--cyan)' } = {}) {
+export function wheelKnob(x, y, size, { title, colour = 'var(--cyan)', onStep = (s, el) => K.wheel(s, el) } = {}) {
   // It sends wheel clicks and the game keeps the value, so it shows which way you turned, never a number.
   const c = size / 2 + 50, R = size / 2 + 36;
   const el = h(`<div class="wheelknob" style="${box(x, y, size + 100, size + 100)};--kc:${colour}">
@@ -290,7 +290,7 @@ export function wheelKnob(x, y, size, { title, colour = 'var(--cyan)' } = {}) {
     while (Math.abs(acc) >= 10) {
       const s = Math.sign(acc); acc -= s * 10;
       turned = Math.max(-120, Math.min(120, turned + s * 10));
-      K.wheel(s, el); K.tick('detent');
+      onStep(s, el); K.tick('detent');
       paint(turned);
     }
   });
