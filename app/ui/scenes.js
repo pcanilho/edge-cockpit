@@ -99,10 +99,10 @@ function fighter() {
     // The game doesn't say how many missiles are armed, so the rack never fills from a count.
     placard(20, 54, tr('scenes.missiles')),
     ...(fitted('Arm more missiles') ? [
-      missileRack(20, 80, 128, 78),
-      keycap(20, 166, 62, 100, 'Arm fewer missiles', { label: tr('scenes.armFewer'), icon: 'minus', fs: 11, is: 20 }),
-      keycap(86, 166, 62, 100, 'Arm more missiles', { label: tr('scenes.armMore'), icon: 'plus', fs: 11, is: 20 }),
-      keycap(20, 274, 128, 56, 'Reset armed missiles', { label: tr('scenes.resetArmed'), icon: false, fs: 11 }),
+      missileRack(20, 80, 128, 70),
+      keycap(20, 158, 62, 100, 'Arm fewer missiles', { label: tr('scenes.armFewer'), icon: 'minus', fs: 11, is: 20 }),
+      keycap(86, 158, 62, 100, 'Arm more missiles', { label: tr('scenes.armMore'), icon: 'plus', fs: 11, is: 20 }),
+      keycap(20, 266, 128, 64, 'Reset armed missiles', { label: tr('scenes.resetArmed'), icon: false, fs: 11 }),
     ] : [keycap(20, 80, 128, 158, 'Arm more missiles'), keycap(20, 246, 128, 84, 'Reset armed missiles')]),
     keycap(20, 338, 62, 100, 'EMP', { fs: 13, is: 20 }), keycap(86, 338, 62, 100, 'QED', { fs: 13, is: 20 }),
     keycap(20, 446, 128, 110, 'Missile mode', { fs: 12, is: 22 }),
