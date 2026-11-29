@@ -189,8 +189,8 @@ fn median(mut v: Vec<usize>) -> usize {
     v[v.len() / 2]
 }
 
-/// A box around a line of small text: x0, y0, x1, y1.
-type Cut = [usize; 4];
+/// A box around a line of small text: x0, y0, x1, y1, and the text's height.
+type Cut = [usize; 5];
 
 /// Boxes around every short line of small bright text in the picture, at three stroke floors.
 fn cuts(st: &[u8], w: usize, h: usize, screen_h: usize) -> Vec<Cut> {
@@ -284,7 +284,7 @@ fn cuts(st: &[u8], w: usize, h: usize, screen_h: usize) -> Vec<Cut> {
                     continue;
                 }
                 let p = th / 2;
-                let c = [ca.saturating_sub(p), top.saturating_sub(p), (cb + p).min(w), (bot + p).min(h)];
+                let c = [ca.saturating_sub(p), top.saturating_sub(p), (cb + p).min(w), (bot + p).min(h), th];
                 let overlap = |o: &Cut| {
                     let iw = c[2].min(o[2]).saturating_sub(c[0].max(o[0]));
                     let ih = c[3].min(o[3]).saturating_sub(c[1].max(o[1]));
@@ -292,7 +292,7 @@ fn cuts(st: &[u8], w: usize, h: usize, screen_h: usize) -> Vec<Cut> {
                     iw * ih * 2 > area(&c).min(area(o))
                 };
                 match out.iter_mut().find(|o| overlap(o)) {
-                    Some(o) => *o = [o[0].min(c[0]), o[1].min(c[1]), o[2].max(c[2]), o[3].max(c[3])],
+                    Some(o) => *o = [o[0].min(c[0]), o[1].min(c[1]), o[2].max(c[2]), o[3].max(c[3]), o[4].max(c[4])],
                     None => out.push(c),
                 }
             }
@@ -311,7 +311,7 @@ fn sheet(src: &[u8], w: usize, cuts: &[Cut], px: usize) -> (Gray, Vec<(usize, us
     let scaled: Vec<(usize, usize, f32)> = cuts
         .iter()
         .map(|c| {
-            let k = px as f32 / ((c[3] - c[1]) as f32 / 2.0).max(1.0);
+            let k = px as f32 / c[4].max(1) as f32;
             (((c[2] - c[0]) as f32 * k) as usize, ((c[3] - c[1]) as f32 * k) as usize, k)
         })
         .collect();
