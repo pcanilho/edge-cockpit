@@ -1080,20 +1080,20 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => [...document.querySelectorAll('#pick-tabs .tab')].find(t => t.dataset.g === 'systems').dispatchEvent(new PointerEvent('pointerup')));
   await checkLabels('switch picker', true, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'editor-switch-picker.png') });
-  await press('#pick-grid .pick:not(.no)');
+  await press('#pick-grid .pick:not(.no) .pn');
   // A keycap beside it.
   await drop(T('ed.pal.wideKey'), 400, 240);
-  await press('#pick-grid .pick:not(.no)');
+  await press('#pick-grid .pick:not(.no) .pn');
   // A sequence: the picker asks for step 1, then step 2; a toggle with a set pair is refused.
   await drop(T('custom.type.seq'), 400, 400);
   const seqPick = await pg.evaluate(() => ({ title: document.getElementById('pick-title').textContent }));
   if (!seqPick.title.endsWith(T('ed.what.step', { n: 1 }))) problems.push(`a new sequence's picker shows ${JSON.stringify(seqPick)}`);
   await pg.evaluate(() => [...document.querySelectorAll('#pick-tabs .tab')].find(t => t.dataset.g === 'flight').dispatchEvent(new PointerEvent('pointerup')));
-  await press('#pick-grid .pick:not(.no)');
+  await press('#pick-grid .pick:not(.no) .pn');
   await pg.waitForTimeout(100);
   if (!(await pg.evaluate(() => document.getElementById('pick-title').textContent)).endsWith(T('ed.what.step', { n: 2 }))) problems.push('a sequence does not ask for its second step');
   await pg.evaluate(() => [...document.querySelectorAll('#pick-tabs .tab')].find(t => t.dataset.g === 'flight').dispatchEvent(new PointerEvent('pointerup')));
-  await press('#pick-grid .pick:not(.no)');
+  await press('#pick-grid .pick:not(.no) .pn');
   await pg.waitForTimeout(100);
   const seqCard = await pg.evaluate(() => [...document.querySelectorAll('.ed-card .ed-row small')].map(s => s.textContent));
   if (!seqCard.includes(T('ed.row.step', { n: 1 })) || !seqCard.includes(T('ed.row.step', { n: 2 })) || !seqCard.includes(T('ed.row.between'))) problems.push(`a sequence's card shows ${seqCard.join(', ')}`);
