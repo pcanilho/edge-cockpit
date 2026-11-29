@@ -1937,7 +1937,7 @@ const lastRow = kind => logRows.find(r => r.kind === kind);
 // The PC reads every log backup once (a year back), keeps what each said in history.json, and adds
 // balance changes the game link sends. A phone only shows it.
 let hist = null, histLoading = false, histSaveTimer = 0, histVer = 0, histGen = 0;
-let histView = { tab: store.get('log-tab', 'sessions'), range: store.get('log-range', 'week'), page: 0 };
+let histView = { tab: store.get('log-tab', 'sessions'), range: store.get('log-range', 'week'), group: store.get('log-group', 'title'), page: 0 };
 const HIST_ROWS = 4;
 async function loadHistory() {
   if (histLoading) return;
@@ -2017,6 +2017,7 @@ function dayTime(iso) {
 const dayOnly = iso => dayTime(iso).replace(/ \d\d:\d\d$/, '');
 const RANGE_TEXT = group('hist.range');
 const STATUS_TEXT = group('hist.status');
+const GROUP_TEXT = group('hist.group');
 const WHAT_TEXT = group('hist.what');
 const H = group('hist.col');
 
@@ -2036,17 +2037,24 @@ function historyTable(v, now) {
         empty: tr('hist.empty.combat') };
     }
     case 'contracts': {
-      const c = history.contracts(list);
-      return { head: [[H.contract, '', '44%'], [H.taken, 'r', '10%'], [H.completed, 'r', '13%'], [H.failed, 'r', '10%'], [H.withdrawn, 'r', '13%'], [H.last, 'r', '']],
-        rows: c.map(r => [esc(r.title), r.taken, r.complete, r.failed, r.withdrawn, esc(dayOnly(r.last))]),
-        foot: tr('hist.foot.contracts', { when, taken: trn('hist.n.contracts', c.reduce((n, r) => n + r.taken, 0)), done: c.reduce((n, r) => n + r.complete, 0) }),
+      const g = v.group || 'title', c = history.contracts(list, g);
+      const unnamed = tr(`hist.unnamed.${g}`);
+      return { head: [[GROUP_TEXT[g], '', '44%'], [H.taken, 'r', '10%'], [H.completed, 'r', '13%'], [H.failed, 'r', '10%'], [H.withdrawn, 'r', '13%'], [H.last, 'r', '']],
+        rows: c.map(r => [esc(r.title ?? unnamed), r.taken, r.complete, r.failed, r.withdrawn, esc(dayOnly(r.last))]),
+        foot: tr(g === 'title' ? 'hist.foot.contracts' : 'hist.foot.contractsBy', { when, taken: trn('hist.n.contracts', c.reduce((n, r) => n + r.taken, 0)), done: c.reduce((n, r) => n + r.complete, 0) }),
         empty: tr('hist.empty.contracts') };
     }
     case 'money': {
-      const m = history.money(hist, v.range, now);
+      const m = history.money(hist, v.range, now, list);
       const b = balance();
-      return { head: [[H.when, '', '26%'], [H.change, 'r', '20%'], [H.balance, 'r', '22%'], [H.where, '', '']],
-        rows: m.rows.map(x => [esc(dayTime(x.at)), signed(x.delta), aUEC(x.balance), esc(x.place || '–')]),
+      const what = x => {
+        const t = x.trade;
+        if (!t) return x.place || '–';
+        const q = t.scu ? tr('hist.trade.cargo', { n: +t.qty.toFixed(2) }) : t.qty > 1 ? tr('hist.trade.items', { n: t.qty, item: t.item || tr('hist.trade.anItem') }) : t.item || tr('hist.trade.anItem');
+        return tr(t.what === 'buy' ? 'hist.trade.bought' : 'hist.trade.sold', { what: q, shop: t.shop ? tr('hist.trade.shop', { shop: t.shop }) : '' });
+      };
+      return { head: [[H.when, '', '20%'], [H.change, 'r', '15%'], [H.balance, 'r', '15%'], [H.whatWhere, '', '']],
+        rows: m.rows.map(x => [esc(dayTime(x.at)), signed(x.delta), x.balance == null ? '–' : aUEC(x.balance), esc(what(x))]),
         foot: tr('hist.foot.money', { when, earned: aUEC(m.earned), spent: aUEC(m.spent) }),
         empty: b == null && !onPhone ? tr('hist.empty.noLink') : tr('hist.empty.money') };
     }
@@ -2073,13 +2081,14 @@ function paintPast() {
   if (!$('lg-past')) return;
   if (!hist) { loadHistory(); return; }
   const v = histView, now = Date.now();
-  const key = `${histVer}|${v.tab}|${v.range}|${v.page}|${session.start}|${session.end}|${balance() == null}`;
+  const key = `${histVer}|${v.tab}|${v.range}|${v.group}|${v.page}|${session.start}|${session.end}|${balance() == null}`;
   if (key === histKey && $('lg-hbar').childElementCount) return;
   histKey = key;
   const t = historyTable(v, now);
   const pages = Math.max(1, Math.ceil(t.rows.length / HIST_ROWS));
   v.page = Math.min(v.page, pages - 1);
   $('lg-hbar').innerHTML = histSeg(['sessions', 'combat', 'contracts', 'money', 'ships'].map(k => [k, tr(`hist.tab.${k}`)]), v.tab, 'ht')
+    + (v.tab === 'contracts' ? histSeg(['title', 'kind', 'org'].map(k => [k, tr(`hist.by.${k}`)]), v.group, 'hg') : '')
     + '<span class="sp"></span>' + histSeg(['week', 'month', 'year'].map(k => [k, tr(`hist.span.${k}`)]), v.range, 'hr');
   const rows = t.rows.slice(v.page * HIST_ROWS, (v.page + 1) * HIST_ROWS);
   $('lg-past').innerHTML = `<tr>${t.head.map(([h, c, w]) => `<th class="${c}"${w ? ` style="width:${w}"` : ''}>${h}</th>`).join('')}</tr>`
@@ -2095,6 +2104,7 @@ function historyTap(e) {
   const d = b.dataset;
   if (d.ht) { histView = { ...histView, tab: d.ht, page: 0 }; store.set('log-tab', d.ht); }
   else if (d.hr) { histView = { ...histView, range: d.hr, page: 0 }; store.set('log-range', d.hr); }
+  else if (d.hg) { histView = { ...histView, group: d.hg, page: 0 }; store.set('log-group', d.hg); }
   else if (d.hp) histView = { ...histView, page: Math.max(0, histView.page + Number(d.hp)) };
   else return;
   tick('tap');

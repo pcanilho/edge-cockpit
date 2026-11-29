@@ -208,6 +208,16 @@ for (const id of ids) {
     for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log history ${tab}: ${t}`);
     if (shots) await page.screenshot({ path: join(shots, `log-history-${tab}.png`) });
   }
+  // Contracts by kind: the fixture's contract logged no marker.
+  await page.click('#lg-hbar [data-ht="contracts"]');
+  await page.click('#lg-hbar [data-hg="kind"]');
+  await page.waitForTimeout(50);
+  const byKind = await page.evaluate(() => document.getElementById('lg-past').innerText.replace(/\s+/g, ' '));
+  if (!/^Kind .*Kind not logged 1/i.test(byKind)) problems.push(`history contracts by kind: ${byKind}`);
+  await checkLabels('log history contracts by kind');
+  for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log history contracts by kind: ${t}`);
+  if (shots) await page.screenshot({ path: join(shots, 'log-history-contracts-kind.png') });
+  await page.click('#lg-hbar [data-hg="title"]');
   await page.click('#lg-hbar [data-ht="sessions"]');
   await page.waitForTimeout(50);
   await checkLabels('log with past sessions');
@@ -1245,13 +1255,18 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => document.fonts.ready);
   const at = b => { const u = structuredClone(G); u.live.actor.state.uec_balance = b; return u; };
   await pg.evaluate(() => window.xfd.feed(["CVehicleMovementBase::SetDriver: Local client node [1] granted control token for 'RSI_Galaxy_929237689784' [929237689784]"]));
+  // A sale and a purchase as the log says them; each meets the balance change it made.
+  const now = () => `<${new Date().toISOString()}>`;
+  await pg.evaluate(l => window.xfd.feed(l), [
+    `${now()} [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> Sending SShopCommoditySellRequest - playerId[1] shopId[2] shopName[SCShop_Admin_lt_base_g] kioskId[3] amount[45000.000000] resourceGUID[98aa6a70-80e7-41d7-9128-9692053d57a2] autoLoading[1] quantity[2] transactionMode[ResourceContainer] [Team_CoreGameplayFeatures][Shops][UI]`,
+    `${now()} [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending SShopBuyRequest - playerId[1] shopId[2] shopName[SCShop_XS_MiningCart] kioskId[3] client_price[2800.000000] itemClassGUID[27adea05-f94d-4439-872d-b043a631c34f] itemName[grin_tractor_01] quantity[1]  [Team_CoreGameplayFeatures][Shops][UI]`]);
   for (const b of [650240, 650240, 695240, 692440]) await pg.evaluate(u => window.xfd.telemetry(u), at(b));
   await pg.evaluate(() => window.xfd.show('log'));
   await pg.waitForTimeout(300);
   await pg.click('#lg-hbar [data-ht="money"]');
   await pg.waitForTimeout(50);
   const log = await pg.evaluate(() => ({ tile: document.getElementById('lg-bal').textContent, shown: !document.getElementById('lg-bal').parentElement.hidden, money: document.getElementById('lg-past').innerText.replace(/\s+/g, ' ') }));
-  if (log.tile !== '692,440' || !log.shown || !/−2,800 692,440/.test(log.money) || !/\+45,000 695,240/.test(log.money) || /650,240/.test(log.money.replace('695,240', '')))
+  if (log.tile !== '692,440' || !log.shown || !/−2,800 692,440 Bought Grin tractor · XS Mining Cart/.test(log.money) || !/\+45,000 695,240 Sold 2 SCU of cargo · Admin lt base g/.test(log.money) || /650,240/.test(log.money.replace('695,240', '')))
     problems.push(`balance on the Log page: ${JSON.stringify(log)}`);
   await checkLabels('log money', false, pg);
   for (const t of await pg.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log money: ${t}`);

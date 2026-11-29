@@ -20,13 +20,13 @@ test('every key the UI asks for has English text', () => {
   const missing = [...asked].filter(k => !all.has(k));
   assert.deepEqual(missing, []);
   // Dynamic keys (tr(`a.b.${x}`), group('a'), words({...}, 'a')) need at least one key under them.
-  const prefixes = [...src.matchAll(/\btr[nof]?\(`([\w.]+)\.\$\{/g), ...src.matchAll(/\bgroup\('([\w.]+)'\)/g), ...src.matchAll(/\bwords\([^;]*?, '([\w.]+)'\)/g)].map(m => m[1]);
+  const prefixes = [...src.matchAll(/\btr[nof]?\(`([\w.]+)\.\$\{/g), ...src.matchAll(/\bgroup\('([\w.]+)'\)/g), ...src.matchAll(/\btextsOf\([^;]*?, '([\w.]+)'\)/g)].map(m => m[1]);
   for (const p of prefixes) assert.ok([...all].some(k => k.startsWith(p + '.')), `no keys under ${p}`);
 });
 
 test('every English text is used', () => {
   const used = k => src.includes(`'${k}'`) || html.includes(`"${k}"`) || (k.startsWith('css.') && css.includes(`var(--t-${k.slice(4)})`));
-  const prefixes = [...src.matchAll(/`([\w.]+)\.\$\{/g), ...src.matchAll(/\bgroup\('([\w.]+)'\)/g), ...src.matchAll(/\bwords\([^;]*?, '([\w.]+)'\)/g)].map(m => m[1] + '.');
+  const prefixes = [...src.matchAll(/`([\w.]+)\.\$\{/g), ...src.matchAll(/\bgroup\('([\w.]+)'\)/g), ...src.matchAll(/\btextsOf\([^;]*?, '([\w.]+)'\)/g)].map(m => m[1] + '.');
   const unused = [...all].filter(k => !used(k) && !prefixes.some(p => k.startsWith(p)));
   assert.deepEqual(unused, []);
 });
