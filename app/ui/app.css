@@ -665,7 +665,16 @@ body.is-dark #stage { visibility: hidden; }
 .logp .list li i.bad { background: var(--danger); } .logp .list li i.good { background: var(--ok); } .logp .list li i.warn { background: var(--hold); }
 .logp .list #lg-tabs { position: static; display: inline-flex; margin-bottom: 10px; }
 .logp .list #lg-tabs button { height: 44px; }
-.logp .list .note { position: absolute; right: 28px; top: 36px; font: 500 12px/1.4 var(--body); color: var(--muted); }
+.logp .list #lg-prange { position: static; display: inline-flex; margin: 0 0 10px 16px; }
+.logp .list #lg-prange[hidden] { display: none; }
+.logp .list #lg-prange button { height: 44px; }
+.logp .list .note { position: absolute; right: 28px; top: 22px; height: 44px; display: flex; align-items: center; gap: 14px; font: 500 12px/1.4 var(--body); color: var(--muted); }
+.logp .list .note[hidden] { display: none; }
+.logp .list .hpg { position: static; display: flex; align-items: center; gap: 10px; }
+.logp .list .hpg .pg { font: 700 18px/1 var(--hud); width: 56px; height: 40px; }
+/* A phone keeps no history (the PC does): no range to pick; the count goes under the tabs. */
+body.phone .logp .list #lg-prange { display: none; }
+body.phone .logp .list .note { position: static; height: auto; flex-wrap: wrap; margin: 0 0 8px; }
 .logp .list table { position: static; width: 100%; border-collapse: collapse; table-layout: fixed; font: 500 15px/1.25 var(--body); color: var(--ink); }
 .logp .list th { padding: 8px 0; text-align: left; font: 700 10px/1 var(--hud); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .logp .list td { padding: 10px 10px 10px 0; border-top: 1px solid #ffffff10; vertical-align: top; }
