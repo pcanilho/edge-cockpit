@@ -62,8 +62,11 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run test:ui
-      - name: The same checks in Portuguese, whose longer words must fit too
+      - name: The same checks in every other language, whose longer words must fit too
         working-directory: app
-        env:
-          UI_LANG: pt-PT
-        run: node test/ui.mjs
+        run: |
+          for lang in pt-PT fr de es; do
+            echo "::group::$lang"
+            UI_LANG=$lang node test/ui.mjs
+            echo "::endgroup::"
+          done

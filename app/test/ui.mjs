@@ -27,9 +27,9 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}/index.html`;
 
 const browser = await chromium.launch();
-// UI_LANG=pt-PT renders every screen in that language (the console follows the system language).
+// UI_LANG=pt-PT (or fr, de, es) renders every screen in that language (the console follows the system language).
 // T('key', vars) is that language's text, for the checks that read words off the screen.
-const LANG = process.env.UI_LANG === 'pt-PT' ? 'pt-PT' : 'en';
+const LANG = ['pt-PT', 'fr', 'de', 'es'].includes(process.env.UI_LANG) ? process.env.UI_LANG : 'en';
 const T = await (async () => {
   const flat = (o, pre = '', out = new Map()) => { for (const [k, v] of Object.entries(o)) { if (typeof v === 'string') out.set(pre + k, v); else if ('other' in v) out.set(pre + k, v.other); else flat(v, pre + k + '.', out); } return out; };
   const table = flat((await import('../ui/locales/en.js')).default);

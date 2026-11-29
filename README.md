@@ -57,7 +57,7 @@ It starts with Windows, wakes when Star Citizen starts and goes dark when you qu
 
 The console has the same legend: tap the ? next to the clock.
 
-**Languages**: English and Português (Portugal), in **Settings > General > Language**; by default it follows Windows. Key actions, modes, ships and places keep the names the game shows.
+**Languages**: English, Português (Portugal), Français, Deutsch and Español, in **Settings > General > Language**; by default it follows Windows. Key actions, modes, ships and places keep the names the game shows.
 
 ## It follows the game
 
