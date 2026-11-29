@@ -3,20 +3,23 @@
 // a session is what its log said, money is what the balance did.
 
 import { sessionsOf, minutes } from './gamelog.js';
+import { peopleOf, merge } from './people.js';
 
 export const RANGES = { week: 7, month: 30, year: 365 };
 const DAY = 86_400_000;
 /** At most this many balance changes are kept (about a year of busy play). */
 export const MONEY_MAX = 5000;
 
-/** An empty history. `logs` is each read log backup's name to its sessions (none for a log with no session). */
-export const empty = () => ({ v: 1, logs: {}, money: [] });
+/** An empty history. `logs` is each read log backup's name to its sessions (none for a log with no session);
+ *  `people` the same log's name to the players it named (a book, see people.js). */
+export const empty = () => ({ v: 1, logs: {}, people: {}, money: [] });
 
 /** A history from its saved JSON, or an empty one when there is none or it is not one. */
 export function load(json) {
   try {
     const h = JSON.parse(json || 'null');
-    if (h && h.v === 1 && h.logs && typeof h.logs === 'object' && Array.isArray(h.money)) return h;
+    // A history kept before players were: those logs are read again for them.
+    if (h && h.v === 1 && h.logs && typeof h.logs === 'object' && Array.isArray(h.money)) return h.people && typeof h.people === 'object' ? h : { ...h, people: {} };
   } catch { /* a broken file starts over */ }
   return empty();
 }
@@ -30,7 +33,21 @@ export function digest(t) {
 }
 
 /** The history with one more log backup read: its name and filtered lines. */
-export const addLog = (h, name, lines) => ({ ...h, logs: { ...h.logs, [name]: sessionsOf(lines).map(digest) } });
+export const addLog = (h, name, lines) => ({ ...h, logs: { ...h.logs, [name]: sessionsOf(lines).map(digest) }, people: { ...h.people, [name]: peopleOf(lines) } });
+
+/** Names of the log backups read whole (sessions and players): the ones not to read again. */
+export const read = h => Object.keys(h.logs).filter(n => n in h.people);
+
+/** Everyone the kept logs named whose last meeting in that log falls in the range, as one book. */
+export function people(h, range, now) {
+  const from = now - RANGES[range] * DAY;
+  let book = {};
+  for (const log of Object.values(h.people)) {
+    const seen = Object.fromEntries(Object.entries(log).filter(([, p]) => p.last?.ts && Date.parse(p.last.ts) >= from));
+    book = merge(book, seen);
+  }
+  return book;
+}
 
 /** The history with a balance the game link sent: a change from the last one becomes an entry.
  *  `last` is the balance seen before in this link session (null for the first: no change to tell). */

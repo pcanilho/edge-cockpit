@@ -1835,8 +1835,18 @@ export default {
     today: "Today",
     yesterday: "Yesterday",
     note: {
-      one: "{n} player named in this log and the game's log backups",
-      other: "{n} players named in this log and the game's log backups",
+      week: {
+        one: "{n} player in the last 7 days",
+        other: "{n} players in the last 7 days",
+      },
+      month: {
+        one: "{n} player in the last 30 days",
+        other: "{n} players in the last 30 days",
+      },
+      year: {
+        one: "{n} player in the last year",
+        other: "{n} players in the last year",
+      },
     },
     mark: {
       hostile: "Hostile",

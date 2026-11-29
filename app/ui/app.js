@@ -1,7 +1,7 @@
 // Edge Cockpit: builds the cockpit console, turns touches into key presses and
 // follows Game.log for the status display, the moods and the pages.
 import { GLYPHS } from './lib/glyphs.js';
-import { met, meet, peopleOf, merge, listOf as peopleList, howText, lastText, nextMark } from './lib/people.js';
+import { met, meet, merge, listOf as peopleList, howText, lastText, nextMark } from './lib/people.js';
 import { parseLine, reduce, lawless, EMPTY, version, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, hangarReady, culprit, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
 import { pageFor, pageById } from './lib/pages.js';
 import { lookup } from './lib/ships.js';
@@ -1952,7 +1952,7 @@ async function loadHistory() {
     paintLog();
     // Backups not read yet, newest first, a few at a time so the console stays responsive.
     for (let i = 0; !onPhone && i < 100; i++) {
-      const logs = await bridge.pastLogs({ skip: Object.keys(hist.logs), days: 366, max: 6 }).catch(() => []);
+      const logs = await bridge.pastLogs({ skip: history.read(hist), days: 366, max: 6 }).catch(() => []);
       if (stale() || !logs.length) break;
       for (const l of logs) hist = history.addLog(hist, l.name, l.lines);
       histVer++;
@@ -1968,17 +1968,10 @@ async function loadHistory() {
   if (stale()) hist = null;
   paintLog();
 }
-// People: players the log named, from this Game.log (people) and the last 30 days of backups (pastPeople). Marks are yours, kept on this PC.
-let people = {}, pastPeople = null, pastPeopleLoading = false, peopleSid = null, logTab = 'timeline';
+// People: players the log named, from this Game.log (people) and the log backups the history kept. Marks are yours, kept on this PC.
+let people = {}, peopleSid = null, logTab = 'timeline';
+let peopleView = { range: store.get('people-range', 'month'), page: 0 };
 const marks = () => store.get('people-marks', {});
-async function loadPastPeople() {
-  if (pastPeopleLoading) return;
-  pastPeopleLoading = true;
-  const logs = await bridge.pastLogs().catch(() => []);
-  pastPeople = logs.map(l => peopleOf(l.lines)).reduce(merge, {});
-  pastPeopleLoading = false;
-  paintLog();
-}
 function saveHistory(delay = 3000) {
   if (onPhone || !hist) return;
   clearTimeout(histSaveTimer);
@@ -2111,17 +2104,31 @@ function historyTap(e) {
   paintPast();
 }
 const PEOPLE_ROWS = 7;
+// The People tab's range and pages.
+document.addEventListener('pointerup', e => {
+  const b = e.target.closest('#lg-prange button, #lg-people-note .pg');
+  if (!b) return;
+  const d = b.dataset;
+  if (d.pr) { peopleView = { range: d.pr, page: 0 }; store.set('people-range', d.pr); }
+  else peopleView = { ...peopleView, page: Math.max(0, peopleView.page + Number(d.pp)) };
+  tick('tap');
+  paintPeople();
+});
 /** The People tab: who the log named, how you met, when, in how many sessions, and your mark. */
 function paintPeople() {
   const esc = controls.esc, mk = marks();
-  const all = peopleList(merge(pastPeople || {}, people));
+  const v = peopleView, all = peopleList(merge(hist ? history.people(hist, v.range, Date.now()) : {}, people));
+  const pages = Math.max(1, Math.ceil(all.length / PEOPLE_ROWS));
+  v.page = Math.min(v.page, pages - 1);
+  $('lg-prange').innerHTML = ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === v.range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join('');
   const day = iso => {
     if (!iso) return '';
     const d = new Date(iso), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
     return tr('people.when', { day: days === 0 ? tr('people.today') : days === 1 ? tr('people.yesterday') : d.toLocaleDateString([], { day: 'numeric', month: 'short' }), time: hhmm(iso) });
   };
-  $('lg-people-note').textContent = all.length ? trn('people.note', all.length) : '';
-  const rows = all.slice(0, PEOPLE_ROWS).map(p => {
+  $('lg-people-note').innerHTML = (all.length ? `<span>${trn(`people.note.${v.range}`, all.length)}</span>` : '')
+    + (pages > 1 ? `<span class="pager hpg"><button class="pg" data-pp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-pp="1" aria-label="${tr('wd.next')}">›</button></span>` : '');
+  const rows = all.slice(v.page * PEOPLE_ROWS, (v.page + 1) * PEOPLE_ROWS).map(p => {
     const m = mk[p.name] || null;
     return `<tr><td>${esc(p.name)}</td><td>${esc(howText(p))}<small>${esc(lastText(p.last, shipLabel))}</small></td><td>${esc(day(p.last?.ts))}</td><td>${p.sessions.length || 1}</td>`
       + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? tr('people.mark.hostile') : m === 'friendly' ? tr('people.mark.friendly') : tr('people.mark.none')}</button></td></tr>`;
@@ -2138,7 +2145,6 @@ function paintPeople() {
 }
 function paintLog() {
   if (current !== 'log' || !$('lg-list')) return;
-  if (pastPeople === null) loadPastPeople();
   paintPast();
   const tabs = $('lg-tabs');
   if (!tabs.dataset.wired) {
@@ -2147,7 +2153,7 @@ function paintLog() {
   }
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.lgtab === logTab));
   const onPeople = logTab === 'people';
-  $('lg-list').hidden = onPeople; $('lg-people').hidden = !onPeople; $('lg-people-note').hidden = !onPeople;
+  $('lg-list').hidden = onPeople; $('lg-people').hidden = !onPeople; $('lg-people-note').hidden = !onPeople; $('lg-prange').hidden = !onPeople;
   if (onPeople) paintPeople();
   const esc = controls.esc, set = (id, t = '', p = '', q = '', b = '') => {
     $(id + '-t').textContent = t; $(id + '-b').textContent = b; $(id + '-p').innerHTML = p; $(id + '-q').innerHTML = q;
@@ -2277,7 +2283,7 @@ function onLog({ lines, live, reset }) {
   if (reset) recent = [];
   recent = recent.concat(lines).slice(-RECENT_MAX);
   // A new Game.log means a new channel or a restart: its binds may differ too.
-  if (reset) { flushHistory(); histKey = ''; hist = null; histGen++; pastPeople = null; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; people = {}; peopleSid = null; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
+  if (reset) { flushHistory(); histKey = ''; hist = null; histGen++; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; people = {}; peopleSid = null; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
   for (const line of lines) {
     const ev = parseLine(line);
     const was = game;

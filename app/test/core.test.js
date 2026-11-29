@@ -654,6 +654,23 @@ test('4.10.200 Vehicle Destroyed: only your own ship counts as wrecked', () => {
 });
 
 // ---------- Log page history ----------
+test('history: players from the kept logs, by when you last met them', async () => {
+  const H = await import('../ui/lib/history.js');
+  const at = (d, t) => `<2026-11-${d}T${t}.000Z>`;
+  const log = (d, who) => [`${at(d, '19:00:00')} [Notice] <AccountLoginCharacterStatus_Character> Character: createdAt 1 - updatedAt 2 - geid 201990709919 - accountId 3 - name Argoneth - state STATE_CURRENT [Team_GameServices][Login]`,
+    `${at(d, '19:00:05')} [Notice] <Join PU> address[10.0.0.1] port[64090] shard[pub_euw1b_13165946_031] locationId[1] [Team_GameServices][GameRules]`,
+    `${at(d, '19:01:00')} [Notice] <SHUDEvent_OnNotification> Added notification "Friend Added ${who}: " [7] to queue. New queue size: 1 [Team_CoreGameplayFeatures][Missions][Comms]`];
+  let h = H.addLog(H.empty(), 'a.log', log('01', 'NovaRider'));
+  h = H.addLog(h, 'b.log', log('20', 'NovaRider'));
+  h = H.addLog(h, 'c.log', log('20', 'Wingman7'));
+  const now = Date.parse('2026-11-22T12:00:00Z');
+  assert.deepEqual(Object.keys(H.people(h, 'week', now)).sort(), ['NovaRider', 'Wingman7']);
+  assert.equal(H.people(h, 'week', now).NovaRider.kinds.friend, 1, 'only the meeting in the range counts');
+  assert.equal(H.people(h, 'month', now).NovaRider.kinds.friend, 2);
+  assert.deepEqual(H.people(h, 'week', now + 10 * 86_400_000), {});
+});
+
+
 test('history: kept sessions, contracts, ships and balance changes', async () => {
   const H = await import('../ui/lib/history.js');
   const lines = readFileSync(new URL('./fixtures/game-4.10.filtered.log', import.meta.url), 'utf8').split('\n');
@@ -668,6 +685,11 @@ test('history: kept sessions, contracts, ships and balance changes', async () =>
   h = H.addLog(h, 'menu only.log', ['<2026-11-16T19:00:00.000Z> Branch: sc-alpha-4.10.3']);
   assert.deepEqual(h.logs['menu only.log'], []);
   assert.deepEqual(H.load(JSON.stringify(h)), h);
+  assert.deepEqual(H.read(h), ['Game Build 1.log', 'menu only.log']);
+  // A history kept before players were: its logs are read again for them.
+  const old = H.load(JSON.stringify({ v: 1, logs: h.logs, money: [] }));
+  assert.deepEqual(old.people, {});
+  assert.deepEqual(H.read(old), []);
   const now = Date.parse(s.start) + 3_600_000;
   assert.equal(H.sessions(h, 'week', now).length, 1);
   assert.equal(H.sessions(h, 'week', now + 8 * 86_400_000).length, 0);

@@ -251,7 +251,7 @@ function logPage() {
     card('lg-down', 24, 46, 520, 150, tr('log.lastDowned')), card('lg-where', 556, 46, 520, 150, tr('log.where')),
     card('lg-ref', 24, 204, 520, 150, tr('log.refinery')), card('lg-ships', 556, 204, 520, 150, tr('log.ships')),
     screen(24, 362, 1052, 318, '<div class="hbar" id="lg-hbar"></div><table id="lg-past"></table><div class="note" id="lg-past-note"></div>', 'past hist')),
-  add(list, screen(24, 46, 1018, 96, stats, 'stats'), screen(24, 154, 1018, 526, `<span class="seg" id="lg-tabs"><button data-lgtab="timeline" class="cur">${tr('people.tab.timeline')}</button><button data-lgtab="people">${tr('people.tab.people')}</button></span>`
+  add(list, screen(24, 46, 1018, 96, stats, 'stats'), screen(24, 154, 1018, 526, `<span class="seg" id="lg-tabs"><button data-lgtab="timeline" class="cur">${tr('people.tab.timeline')}</button><button data-lgtab="people">${tr('people.tab.people')}</button></span><span class="seg" id="lg-prange" hidden></span>`
     + '<span class="note" id="lg-people-note" hidden></span><ol id="lg-list"></ol><table id="lg-people" hidden></table>', 'list'))];
 }
 
