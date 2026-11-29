@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Now GPL-3.0-or-later.** Copies you pass on, changed or not, must come with their source under the same licence. 0.11.6 and earlier stay MIT.
 - **History on the Log page.** Past sessions become a History card with Sessions, Combat, Contracts, Money and Ships, over a week, a month or a year. Edge Cockpit reads each of the game's log backups once (a year back on first start) and keeps what it said, so your history outlives the backups.
 - **Combat**: each time you were downed and each time your ship was disabled or destroyed, with who did it and the weapon when the log names them. The game stopped logging kills in 2026.
 - **Contracts**: every contract by the name the game gives it, with how often you took, completed, failed and withdrew it.
