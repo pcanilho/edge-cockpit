@@ -5,10 +5,11 @@
 import { parseLine, reduce, EMPTY, stamp, culprit, weaponName } from './gamelog.js';
 
 /** How you met someone, strongest first. */
-export const KINDS = ['downed-you', 'hit-ship', 'you-downed', 'party', 'aboard'];
-const LABEL = { 'downed-you': 'Downed you', 'hit-ship': 'Hit your ship', 'you-downed': 'You downed them', party: 'Party', aboard: 'Aboard their ship' };
+export const KINDS = ['downed-you', 'hit-ship', 'crime', 'you-downed', 'party', 'friend', 'crew', 'aboard', 'paid'];
+const LABEL = { 'downed-you': 'Downed you', 'hit-ship': 'Hit your ship', crime: 'Crime against you', 'you-downed': 'You downed them',
+  party: 'Party', friend: 'Friend', crew: 'Same crew', aboard: 'Aboard their ship', paid: 'Money' };
 const PARTY = { online: 'Came online', offline: 'Went offline', invite: 'Sent you a party invite', qt: 'Jumped to you',
-  calibrating: 'Started a party jump', calibrated: 'Calibrated a party jump' };
+  calibrating: 'Started a party jump', calibrated: 'Calibrated a party jump', leader: 'Became party leader', declined: 'Declined your party invite' };
 
 /** A player's handle, or null for NPCs, unknowns and you. */
 const player = (name, me) => {
@@ -26,6 +27,7 @@ export function met(was, now, ev) {
   const out = [];
   const add = (name, kind, detail = {}) => { const who = player(name, me); if (who) out.push({ who, kind, ...detail }); };
   if (ev.type === 'party' && ev.who) add(ev.who, 'party', { what: ev.what });
+  else if (ev.type === 'person') { const { type, who, ...detail } = ev; add(who, ev.kind, detail); }
   else if (ev.type === 'seat' && ev.board && ev.seated && ev.owner) add(ev.owner, 'aboard', { ship: ev.ship });
   else if (ev.type === 'kill' && me) {
     if (ev.victim === me.name) add(ev.killer, 'downed-you', { weapon: ev.weapon || null });
@@ -96,6 +98,10 @@ export function lastText(last, ship = s => s) {
     case 'you-downed': return 'You downed them';
     case 'party': return PARTY[last.what] || 'Party';
     case 'aboard': return `You boarded their ${last.ship ? ship(last.ship) : 'ship'}`;
+    case 'crew': return `Joined the crew channel of the ${last.ship ? ship(last.ship) : 'ship'}`;
+    case 'friend': return last.added ? 'Added as a friend' : 'Sent you a friend request';
+    case 'crime': return `Committed ${last.crime} against you`;
+    case 'paid': return last.to ? `You sent them ${last.amount} aUEC` : `Sent you ${last.amount} aUEC`;
     default: return '';
   }
 }

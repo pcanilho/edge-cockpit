@@ -1952,7 +1952,7 @@ function paintPeople() {
       + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? 'Hostile' : m === 'friendly' ? 'Friendly' : 'Mark'}</button></td></tr>`;
   }).join('');
   $('lg-people').innerHTML = '<tr><th>Player</th><th>How you met</th><th>Last seen</th><th>Sessions</th><th>Mark</th></tr>'
-    + (rows || '<tr><td class="empty" colspan="5">Nobody yet. Party members, the owner of a ship you board, and players who down you or your ship show here once the game log names them.</td></tr>');
+    + (rows || '<tr><td class="empty" colspan="5">Nobody yet. Party members, friends, crew and other players show here once the game log names them.</td></tr>');
   $('lg-people').querySelectorAll('.mk').forEach(b => controls.pressable(b, { up: () => {
     const all = marks(), m = nextMark(all[b.dataset.who] || null);
     if (m) all[b.dataset.who] = m; else delete all[b.dataset.who];
@@ -2107,6 +2107,9 @@ function onLog({ lines, live, reset }) {
       if (ev.type === 'location' && game.location === ev.place && (!game.me || ev.who === game.me.name)) placeSeen = { at: Date.parse(stamp(line) || '') || Date.now(), moved: false, id: ev.place, sys: game.system }; watch.kinds.add(ev.type); if (ev.type === 'loaded') watch.loadedAt = (live ? 0 : Date.parse(stamp(line) || '')) || Date.now(); }
     session = tally(session, was, game, stamp(line));
     if (ev) for (const e of logFor(was, game)) logRows.unshift({ ...e, ts: stamp(line) });
+    if (live && !was.menu && game.menu) showRecap();
+    if (live && ev) for (const a of alertsFor(was, game)) raise(a);
+    // After the alerts, so that a hostile's banner is the one left showing.
     if (ev) {
       // A session is named by its Join PU time, as peopleOf() names those in the backups.
       if (ev.type === 'session') peopleSid = stamp(line);
@@ -2118,8 +2121,6 @@ function onLog({ lines, live, reset }) {
         for (const f of found) if (mk[f.who] === 'hostile') raise({ text: `Hostile ${f.who} · ${lastText(f, shipLabel)}`, tone: 'bad' });
       }
     }
-    if (live && !was.menu && game.menu) showRecap();
-    if (live && ev) for (const a of alertsFor(was, game)) raise(a);
     if (live && was.seated && !game.seated) seatLeftAt = performance.now();
     if (!game.menu) $('recap').hidden = true;
   }

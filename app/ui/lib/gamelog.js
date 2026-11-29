@@ -93,6 +93,14 @@ export const PATTERNS = {
   partyInvite: /"([\w-]+) Party Invite Received/,
   partyQt: /"([\w-]+) has started to QT to your current location/,
   partyCalib: /"Quantum Travel Calibration (Started|Complete) By ?([\w-]*)/,
+  // Other notices that name a player, as sc-log-tracker reads them from 4.5 on.
+  partyLeader: /"New Party Leader ([\w-]+) is now party leader/,
+  partyDeclined: /"Invitation Declined ([\w-]+) has declined/,
+  crewJoined: /"New Member Joined ([\w-]+) has joined (?:the )?channel '(.+?) : [^']+'/,
+  friend: /"(?:Friend Added ([\w-]+)|([\w-]+) Friend Request)/,
+  crimeBy: /"([\w-]+) committed (.+?) against you/,
+  paidBy: /"([\w-]+) has sent you:\s*([\d.,]+)\s*aUEC/,
+  paidTo: /"You sent ([\w-]+):\s*([\d.,]+)\s*aUEC/,
   partyIn: /"(You have joined party|You have created party|You have left the party|You have been kicked from the party|Party Disbanded)/,
 };
 
@@ -285,6 +293,20 @@ export function parseLine(line) {
   if (m) return { type: 'party', what: 'qt', who: m[1] };
   m = PATTERNS.partyCalib.exec(line);
   if (m) return { type: 'party', what: m[1] === 'Started' ? 'calibrating' : 'calibrated', who: m[2] || null };
+  m = PATTERNS.partyLeader.exec(line);
+  if (m) return { type: 'party', what: 'leader', who: m[1] };
+  m = PATTERNS.partyDeclined.exec(line);
+  if (m) return { type: 'party', what: 'declined', who: m[1] };
+  m = PATTERNS.crewJoined.exec(line);
+  if (m) return { type: 'person', kind: 'crew', who: m[1], ship: shipClass(m[2]) };
+  m = PATTERNS.friend.exec(line);
+  if (m) return { type: 'person', kind: 'friend', who: m[1] || m[2], added: !!m[1] };
+  m = PATTERNS.crimeBy.exec(line);
+  if (m) return { type: 'person', kind: 'crime', who: m[1], crime: m[2].trim() };
+  m = PATTERNS.paidBy.exec(line);
+  if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: false };
+  m = PATTERNS.paidTo.exec(line);
+  if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: true };
   m = PATTERNS.partyIn.exec(line);
   if (m) return { type: 'party', what: /joined|created/.test(m[1]) ? 'joined' : 'left', who: null };
   m = PATTERNS.crime.exec(line);

@@ -63,3 +63,31 @@ test('the 4.10 fixture log names its players', () => {
   assert.ok(book.Kaboos_Raider);
   assert.ok(!Object.keys(book).some(n => /^PU_/.test(n) || n === 'Argoneth'));
 });
+
+test('other notices that name a player (sc-log-tracker formats)', () => {
+  const n = (t, text) => at(t, `[Notice] <SHUDEvent_OnNotification> Added notification "${text}" [7] to queue. New queue size: 1 [Team_CoreGameplayFeatures][Missions][Comms]`);
+  const lines = [ME, JOIN,
+    n('19:01:00', "New Member Joined Wingman7 has joined channel 'Drake Cutlass Black : Argoneth'.: "),
+    n('19:02:00', 'Friend Added NovaRider: '),
+    n('19:03:00', 'Rook_77 Friend Request: '),
+    n('19:04:00', 'Vexx_Hauler committed Assault against you: '),
+    n('19:05:00', 'NovaRider has sent you: 25,000 aUEC: '),
+    n('19:06:00', 'New Party Leader NovaRider is now party leader.: '),
+    n('19:07:00', 'Invitation Declined Rook_77 has declined: '),
+  ];
+  const book = peopleOf(lines);
+  assert.equal(lastText(book.Wingman7.last, s => s), 'Joined the crew channel of the DRAK_Cutlass_Black');
+  assert.equal(howText(book.NovaRider), 'Party · Friend · Money');
+  assert.equal(lastText(book.NovaRider.last), 'Became party leader');
+  assert.equal(lastText(book.Vexx_Hauler.last), 'Committed Assault against you');
+  assert.equal(howText(book.Rook_77), 'Party · Friend');
+  assert.equal(lastText(book.Rook_77.last), 'Declined your party invite');
+});
+
+test('NPC and ship names never count as players', () => {
+  const lines = [ME, JOIN,
+    at('19:01:00', "<Actor Death> CActor::Kill: 'Argoneth' [201990709919] in zone 'space' killed by 'PU_Human_Enemy_GroundCombat_NPC_ASD_soldier_6491691127623' [6491691127623] using 'BEHR_Rifle_8812' [Class unknown] with damage type 'Bullet' from direction x: 0, y: 0, z: 0 [Team_ActorTech][Actor]"),
+    at('19:02:00', "<Actor Death> CActor::Kill: 'Argoneth' [201990709919] in zone 'space' killed by 'unknown' [0] using 'unknown' [Class unknown] with damage type 'Crash' from direction x: 0, y: 0, z: 0 [Team_ActorTech][Actor]"),
+  ];
+  assert.deepEqual(peopleOf(lines), {});
+});
