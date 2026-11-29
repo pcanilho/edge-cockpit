@@ -2645,9 +2645,9 @@ editor.init({
 });
 chart.init({ game: () => game, fix: () => chartFix, bridge, current: () => current });
 // Decode signature: the fits that make sense depend on where you are (a salvage ship reads debris,
-// on foot or in a ground vehicle reads deposits, else ship minerals).
+// on foot or in a ground vehicle such as the ROC reads deposits, whatever page shows, else ship minerals).
 sig.init({
-  kind: () => { const base = moduleOf(current), m = (base && store.get(`module:${base}`, null)) || base; return m === 'salvage' ? 'salvage' : m === 'ground' || !game.seated ? 'ground' : 'ship'; },
+  kind: () => { const base = moduleOf(current), m = (base && store.get(`module:${base}`, null)) || base; return m === 'salvage' ? 'salvage' : m === 'ground' || !game.seated || ship?.role === 'ground' || /(^|_)ROC(_|$)/i.test(game.ship || '') ? 'ground' : 'ship'; },
   place: () => (game.location ? placeName(game.location) : null),
   system: () => game.system || null,
   market: () => bridge.worldPrices(),
