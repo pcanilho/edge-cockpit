@@ -385,7 +385,7 @@
         "role": "hold"
        },
        {
-        "label": "Cruise throttle",
+        "label": "Cruise control",
         "action": "v_ifcs_throttle_swap_mode",
         "actionmap": "spaceship_movement",
         "defaultKey": "lalt+c",
@@ -393,7 +393,15 @@
         "press": "tap",
         "needsKeyboardBind": false,
         "icon": "cruise",
-        "role": "action"
+        "state": {
+         "key": "cruise",
+         "kind": "toggle",
+         "labels": [
+          "ON",
+          "OFF"
+         ]
+        },
+        "role": "toggle"
        },
        {
         "label": "Speed limiter",
@@ -617,7 +625,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -628,7 +636,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -639,7 +647,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 3",
+        "label": "Lock pin 3",
         "action": "v_target_toggle_lock_index_3",
         "actionmap": "spaceship_targeting",
         "defaultKey": "3",
@@ -869,7 +877,7 @@
         "role": "select"
        },
        {
-        "label": "Missiles +",
+        "label": "Arm more missiles",
         "action": "v_weapon_increase_max_missiles",
         "actionmap": "spaceship_missiles",
         "defaultKey": "g",
@@ -880,7 +888,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Missiles reset",
+          "label": "Reset armed missiles",
           "action": "v_weapon_reset_max_missiles",
           "actionmap": "spaceship_missiles",
           "defaultKey": "lalt+g",
@@ -1155,7 +1163,7 @@
         "role": "toggle"
        },
        {
-        "label": "Throttle +",
+        "label": "Power throttle +",
         "action": "v_power_throttle_up",
         "actionmap": "spaceship_power",
         "defaultKey": "f10",
@@ -1166,7 +1174,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Throttle max",
+          "label": "Power throttle maximum",
           "action": "v_power_throttle_max",
           "actionmap": "spaceship_power",
           "defaultKey": "f10",
@@ -1179,7 +1187,7 @@
         }
        },
        {
-        "label": "Throttle −",
+        "label": "Power throttle −",
         "action": "v_power_throttle_down",
         "actionmap": "spaceship_power",
         "defaultKey": "f9",
@@ -1190,7 +1198,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Throttle min",
+          "label": "Power throttle minimum",
           "action": "v_power_throttle_min",
           "actionmap": "spaceship_power",
           "defaultKey": "f9",
@@ -1299,7 +1307,7 @@
         }
        },
        {
-        "label": "Shields max",
+        "label": "Shields to maximum",
         "action": "v_engineering_assignment_shields_max",
         "actionmap": "spaceship_power",
         "defaultKey": "f7",
@@ -1310,7 +1318,7 @@
         "role": "hold"
        },
        {
-        "label": "Weapons max",
+        "label": "Weapons to maximum",
         "action": "v_engineering_assignment_weapons_max",
         "actionmap": "spaceship_power",
         "defaultKey": "f5",
@@ -1321,7 +1329,7 @@
         "role": "hold"
        },
        {
-        "label": "Engines max",
+        "label": "Engines to maximum",
         "action": "v_engineering_assignment_engine_max",
         "actionmap": "spaceship_power",
         "defaultKey": "f6",
@@ -2467,7 +2475,7 @@
         "role": "menu"
        },
        {
-        "label": "QT actions",
+        "label": "Quantum actions",
         "action": "mapui_action_toggleQTActions",
         "actionmap": "mapui",
         "defaultKey": "lshift",
@@ -2895,7 +2903,7 @@
       ],
       [
        {
-        "label": "Light amp on",
+        "label": "Light amplification on",
         "action": "v_light_amplification_on",
         "actionmap": "seat_general",
         "defaultKey": null,
@@ -2911,7 +2919,7 @@
         "role": "select"
        },
        {
-        "label": "Light amp off",
+        "label": "Light amplification off",
         "action": "v_light_amplification_off",
         "actionmap": "seat_general",
         "defaultKey": null,
@@ -2959,7 +2967,7 @@
         "role": "select"
        },
        {
-        "label": "Wind comp on",
+        "label": "Wind compensation on",
         "action": "v_ifcs_wind_compensation_on",
         "actionmap": "spaceship_movement",
         "defaultKey": null,
@@ -2975,7 +2983,7 @@
         "role": "select"
        },
        {
-        "label": "Wind comp off",
+        "label": "Wind compensation off",
         "action": "v_ifcs_wind_compensation_off",
         "actionmap": "spaceship_movement",
         "defaultKey": null,
@@ -3258,7 +3266,7 @@
         "role": "menu"
        },
        {
-        "label": "QT actions",
+        "label": "Quantum actions",
         "action": "mapui_action_toggleQTActions",
         "actionmap": "mapui",
         "defaultKey": "lshift",
@@ -3675,7 +3683,7 @@
         "role": "menu"
        },
        {
-        "label": "QT actions",
+        "label": "Quantum actions",
         "action": "mapui_action_toggleQTActions",
         "actionmap": "mapui",
         "defaultKey": "lshift",
@@ -4092,7 +4100,7 @@
         "role": "menu"
        },
        {
-        "label": "QT actions",
+        "label": "Quantum actions",
         "action": "mapui_action_toggleQTActions",
         "actionmap": "mapui",
         "defaultKey": "lshift",
@@ -5163,7 +5171,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -5174,7 +5182,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -5292,7 +5300,7 @@
       ],
       [
        {
-        "label": "Missiles +",
+        "label": "Arm more missiles",
         "action": "v_weapon_increase_max_missiles",
         "actionmap": "spaceship_missiles",
         "defaultKey": "g",
@@ -5303,7 +5311,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Missiles reset",
+          "label": "Reset armed missiles",
           "action": "v_weapon_reset_max_missiles",
           "actionmap": "spaceship_missiles",
           "defaultKey": "lalt+g",
@@ -5625,7 +5633,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -5636,7 +5644,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -6062,7 +6070,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -6073,7 +6081,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -6084,7 +6092,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 3",
+        "label": "Lock pin 3",
         "action": "v_target_toggle_lock_index_3",
         "actionmap": "spaceship_targeting",
         "defaultKey": "3",
@@ -6183,7 +6191,7 @@
       ],
       [
        {
-        "label": "Missiles +",
+        "label": "Arm more missiles",
         "action": "v_weapon_increase_max_missiles",
         "actionmap": "spaceship_missiles",
         "defaultKey": "g",
@@ -6194,7 +6202,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Missiles reset",
+          "label": "Reset armed missiles",
           "action": "v_weapon_reset_max_missiles",
           "actionmap": "spaceship_missiles",
           "defaultKey": "lalt+g",
@@ -6495,7 +6503,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -6506,7 +6514,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -6517,7 +6525,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 3",
+        "label": "Lock pin 3",
         "action": "v_target_toggle_lock_index_3",
         "actionmap": "spaceship_targeting",
         "defaultKey": "3",
@@ -6616,7 +6624,7 @@
       ],
       [
        {
-        "label": "Missiles +",
+        "label": "Arm more missiles",
         "action": "v_weapon_increase_max_missiles",
         "actionmap": "spaceship_missiles",
         "defaultKey": "g",
@@ -6627,7 +6635,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Missiles reset",
+          "label": "Reset armed missiles",
           "action": "v_weapon_reset_max_missiles",
           "actionmap": "spaceship_missiles",
           "defaultKey": "lalt+g",
@@ -6918,7 +6926,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -6929,7 +6937,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -6940,7 +6948,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 3",
+        "label": "Lock pin 3",
         "action": "v_target_toggle_lock_index_3",
         "actionmap": "spaceship_targeting",
         "defaultKey": "3",
@@ -7039,7 +7047,7 @@
       ],
       [
        {
-        "label": "Missiles +",
+        "label": "Arm more missiles",
         "action": "v_weapon_increase_max_missiles",
         "actionmap": "spaceship_missiles",
         "defaultKey": "g",
@@ -7050,7 +7058,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Missiles reset",
+          "label": "Reset armed missiles",
           "action": "v_weapon_reset_max_missiles",
           "actionmap": "spaceship_missiles",
           "defaultKey": "lalt+g",
@@ -7342,7 +7350,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -7353,7 +7361,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -7364,7 +7372,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 3",
+        "label": "Lock pin 3",
         "action": "v_target_toggle_lock_index_3",
         "actionmap": "spaceship_targeting",
         "defaultKey": "3",
@@ -7463,7 +7471,7 @@
       ],
       [
        {
-        "label": "Missiles +",
+        "label": "Arm more missiles",
         "action": "v_weapon_increase_max_missiles",
         "actionmap": "spaceship_missiles",
         "defaultKey": "g",
@@ -7474,7 +7482,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Missiles reset",
+          "label": "Reset armed missiles",
           "action": "v_weapon_reset_max_missiles",
           "actionmap": "spaceship_missiles",
           "defaultKey": "lalt+g",
@@ -7756,7 +7764,7 @@
      "rows": [
       [
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -7767,7 +7775,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 2",
+        "label": "Lock pin 2",
         "action": "v_target_toggle_lock_index_2",
         "actionmap": "spaceship_targeting",
         "defaultKey": "2",
@@ -7778,7 +7786,7 @@
         "role": "action"
        },
        {
-        "label": "Lock 3",
+        "label": "Lock pin 3",
         "action": "v_target_toggle_lock_index_3",
         "actionmap": "spaceship_targeting",
         "defaultKey": "3",
@@ -8324,7 +8332,7 @@
         "role": "select"
        },
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -8359,7 +8367,7 @@
         }
        },
        {
-        "label": "Missiles +",
+        "label": "Arm more missiles",
         "action": "v_weapon_increase_max_missiles",
         "actionmap": "spaceship_missiles",
         "defaultKey": "g",
@@ -8370,7 +8378,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Missiles reset",
+          "label": "Reset armed missiles",
           "action": "v_weapon_reset_max_missiles",
           "actionmap": "spaceship_missiles",
           "defaultKey": "lalt+g",
@@ -8796,7 +8804,7 @@
         "role": "select"
        },
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -10929,7 +10937,7 @@
         "role": "select"
        },
        {
-        "label": "Lock 1",
+        "label": "Lock pin 1",
         "action": "v_target_toggle_lock_index_1",
         "actionmap": "spaceship_targeting",
         "defaultKey": "1",
@@ -11377,7 +11385,7 @@
         "role": "hold"
        },
        {
-        "label": "Cruise throttle",
+        "label": "Cruise control",
         "action": "v_ifcs_throttle_swap_mode",
         "actionmap": "spaceship_movement",
         "defaultKey": "lalt+c",
@@ -11385,7 +11393,15 @@
         "press": "tap",
         "needsKeyboardBind": false,
         "icon": "cruise",
-        "role": "action"
+        "state": {
+         "key": "cruise",
+         "kind": "toggle",
+         "labels": [
+          "ON",
+          "OFF"
+         ]
+        },
+        "role": "toggle"
        },
        {
         "label": "Speed limiter",
@@ -11722,7 +11738,7 @@
         "role": "action"
        },
        {
-        "label": "Throttle +",
+        "label": "Power throttle +",
         "action": "v_power_throttle_up",
         "actionmap": "spaceship_power",
         "defaultKey": "f10",
@@ -11733,7 +11749,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Throttle max",
+          "label": "Power throttle maximum",
           "action": "v_power_throttle_max",
           "actionmap": "spaceship_power",
           "defaultKey": "f10",
@@ -11746,7 +11762,7 @@
         }
        },
        {
-        "label": "Throttle −",
+        "label": "Power throttle −",
         "action": "v_power_throttle_down",
         "actionmap": "spaceship_power",
         "defaultKey": "f9",
@@ -11757,7 +11773,7 @@
         "role": "action",
         "more": {
          "hold": {
-          "label": "Throttle min",
+          "label": "Power throttle minimum",
           "action": "v_power_throttle_min",
           "actionmap": "spaceship_power",
           "defaultKey": "f9",
@@ -12365,7 +12381,7 @@
      "role": "select"
     },
     {
-     "label": "Gravity comp on",
+     "label": "Gravity compensation on",
      "action": "v_ifcs_gravity_compensation_on",
      "actionmap": "spaceship_movement",
      "defaultKey": null,
@@ -12381,7 +12397,7 @@
      "role": "select"
     },
     {
-     "label": "Gravity comp off",
+     "label": "Gravity compensation off",
      "action": "v_ifcs_gravity_compensation_off",
      "actionmap": "spaceship_movement",
      "defaultKey": null,
@@ -12647,7 +12663,15 @@
      "press": "tap",
      "needsKeyboardBind": true,
      "icon": "missile",
-     "role": "action"
+     "state": {
+      "key": "missile",
+      "kind": "toggle",
+      "labels": [
+       "ON",
+       "OFF"
+      ]
+     },
+     "role": "toggle"
     },
     {
      "label": "Aim mode",
@@ -12672,7 +12696,7 @@
      "role": "hold"
     },
     {
-     "label": "Light amp on",
+     "label": "Light amplification on",
      "action": "v_light_amplification_on",
      "actionmap": "seat_general",
      "defaultKey": null,
@@ -12688,7 +12712,7 @@
      "role": "select"
     },
     {
-     "label": "Light amp off",
+     "label": "Light amplification off",
      "action": "v_light_amplification_off",
      "actionmap": "seat_general",
      "defaultKey": null,
@@ -12736,7 +12760,7 @@
      "role": "select"
     },
     {
-     "label": "Wind comp on",
+     "label": "Wind compensation on",
      "action": "v_ifcs_wind_compensation_on",
      "actionmap": "spaceship_movement",
      "defaultKey": null,
@@ -12752,7 +12776,7 @@
      "role": "select"
     },
     {
-     "label": "Wind comp off",
+     "label": "Wind compensation off",
      "action": "v_ifcs_wind_compensation_off",
      "actionmap": "spaceship_movement",
      "defaultKey": null,
@@ -12820,6 +12844,82 @@
       "value": false
      },
      "role": "select"
+    },
+    {
+     "label": "Operator flight",
+     "action": "v_set_flight_mode",
+     "actionmap": "seat_general",
+     "defaultKey": null,
+     "activation": "press",
+     "press": "tap",
+     "needsKeyboardBind": true,
+     "icon": "ship",
+     "state": {
+      "key": "op_flight",
+      "kind": "toggle",
+      "labels": [
+       "ON",
+       "OFF"
+      ]
+     },
+     "role": "toggle"
+    },
+    {
+     "label": "Operator guns",
+     "action": "v_set_guns_mode",
+     "actionmap": "seat_general",
+     "defaultKey": null,
+     "activation": "press",
+     "press": "tap",
+     "needsKeyboardBind": true,
+     "icon": "guns",
+     "state": {
+      "key": "op_guns",
+      "kind": "toggle",
+      "labels": [
+       "ON",
+       "OFF"
+      ]
+     },
+     "role": "toggle"
+    },
+    {
+     "label": "Operator scan",
+     "action": "v_set_scan_mode",
+     "actionmap": "seat_general",
+     "defaultKey": null,
+     "activation": "press",
+     "press": "tap",
+     "needsKeyboardBind": true,
+     "icon": "radar",
+     "state": {
+      "key": "op_scan",
+      "kind": "toggle",
+      "labels": [
+       "ON",
+       "OFF"
+      ]
+     },
+     "role": "toggle"
+    },
+    {
+     "label": "Operator quantum",
+     "action": "v_set_quantum_mode",
+     "actionmap": "seat_general",
+     "defaultKey": null,
+     "activation": "press",
+     "press": "tap",
+     "needsKeyboardBind": true,
+     "icon": "quantum",
+     "state": {
+      "key": "op_quantum",
+      "kind": "toggle",
+      "labels": [
+       "ON",
+       "OFF"
+      ]
+     },
+     "role": "toggle"
     },
     {
      "label": "MFD Comms",

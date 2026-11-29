@@ -835,10 +835,6 @@ export default {
     aus: "Australia",
     sa: "South America",
   },
-  missiles: {
-    armedLastSet: "armed · last set",
-    armed: "{n} armed",
-  },
   scenes: {
     allSystemsOn: "All systems on",
     selfRepairAll: "Self repair all",
@@ -846,8 +842,14 @@ export default {
     scm: "SCM",
     nav: "NAV",
     readyAndAtc: "Ready & ATC",
-    reset: "Reset",
-    mslMode: "MSL mode",
+    resetArmed: "Reset armed",
+    operatorMode: "Operator mode",
+    op: {
+      flight: "Flight",
+      guns: "Guns",
+      scan: "Scan",
+      quantum: "Quantum",
+    },
     battleStations: "Battle stations",
     locked: "Locked",
     free: "Free",
@@ -1145,7 +1147,7 @@ export default {
     ifcs: {
       coupled: "Coupled",
       limiter: "Speed<br>limiter",
-      cruise: "Cruise",
+      cruise: "Cruise control",
       esp: "ESP",
       gSafe: "G-safe",
       proximity: "Proximity<br>assist",
