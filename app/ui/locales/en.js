@@ -435,6 +435,7 @@ export default {
     unbound: "{key} has no keyboard key. Pick \"edge-cockpit\" in the game's Control Profiles.",
     addBinds: "Add binds",
     wheel: "The wheel",
+    stepUnbound: "{key} has no key or wheel bind to raise or lower it. Bind one in the game's keybindings.",
   },
   keys: {
     tapAgain: "TAP AGAIN",

@@ -304,6 +304,26 @@ if (gear0) problems.push('the gear lever shows a side before it was moved');
   const g = await page.evaluate(() => ({ down: document.querySelector('#console .gear').classList.contains('on'), sent: window.__keys.length }));
   if (!g.down || g.sent !== 1) problems.push(`pulling the gear lever down: ${JSON.stringify(g)}`);
 }
+// The speed limit slider steps the limiter with LAlt + wheel (its default bind); the bare wheel
+// would pick weapon presets. Beam spacing is read from the bare wheel.
+for (const [id, title, mods] of [['mining', 'Speed limit', 'lalt'], ['salvage', 'Beam spacing', null]]) {
+  await page.evaluate(id => { window.xfd.show(id); window.__keys = []; }, id);
+  const sl = await page.evaluateHandle(t => [...document.querySelectorAll('#console .slider')].find(e => e.textContent.includes(t)), title);
+  const hb = await (await sl.$('.handle')).boundingBox();
+  const cx = hb.x + hb.width / 2, cy = hb.y + hb.height / 2;
+  await page.mouse.move(cx, cy); await page.mouse.down();
+  await page.mouse.move(cx, cy - 60, { steps: 6 }); await page.mouse.move(cx, cy + 60, { steps: 12 }); await page.mouse.up();
+  await page.waitForTimeout(100);
+  const w = await page.evaluate(() => window.__keys.filter(k => 'wheel' in k).map(k => [k.wheel, k.mods]));
+  if (!w.length || w.some(([, m]) => m !== mods) || !w.some(([c]) => c > 0) || !w.some(([c]) => c < 0)) problems.push(`${title} slider sent ${JSON.stringify(w)}`);
+}
+// Power throttle to maximum or minimum is a double tap of the step key in the game.
+for (const l of ['Power throttle maximum', 'Power throttle minimum']) {
+  await page.evaluate(() => { window.__keys = []; });
+  await page.evaluate(l => window.xfd.press(l), l);
+  const sent = await page.evaluate(() => window.__keys.filter(k => k.spec && k.mode === 'tap').map(k => k.spec));
+  if (sent.length !== 2 || sent[0] !== sent[1]) problems.push(`${l} sent ${JSON.stringify(sent)}, not a double tap`);
+}
 // Controls that send steps show no value: no percentages anywhere on the console.
 for (const id of ['mining', 'cargo', 'salvage']) {
   const pct = await page.evaluate(id => { window.xfd.show(id); return /\d+\s*%/.test(document.getElementById('console').textContent); }, id);

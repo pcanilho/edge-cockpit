@@ -20,9 +20,9 @@ export async function sendKey(spec, mode, ms, anywhere) {
 // Outside the app (UI tests, mocks) a page may supply its own readings.
 export const perf = () => tauri ? tauri.core.invoke('perf') : window.xfdTestPerf ? Promise.resolve(window.xfdTestPerf) : Promise.reject(new Error(tr('common.onlyInApp')));
 
-export async function wheel(clicks, anywhere) {
-  if (!tauri) { (window.__keys ||= []).push({ wheel: clicks, t: performance.now() }); return; }
-  return tauri.core.invoke('wheel', { clicks, anywhere });
+export async function wheel(clicks, anywhere, mods = null) {
+  if (!tauri) { (window.__keys ||= []).push({ wheel: clicks, mods, t: performance.now() }); return; }
+  return tauri.core.invoke('wheel', { clicks, mods, anywhere });
 }
 
 export const releaseKeys = () => tauri?.core.invoke('release_keys');

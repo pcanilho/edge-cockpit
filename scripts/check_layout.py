@@ -144,6 +144,74 @@ def walk(node, where=''):
 
 
 walk(layout)
+
+# What each control sends must match how the game binds its action (4.x defaultProfile.xml):
+# the default key, the activation mode (how long or how often to press), and, where the game's
+# default is the mouse, a key from our control profile. A control that steps a value through the
+# wheel (app.js STEPS) must use the game's own wheel bind, modifiers and all: the speed limiter is
+# LAlt + wheel, and the bare wheel picks weapon presets.
+DEFAULTS = {}
+for am, act, kb, mode in json.loads((ROOT / 'layouts/sc-keyboard-4x.json').read_text(encoding='utf-8'))['binds']:
+    DEFAULTS.setdefault(act, []).append((am, kb.lower(), mode))
+PROFILE = set(re.findall(r'<action name="([^"]+)">\s*<rebind input="kb1_', (ROOT / 'binds/layout_edge_cockpit_exported.xml').read_text(encoding='utf-8')))
+MOUSE = re.compile(r'mouse|mwheel|maxis')
+
+
+def check_key(k):
+    act = k.get('action')
+    if not act:
+        return
+    where = k.get('label', act)
+    game = [d for d in DEFAULTS.get(act, []) if d[0] == k.get('actionmap')]
+    keys = [kb for _, kb, _ in game if not MOUSE.search(kb)]
+    if k.get('defaultKey') and k['defaultKey'].lower() not in keys:
+        err(f'{where}: sends {k["defaultKey"]!r} but the game binds {act} to {[kb for _, kb, _ in game] or "nothing"}')
+    modes = {m for _, _, m in game}
+    if game and k.get('activation', '') not in modes:
+        err(f'{where}: activation {k.get("activation")!r} but the game reads {act} as {sorted(modes)}')
+    if not k.get('defaultKey') and act not in PROFILE:
+        err(f'{where}: {act} has no default keyboard key and the control profile gives it none')
+    for sub in (k.get('more') or {}).values():
+        check_key(sub)
+    for st in k.get('steps') or []:
+        if 'key' in st:
+            check_key(st['key'])
+
+
+def each_key(node):
+    if isinstance(node, dict):
+        if node.get('action') or node.get('role') == 'macro':
+            check_key(node)
+        for v in node.values():
+            each_key(v)
+    elif isinstance(node, list):
+        for v in node:
+            each_key(v)
+
+
+each_key(layout)
+
+APP = (ROOT / 'app/ui/app.js').read_text(encoding='utf-8')
+steps = re.search(r'^const STEPS = \{(.*?)^\};', APP, re.S | re.M)
+if not steps:
+    err('app.js: STEPS table not found')
+else:
+    for name, body in re.findall(r"^\s+(\w+): \{(.*?)\},?$", steps.group(1), re.M):
+        axis = re.search(r"axis: '(\w+)'", body)
+        for way, act, stock in re.findall(r"(up|down): \['(\w+)', '([^']+)'\]", body):
+            binds = [kb for _, kb, _ in DEFAULTS.get(act, [])] + ([kb for _, kb, _ in DEFAULTS.get(axis.group(1), [])] if axis else [])
+            if stock not in binds:
+                err(f'STEPS.{name}.{way}: sends {stock!r} but the game binds {act} to {binds or "nothing"}')
+# Wheel controls go through STEPS, so they send the player's bind, not a bare wheel.
+for f in ('scenes.js', 'controls.js', 'telepages.js'):
+    src = (ROOT / 'app/ui' / f).read_text(encoding='utf-8')
+    if re.search(r'K\.wheel\(s, (?!el\) \})', src) or re.search(r'onStep: s => K\.wheel', src):
+        err(f'{f}: a control turns the bare wheel; step it through STEPS in app.js')
+    for m in re.finditer(r'\b(wheelKnob|slider)\((?:[^()]|\([^()]*\))*\)', src):
+        if 'export function' in src[max(0, m.start() - 20):m.start()]:
+            continue
+        if 'onStep' not in m.group(0):
+            err(f'{f}: {m.group(1)} without onStep sends a bare wheel: {m.group(0)[:60]}')
 if errors:
     print('\n'.join(errors))
     sys.exit(f'{len(errors)} problem(s) found')

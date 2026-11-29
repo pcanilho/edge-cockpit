@@ -56,7 +56,7 @@ function powerPlate() {
 function flightPlate() {
   const p = plate(X.flight, W.flight, tr('scenes.flight'));
   add(p,
-    slider(20, 62, 112, 480, { title: tr('scenes.speedLimit'), onStep: s => K.wheel(s, p) }),
+    slider(20, 62, 112, 480, { title: tr('scenes.speedLimit'), onStep: s => K.step('limiter', s, p) }),
     onOffKey(20, 590, 112, 96, 'Speed limiter', { label: tr('scenes.limiter') }),
     rotary(150, 52, 116, [{ label: tr('scenes.scm'), angle: -40, key: 'Set SCM' }, { label: tr('scenes.nav'), angle: 40, key: 'Set NAV' }], { title: tr('scenes.flightMode'), pointer: 'var(--cyan)', radius: 92 }),
     quantum(372, 44, 220, 'Quantum'),
@@ -136,7 +136,7 @@ function crew() {
 
 function mining() {
   return [
-    wheelKnob(259, 116, 200, { title: tr('scenes.laserPower') }),
+    wheelKnob(259, 116, 200, { title: tr('scenes.laserPower'), onStep: (s, el) => K.step('laser', s, el) }),
     sig.key(182, 432, 150, 172), sig.readout(340, 432, 292, 172),
     keycap(254, 610, 310, 76, 'Mining mode', { fs: 14, lc: 'var(--cyan)' }),
     keycap(20, 60, 150, 110, 'Scan mode', { fs: 13, lc: 'var(--cyan)' }), keycap(20, 178, 150, 110, 'Ping', { fs: 13 }),
@@ -159,7 +159,7 @@ function salvage() {
     keycap(20, 60, 150, 110, 'Salvage mode', { fs: 13, lc: 'var(--cyan)' }),
     keycap(20, 178, 150, 100, 'Head gimbal', { label: tr('scenes.gimbalMode'), fs: 12 }), keycap(20, 286, 150, 100, 'Reset gimbal', { fs: 12 }),
     keycap(20, 394, 150, 100, 'Focus fracture', { fs: 12 }), keycap(20, 502, 150, 84, 'Scan mode', { fs: 12 }), keycap(20, 594, 150, 92, 'Lock rotation', { fs: 12 }),
-    slider(666, 66, 112, 290, { title: tr('scenes.beamSpacing'), onStep: s => K.wheel(s, null), colour: 'var(--hold)' }),
+    slider(666, 66, 112, 290, { title: tr('scenes.beamSpacing'), onStep: s => K.step('spacing', s, null), colour: 'var(--hold)' }),
     sig.key(648, 398, 150, 128, { compact: true, fs: 12 }),
     placard(648, 534, tr('scenes.jettison'), 'red'), guard(648, 558, 150, 128, 'Jettison cargo'),
     keycap(200, 600, 200, 86, 'Ping', { fs: 13 }), keycap(418, 600, 200, 86, 'Operator mode', { fs: 13 }),
