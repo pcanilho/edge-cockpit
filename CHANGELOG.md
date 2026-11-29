@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **Now GPL-3.0-or-later.** Copies you pass on, changed or not, must come with their source under the same licence. 0.11.6 and earlier stay MIT.
+- **People on the Log page.** A People tab next to Timeline lists the players Game.log names around you: party members and leaders, friends and friend requests, players joining your ship's crew channel, the owner of a ship you board, money sent either way, crimes committed against you, and, where the log still says, who downed you or your ship. Each row says how you met, when you last saw them and in how many sessions, from this log and the game's log backups. NPCs are left out. Recent builds log fewer kills and ship losses, so those rows are rarer.
+- **Mark a player Hostile or Friendly** with a tap (tap again to change or clear), kept on this PC. When the log names a hostile player again, for example a party invite or a hit on your ship, a red banner says so. The game doesn't log who is nearby, so it can only tell you once they act.
 - **History on the Log page.** Past sessions become a History card with Sessions, Combat, Contracts, Money and Ships, over a week, a month or a year. Edge Cockpit reads each of the game's log backups once (a year back on first start) and keeps what it said, so your history outlives the backups.
 - **Combat**: each time you were downed and each time your ship was disabled or destroyed, with who did it and the weapon when the log names them. The game stopped logging kills in 2026.
 - **Contracts**: every contract by the name the game gives it, with how often you took, completed, failed and withdrew it.

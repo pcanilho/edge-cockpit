@@ -1,6 +1,7 @@
 // Edge Cockpit: builds the cockpit console, turns touches into key presses and
 // follows Game.log for the status display, the moods and the pages.
 import { GLYPHS } from './lib/glyphs.js';
+import { met, meet, peopleOf, merge, listOf as peopleList, howText, lastText, nextMark } from './lib/people.js';
 import { parseLine, reduce, lawless, EMPTY, version, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, culprit, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
 import { pageFor, pageById } from './lib/pages.js';
 import { lookup } from './lib/ships.js';
@@ -1941,6 +1942,17 @@ async function loadHistory() {
   if (stale()) hist = null;
   paintLog();
 }
+// People: players the log named, from this Game.log (people) and the last 30 days of backups (pastPeople). Marks are yours, kept on this PC.
+let people = {}, pastPeople = null, pastPeopleLoading = false, peopleSid = null, logTab = 'timeline';
+const marks = () => store.get('people-marks', {});
+async function loadPastPeople() {
+  if (pastPeopleLoading) return;
+  pastPeopleLoading = true;
+  const logs = await bridge.pastLogs().catch(() => []);
+  pastPeople = logs.map(l => peopleOf(l.lines)).reduce(merge, {});
+  pastPeopleLoading = false;
+  paintLog();
+}
 function saveHistory(delay = 3000) {
   if (onPhone || !hist) return;
   clearTimeout(histSaveTimer);
@@ -2061,9 +2073,45 @@ function historyTap(e) {
   tick('tap');
   paintPast();
 }
+const PEOPLE_ROWS = 7;
+/** The People tab: who the log named, how you met, when, in how many sessions, and your mark. */
+function paintPeople() {
+  const esc = controls.esc, mk = marks();
+  const all = peopleList(merge(pastPeople || {}, people));
+  const day = iso => {
+    if (!iso) return '';
+    const d = new Date(iso), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
+    return `${days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hhmm(iso)}`;
+  };
+  $('lg-people-note').textContent = all.length ? `${all.length} ${all.length === 1 ? 'player' : 'players'} named in this log and the game's log backups` : '';
+  const rows = all.slice(0, PEOPLE_ROWS).map(p => {
+    const m = mk[p.name] || null;
+    return `<tr><td>${esc(p.name)}</td><td>${esc(howText(p))}<small>${esc(lastText(p.last, shipLabel))}</small></td><td>${esc(day(p.last?.ts))}</td><td>${p.sessions.length || 1}</td>`
+      + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? 'Hostile' : m === 'friendly' ? 'Friendly' : 'Mark'}</button></td></tr>`;
+  }).join('');
+  $('lg-people').innerHTML = '<tr><th>Player</th><th>How you met</th><th>Last seen</th><th>Sessions</th><th>Mark</th></tr>'
+    + (rows || '<tr><td class="empty" colspan="5">Nobody yet. Party members, friends, crew and other players show here once the game log names them.</td></tr>');
+  $('lg-people').querySelectorAll('.mk').forEach(b => controls.pressable(b, { up: () => {
+    const all = marks(), m = nextMark(all[b.dataset.who] || null);
+    if (m) all[b.dataset.who] = m; else delete all[b.dataset.who];
+    store.set('people-marks', all);
+    tick('toggle');
+    paintPeople();
+  }, cancel: () => {} }));
+}
 function paintLog() {
   if (current !== 'log' || !$('lg-list')) return;
+  if (pastPeople === null) loadPastPeople();
   paintPast();
+  const tabs = $('lg-tabs');
+  if (!tabs.dataset.wired) {
+    tabs.dataset.wired = '1';
+    tabs.querySelectorAll('button').forEach(b => controls.pressable(b, { up: () => { if (logTab !== b.dataset.lgtab) { logTab = b.dataset.lgtab; tick('page'); paintLog(); } }, cancel: () => {} }));
+  }
+  tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.lgtab === logTab));
+  const onPeople = logTab === 'people';
+  $('lg-list').hidden = onPeople; $('lg-people').hidden = !onPeople; $('lg-people-note').hidden = !onPeople;
+  if (onPeople) paintPeople();
   const esc = controls.esc, set = (id, t = '', p = '', q = '', b = '') => {
     $(id + '-t').textContent = t; $(id + '-b').textContent = b; $(id + '-p').innerHTML = p; $(id + '-q').innerHTML = q;
     $(id + '-b').closest('.card').classList.toggle('none', !b);
@@ -2097,7 +2145,7 @@ function paintLog() {
   $('lg-bal').closest('.stats').classList.toggle('six', bal != null);
   $('lg-list').innerHTML = logRows.length
     // Newest first, as many rows as the list holds whole.
-    ? logRows.slice(0, 11).map(e => `<li><time>${hhmm(e.ts)}</time><i class="${e.tone}"></i><span>${esc(e.text)}</span></li>`).join('')
+    ? logRows.slice(0, 9).map(e => `<li><time>${hhmm(e.ts)}</time><i class="${e.tone}"></i><span>${esc(e.text)}</span></li>`).join('')
     : '<li class="empty"><span>Nothing yet. Events from the game log show here as they happen.</span></li>';
 }
 // ---------- the system you are in, as a line of its planets from the star out ----------
@@ -2192,7 +2240,7 @@ function onLog({ lines, live, reset }) {
   if (reset) recent = [];
   recent = recent.concat(lines).slice(-RECENT_MAX);
   // A new Game.log means a new channel or a restart: its binds may differ too.
-  if (reset) { flushHistory(); histKey = ''; hist = null; histGen++; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
+  if (reset) { flushHistory(); histKey = ''; hist = null; histGen++; pastPeople = null; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; people = {}; peopleSid = null; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
   for (const line of lines) {
     const ev = parseLine(line);
     const was = game;
@@ -2205,6 +2253,18 @@ function onLog({ lines, live, reset }) {
     if (ev) for (const e of logFor(was, game)) logRows.unshift({ ...e, ts: stamp(line) });
     if (live && !was.menu && game.menu) showRecap();
     if (live && ev) for (const a of alertsFor(was, game)) raise(a);
+    // After the alerts, so that a hostile's banner is the one left showing.
+    if (ev) {
+      // A session is named by its Join PU time, as peopleOf() names those in the backups.
+      if (ev.type === 'session') peopleSid = stamp(line);
+      const found = met(was, game, ev);
+      if (found.length) {
+        people = meet(people, found, stamp(line), peopleSid || stamp(line));
+        // A player you marked hostile, named again.
+        const mk = live ? marks() : {};
+        for (const f of found) if (mk[f.who] === 'hostile') raise({ text: `Hostile ${f.who} · ${lastText(f, shipLabel)}`, tone: 'bad' });
+      }
+    }
     if (live && was.seated && !game.seated) seatLeftAt = performance.now();
     if (!game.menu) $('recap').hidden = true;
   }

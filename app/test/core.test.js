@@ -310,6 +310,9 @@ test('every log pattern gets past the Rust line filter', async () => {
     partyMember: N('Party NovaRider connected.: '), partyInvite: N('NovaRider Party Invite Received: Accept Invitation?: '),
     partyQt: N('NovaRider has started to QT to your current location: '), partyCalib: N('Quantum Travel Calibration Started By NovaRider: '),
     partyIn: N('You have joined party: '),
+    partyLeader: N('New Party Leader NovaRider is now party leader.: '), partyDeclined: N('Invitation Declined NovaRider has declined: '),
+    crewJoined: N("New Member Joined NovaRider has joined channel 'Drake Cutlass Black : me'.: "), friend: N('Friend Added NovaRider: '),
+    crimeBy: N('NovaRider committed Assault against you: '), paidBy: N('NovaRider has sent you: 25,000 aUEC: '), paidTo: N('You sent NovaRider: 25,000 aUEC: '),
   };
   for (const [name, re] of Object.entries(PATTERNS)) {
     const line = SAMPLES[name];
