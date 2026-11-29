@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
 - **Français, Deutsch, Español.** Three more languages in Settings › General › Language, with the same rules as Portuguese: the console's own words are translated, the game's names stay as the game shows them, and following Windows picks the first of your Windows languages the console speaks. Every screen is checked in each language for words that don't fit.
 - **Português (Portugal).** Settings › General › Language picks English or European Portuguese, or follows Windows (the default: Windows in Portuguese opens the console in Portuguese). Everything the console writes is translated; what the game itself names stays as the game shows it: key actions, Flight, Guns and Scan, SCM and NAV, CrimeStat, ships, places and missions. Numbers and dates follow the language. Every screen is checked in both languages for words that don't fit.
