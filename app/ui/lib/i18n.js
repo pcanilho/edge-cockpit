@@ -1,5 +1,5 @@
-// Every word the console shows comes from a strings table: locales/en.js for now, the only
-// language. tr('key') returns the text, with {name} filled from vars. Look text up when a screen
+// Every word the console shows comes from a strings table: locales/en.js, with each other
+// language's table laid over it. tr('key') returns the text, with {name} filled from vars. Look text up when a screen
 // is built or a setting changes, never per telemetry frame; for text that is filled per frame,
 // trf('key') compiles the template once and returns a function that is as cheap as a template
 // literal. Tables of words built when a module loads (names, lamp labels) are looked up then too,
@@ -7,14 +7,20 @@
 import en from '../locales/en.js';
 
 /** Languages the console speaks, by tag, with their own name for the picker. */
-export const LANGS = { en: 'English', 'pt-PT': 'Português' };
+export const LANGS = { en: 'English', 'pt-PT': 'Português', fr: 'Français', de: 'Deutsch', es: 'Español' };
 /** The language picked in Settings ('auto' or missing follows Windows), read once before anything is drawn. */
 function pick() {
   let want = 'auto';
   try { want = JSON.parse(localStorage.getItem('xfd-lang')) || 'auto'; } catch { /* no storage: auto */ }
   if (want in LANGS) return want;
-  const sys = (globalThis.navigator?.languages || []).map(l => l.toLowerCase());
-  return sys.some(l => l === 'pt-pt' || l === 'pt') ? 'pt-PT' : 'en';
+  // Windows' own order of preference; Brazilian Portuguese stays English rather than read as pt-PT.
+  for (const l of (globalThis.navigator?.languages || []).map(l => l.toLowerCase())) {
+    if (l === 'pt-pt' || l === 'pt') return 'pt-PT';
+    const base = l.split('-')[0];
+    if (base === 'en') return 'en';
+    if (base in LANGS) return base;
+  }
+  return 'en';
 }
 export const LANG = pick();
 /** Locales for numbers and dates: English keeps 1,234 and the system's own date format, as before. */
