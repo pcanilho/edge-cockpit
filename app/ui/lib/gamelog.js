@@ -13,8 +13,8 @@ export const PATTERNS = {
   // CVehicleMovementBase::SetDriver: Local client node [204721322607] granted control token for 'DRAK_Clipper_771690342710' [771690342710]
   seat: /CVehicleMovementBase::(SetDriver|ClearDriver):.*?control token for '([^']+)'/,
   // 4.10 no longer logs SetDriver when you sit down, but the ship's crew channel says you
-  // boarded: Added notification "You have joined channel 'Aegis Sabre Firebird : Argoneth'.
-  crew: /You have (joined|left) (?:the )?channel '(.+?) : [^']+'/,
+  // boarded: Added notification "You have joined channel 'Aegis Sabre Firebird : Argoneth'. The name after the colon is the ship's owner.
+  crew: /You have (joined|left) (?:the )?channel '(.+?) : ([^']+)'/,
   // The ship's navigation, while you fly it: ... | NOT AUTH | AEGS_Sabre_Firebird_932943782879[932943782879]|CSCItemNavigation::GetStarmapRouteSegmentData|
   nav: /\| ([A-Z]{3,5}_\w+?)_\d{6,}\[\d+\]\|CSCItemNavigation::GetStarmapRouteSegmentData/,
   armistice: /\b(Entering|Leaving) Armistice Zone\b/,
@@ -95,6 +95,14 @@ export const PATTERNS = {
   partyInvite: /"([\w-]+) Party Invite Received/,
   partyQt: /"([\w-]+) has started to QT to your current location/,
   partyCalib: /"Quantum Travel Calibration (Started|Complete) By ?([\w-]*)/,
+  // Other notices that name a player, as sc-log-tracker reads them from 4.5 on.
+  partyLeader: /"New Party Leader ([\w-]+) is now party leader/,
+  partyDeclined: /"Invitation Declined ([\w-]+) has declined/,
+  crewJoined: /"New Member Joined ([\w-]+) has joined (?:the )?channel '(.+?) : [^']+'/,
+  friend: /"(?:Friend Added ([\w-]+)|([\w-]+) Friend Request)/,
+  crimeBy: /"([\w-]+) committed (.+?) against you/,
+  paidBy: /"([\w-]+) has sent you:\s*([\d.,]+)\s*aUEC/,
+  paidTo: /"You sent ([\w-]+):\s*([\d.,]+)\s*aUEC/,
   partyIn: /"(You have joined party|You have created party|You have left the party|You have been kicked from the party|Party Disbanded)/,
 };
 
@@ -193,7 +201,7 @@ export function parseLine(line) {
   m = PATTERNS.nav.exec(line);
   if (m) return { type: 'seat', seated: true, ship: m[1], id: /\[(\d+)\]\|CSCItemNavigation/.exec(line)?.[1] || null };
   m = PATTERNS.crew.exec(line);
-  if (m) return { type: 'seat', seated: m[1] === 'joined', ship: shipClass(m[2]), board: true };
+  if (m) return { type: 'seat', seated: m[1] === 'joined', ship: shipClass(m[2]), board: true, owner: m[3] };
   m = PATTERNS.armistice.exec(line);
   if (m) return { type: 'armistice', inside: m[1] === 'Entering' };
   m = PATTERNS.qtTarget.exec(line);
@@ -288,6 +296,20 @@ export function parseLine(line) {
   if (m) return { type: 'party', what: 'qt', who: m[1] };
   m = PATTERNS.partyCalib.exec(line);
   if (m) return { type: 'party', what: m[1] === 'Started' ? 'calibrating' : 'calibrated', who: m[2] || null };
+  m = PATTERNS.partyLeader.exec(line);
+  if (m) return { type: 'party', what: 'leader', who: m[1] };
+  m = PATTERNS.partyDeclined.exec(line);
+  if (m) return { type: 'party', what: 'declined', who: m[1] };
+  m = PATTERNS.crewJoined.exec(line);
+  if (m) return { type: 'person', kind: 'crew', who: m[1], ship: shipClass(m[2]) };
+  m = PATTERNS.friend.exec(line);
+  if (m) return { type: 'person', kind: 'friend', who: m[1] || m[2], added: !!m[1] };
+  m = PATTERNS.crimeBy.exec(line);
+  if (m) return { type: 'person', kind: 'crime', who: m[1], crime: m[2].trim() };
+  m = PATTERNS.paidBy.exec(line);
+  if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: false };
+  m = PATTERNS.paidTo.exec(line);
+  if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: true };
   m = PATTERNS.partyIn.exec(line);
   if (m) return { type: 'party', what: /joined|created/.test(m[1]) ? 'joined' : 'left', who: null };
   m = PATTERNS.crime.exec(line);
