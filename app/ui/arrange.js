@@ -62,7 +62,11 @@ function start(root) {
   for (const p of plates) {
     const grab = document.createElement('div');
     grab.className = 'grab';
-    grab.innerHTML = `<span>${p.dataset.slot === 'role' ? tr('arrange.roleModule') : p.querySelector('.title')?.textContent || ''}</span><small>${tr('arrange.drag')}</small>`;
+    // Built as nodes: a plate title can be one you typed, and it stays text.
+    const name = document.createElement('span'), hint = document.createElement('small');
+    name.textContent = p.dataset.slot === 'role' ? tr('arrange.roleModule') : p.querySelector('.title')?.textContent || '';
+    hint.textContent = tr('arrange.drag');
+    grab.append(name, hint);
     p.appendChild(grab);
     drag(root, p, grab);
     if (p.dataset.slot === 'role' && ctx.modules) modules(grab);
