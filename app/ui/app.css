@@ -1313,6 +1313,9 @@ body.calm .tlm .ann b.fl { animation: none; }
 svg.gx { display: block; overflow: visible; }
 
 .tl-slot.bare { position: absolute; }
+/* Each live instrument on a layer of its own: a moving needle redraws its instrument, not the
+   plate and glass under it (Instruments page: 77 -> 14 ms of raster per update). */
+#console .tl-slot { will-change: transform; }
 .tl-slot > svg.gx { position: relative; z-index: 1; }
 /* On a phone the glass behind a split gauge is gone, so each instrument takes its own. */
 .ph-folded > .tl-part { border-radius: 10px; background: radial-gradient(120% 90% at 30% 0%, #0f1c26, #050a0e 70%); box-shadow: 0 0 0 3px #08090b, 0 0 0 4px #ffffff14, inset 0 0 30px #000; }
