@@ -2,6 +2,8 @@
 // Nothing here guesses: the hangar shows times only after you sync it on the current game
 // build, and every price carries the age of its report.
 
+import { tr, trn } from './i18n.js';
+
 const MIN = 60_000;
 
 // ---------- executive hangars (PYAM-EXHANG-0-1) ----------
@@ -57,10 +59,10 @@ export function hangarAt(start, t) {
 // Ruin Station's vault door runs on its own server: closed 20 min, open 1 min.
 export const VAULT = { closed: 20, open: 1 };
 export const TIMERS = [
-  { id: 'red', name: 'Red keycard printer', mins: 30, note: '30 min cooldown' },
-  { id: 'vault', name: 'Ruin vault door', cycle: VAULT, note: 'Tap when it closes' },
-  { id: 'blue', name: 'Blue keycard printer', mins: 30, note: '30 min cooldown' },
-  { id: 'own', name: 'Own timer', mins: null, note: '5 to 120 min' },
+  { id: 'red', name: tr('world.timer.red'), mins: 30, note: tr('world.timer.cooldown', { n: 30 }) },
+  { id: 'vault', name: tr('world.timer.vault'), cycle: VAULT, note: tr('world.timer.vaultNote') },
+  { id: 'blue', name: tr('world.timer.blue'), mins: 30, note: tr('world.timer.cooldown', { n: 30 }) },
+  { id: 'own', name: tr('world.timer.own'), mins: null, note: tr('world.timer.ownNote') },
 ];
 export const OWN_MINUTES = [5, 10, 15, 20, 30, 45, 60, 90, 120];
 
@@ -81,8 +83,8 @@ export function timerAt(def, run, t) {
 /** Minutes for people: 6 min, 1 h 12 min, under a minute. Rounded up, so 0 never shows early. */
 export function inMinutes(ms) {
   const m = Math.ceil(ms / MIN);
-  if (m <= 1) return ms < MIN ? 'under a minute' : '1 min';
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+  if (m <= 1) return ms < MIN ? tr('world.underMin') : tr('world.min', { n: 1 });
+  return m < 60 ? tr('world.min', { n: m }) : m % 60 ? tr('world.hMin', { h: Math.floor(m / 60), m: m % 60 }) : tr('world.h', { h: m / 60 });
 }
 
 // ---------- commodities ----------
@@ -95,7 +97,7 @@ export const OLD_S = 2 * 86_400;
 /** How old a report is, for people, and whether it counts as old. */
 export function age(reportedS, nowMs) {
   const s = Math.max(0, nowMs / 1000 - reportedS);
-  const text = s < 3600 ? `${Math.max(1, Math.round(s / 60))} min ago` : s < OLD_S ? `${Math.round(s / 3600)} h ago` : `${Math.round(s / 86_400)} days ago`;
+  const text = s < 3600 ? tr('world.ago.min', { n: Math.max(1, Math.round(s / 60)) }) : s < OLD_S ? tr('world.ago.h', { n: Math.round(s / 3600) }) : trn('world.ago.days', Math.round(s / 86_400));
   return { text, old: s >= OLD_S };
 }
 
@@ -175,11 +177,11 @@ export function tradeRows(market, at, mode, system) {
 
 // The terminal's own stock level, as the game's terminal shows it (UEX status 1 to 7). When you sell,
 // an empty terminal has room for your cargo and a full one does not.
-const LEVEL = ['', 'empty', 'very low', 'low', 'medium', 'high', 'very high', 'full'];
+const LEVEL = ['', ...['empty', 'veryLow', 'low', 'medium', 'high', 'veryHigh', 'full'].map(k => tr(`world.level.${k}`))];
 /** What the terminal had when the price was reported: SCU for sale when you buy; its own stock when you sell. */
 export function stockText(x) {
-  if (x.scu > 0) return { text: `${x.scu.toLocaleString('en-US')} SCU in stock`, low: x.scu < 10 };
-  if (x.status) return { text: `Stock ${LEVEL[x.status] || ''}`, low: x.status >= 6 };
+  if (x.scu > 0) return { text: tr('world.scuInStock', { n: x.scu.toLocaleString('en-US') }), low: x.scu < 10 };
+  if (x.status) return { text: tr('world.stockLevel', { level: LEVEL[x.status] || '' }), low: x.status >= 6 };
   return null;
 }
 

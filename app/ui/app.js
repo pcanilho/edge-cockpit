@@ -2,7 +2,7 @@
 // follows Game.log for the status display, the moods and the pages.
 import { GLYPHS } from './lib/glyphs.js';
 import { met, meet, peopleOf, merge, listOf as peopleList, howText, lastText, nextMark } from './lib/people.js';
-import { parseLine, reduce, lawless, EMPTY, version, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, culprit, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
+import { parseLine, reduce, lawless, EMPTY, version, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, hangarReady, culprit, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
 import { pageFor, pageById } from './lib/pages.js';
 import { lookup } from './lib/ships.js';
 import * as bridge from './bridge.js';
@@ -24,6 +24,10 @@ import * as tp from './telepages.js';
 import * as approach from './lib/approach.js';
 import { reportText, issueBody } from './lib/report.js';
 import * as history from './lib/history.js';
+import { tr, trn, trf, group, applyDom } from './lib/i18n.js';
+
+// The page's own text, from the strings table, before anything reads it.
+applyDom();
 
 const $ = id => document.getElementById(id);
 // On a phone (link.js set this up), the console shows one plate at a time.
@@ -169,7 +173,7 @@ async function reloadBinds() {
   const text = await bridge.readBinds().catch(() => null);
   mine = text ? parseActionmaps(text) : { kb: {}, stick: {}, mouse: {} };
   const n = Object.keys(mine.kb).length;
-  $('binds-note').textContent = text ? `${n} keyboard binds from your actionmaps.xml` : 'Default binds (no actionmaps.xml yet)';
+  $('binds-note').textContent = text ? trn('binds.fromFile', n) : tr('binds.noFile');
   cache.clear();
   render();
   paintBindHealth();
@@ -188,12 +192,12 @@ async function paintBackups() {
   const lost = !!(backups?.lost && newest);
   $('act-restore').hidden = !newest;
   $('act-keep').hidden = !lost;
-  if (newest) $('restore-note').textContent = `From ${when(newest.at)} · ${newest.binds} binds · ${backups.copies.length} kept in Documents\\Edge Cockpit\\Binds`;
+  if (newest) $('restore-note').textContent = trn('binds.restoreNote', newest.binds, { at: when(newest.at), kept: backups.copies.length });
   const card = $('binds-lost');
   card.hidden = !lost;
   if (lost) {
-    card.querySelector('b').textContent = 'Your binds look reset';
-    card.querySelector('p').textContent = `${backups.now == null ? 'The game has no actionmaps.xml now' : `actionmaps.xml holds ${backups.now} ${backups.now === 1 ? 'bind' : 'binds'} now`}. On ${when(newest.at)} it held ${newest.binds}, joysticks included.\nRestore adds them to the game's Control Profiles as "edge-cockpit-backup": pick it there and tick each device.`;
+    card.querySelector('b').textContent = tr('binds.lost');
+    card.querySelector('p').textContent = tr('binds.lostNote', { now: backups.now == null ? tr('binds.lostNone') : trn('binds.lostHolds', backups.now), at: when(newest.at), held: newest.binds });
   }
   paintBindHealth();
 }
@@ -212,7 +216,7 @@ function backupProfile(text, at) {
   const body = [...prof.children].filter(c => ['deviceoptions', 'options', 'modifiers', 'actionmap'].includes(c.tagName)).map(c => ' ' + ser.serializeToString(c).replace(/ xmlns="[^"]*"/g, ''));
   if (!body.some(b => b.startsWith(' <actionmap'))) return null;
   return `<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="edge-cockpit-backup">
- <CustomisationUIHeader label="edge-cockpit-backup" description="${e(`Your binds as Edge Cockpit kept them on ${when(at)}`)}" image="">
+ <CustomisationUIHeader label="edge-cockpit-backup" description="${e(tr('binds.backupDescription', { at: when(at) }))}" image="">
   <devices>
 ${devices.join('\n')}
   </devices>
@@ -226,19 +230,19 @@ async function restoreBinds() {
   if (!newest) return;
   try {
     const xml = backupProfile(await bridge.readBindsBackup(newest.file), newest.at);
-    if (!xml) { toast('That copy has no binds the game can load'); return; }
+    if (!xml) { toast(tr('binds.copyEmpty')); return; }
     await bridge.installProfileBinds(xml, true);
-    toast('Added. In game: Options, Keybindings, Control Profiles, pick "edge-cockpit-backup" and tick each device.');
+    toast(tr('binds.restored'));
   } catch (err) { toast(String(err?.message || err)); }
 }
 async function keepBinds() {
   await bridge.dismissBindsLoss().catch(() => {});
   await paintBackups();
-  toast('Kept. The next change to your binds is copied as usual.');
+  toast(tr('binds.kept'));
 }
 
 /** Modifiers the game also binds on their own, so a chord with one presses that action too. */
-const LONE_MODIFIERS = { rshift: 'locks rotation', lshift: 'boosts', lctrl: 'strafes down' };
+const LONE_MODIFIERS = { rshift: tr('health.lone.rshift'), lshift: tr('health.lone.lshift'), lctrl: tr('health.lone.lctrl') };
 /**
  * The keybind check: every key the console can send, against the binds in use.
  * Missing: no keyboard key at all. Stick only: bound to a joystick, which the panel
@@ -254,21 +258,21 @@ function bindHealth() {
     const spec = bindOf(k);
     // Our key took the slot of a default mouse button and the button didn't move to the mouse.
     const button = consoleMouse[k.action];
-    if (button && Object.hasOwn(mine.kb, k.action) && spec === consoleBinds[k.action] && !mine.mouse[k.action]) mouse.push(`${k.label} (${mouseText(button)})`);
+    if (button && Object.hasOwn(mine.kb, k.action) && spec === consoleBinds[k.action] && !mine.mouse[k.action]) mouse.push(tr('health.lostButton', { key: k.label, button: mouseText(button) }));
     if (!spec) { (byGame(k) ? game : mine.stick[k.action] ? stick : missing).push(k.label); continue; }
     // The game fires a modifier's own action even mid-chord: right Shift alone is Lock rotation.
     const parts = spec.split('+'), lone = parts.find(p => Object.hasOwn(LONE_MODIFIERS, p));
-    if (parts.length > 1 && lone && spec !== k.defaultKey) held.push(`${k.label} (${keyText(spec)}, also ${LONE_MODIFIERS[lone]})`);
+    if (parts.length > 1 && lone && spec !== k.defaultKey) held.push(tr('health.heldKey', { key: k.label, bind: keyText(spec), also: LONE_MODIFIERS[lone] }));
     const id = `${k.actionmap || ''}|${k.activation || ''}|${spec}`;
     const other = seen.get(id);
     // The game itself puts some actions on one key and picks by context (mining and salvage mode on M).
-    if (other && !(spec === k.defaultKey && spec === other.defaultKey)) shared.push(`${other.label} and ${k.label} (${keyText(spec)})`);
+    if (other && !(spec === k.defaultKey && spec === other.defaultKey)) shared.push(tr('health.sharedKey', { a: other.label, b: k.label, bind: keyText(spec) }));
     else seen.set(id, k);
   }
   return { total: byAction.size, missing, stick, shared, mouse, held, game };
 }
-function mouseText(spec) { return spec.split('+').map(p => ({ mouse1: 'left mouse button', mouse2: 'right mouse button', mouse3: 'middle mouse button' }[p] || keyText(p))).join(' + '); }
-const listOf = (a, n = 4) => a.slice(0, n).join(', ') + (a.length > n ? ` and ${a.length - n} more` : '');
+function mouseText(spec) { return spec.split('+').map(p => ({ mouse1: tr('health.mouse1'), mouse2: tr('health.mouse2'), mouse3: tr('health.mouse3') }[p] || keyText(p))).join(' + '); }
+const listOf = (a, n = 4) => a.slice(0, n).join(', ') + (a.length > n ? trn('common.andMore', a.length - n) : '');
 function paintBindHealth() {
   const h = bindHealth();
   const bad = h.missing.length + h.stick.length;
@@ -276,20 +280,20 @@ function paintBindHealth() {
   const odd = h.mouse.length + h.held.length;
   row.className = `health ${bad || odd ? 'warn' : h.shared.length ? 'info' : 'ok'}`;
   row.querySelector('b').textContent = bad
-    ? `${bad} of ${h.total} keys can't be pressed from the console`
-    : h.game.length ? `All ${h.total} keys the console uses can be pressed` : `All ${h.total} keys the console uses have a keyboard bind`;
+    ? trn('health.cantPress', bad, { total: h.total })
+    : h.game.length ? trn('health.allPress', h.total) : trn('health.allBound', h.total);
   const lines = [];
-  if (h.missing.length) lines.push(`No keyboard key: ${listOf(h.missing)}.`);
-  if (h.stick.length) lines.push(`Joystick only: ${listOf(h.stick)}.`);
-  if (h.game.length) lines.push(`No keyboard key, so only through the game while telemetry is live: ${listOf(h.game)}.`);
-  if (h.shared.length) lines.push(`Sharing a key: ${listOf(h.shared, 2)}.`);
-  if (h.mouse.length) lines.push(`Lost their mouse button in game: ${listOf(h.mouse)}.`);
-  if (h.held.length) lines.push(`Shift or left Ctrl in these keys also fires its own action in game: ${listOf(h.held, 2)}.`);
-  if (bad || odd) lines.push('Add the console\'s binds, then pick "edge-cockpit" in the game\'s Control Profiles with Keyboard and Mouse ticked.');
-  row.querySelector('p').textContent = lines.join('\n') || 'Checked when the console starts and whenever your binds change.';
+  if (h.missing.length) lines.push(tr('health.missing', { keys: listOf(h.missing) }));
+  if (h.stick.length) lines.push(tr('health.stick', { keys: listOf(h.stick) }));
+  if (h.game.length) lines.push(tr('health.game', { keys: listOf(h.game) }));
+  if (h.shared.length) lines.push(tr('health.shared', { keys: listOf(h.shared, 2) }));
+  if (h.mouse.length) lines.push(tr('health.mouse', { keys: listOf(h.mouse) }));
+  if (h.held.length) lines.push(tr('health.held', { keys: listOf(h.held, 2) }));
+  if (bad || odd) lines.push(tr('health.fix'));
+  row.querySelector('p').textContent = lines.join('\n') || tr('health.checked');
   const chip = $('binds-chip'), lost = !!backups?.lost;
   chip.hidden = !bad && !lost;
-  chip.querySelector('span').textContent = lost ? 'Binds reset' : `${bad} ${bad === 1 ? 'key' : 'keys'} unbound`;
+  chip.querySelector('span').textContent = lost ? tr('chips.bindsReset') : trn('chips.unbound', bad);
   $('binds-dot').hidden = !bad && !lost;
   return h;
 }
@@ -363,9 +367,9 @@ function failed(err, k, node) {
   const msg = String(err?.message || err);
   flash(node, 'error');
   tick('error');
-  if (msg === 'no-game') toast('Star Citizen is not in front, so the key was not sent.', { label: 'Test mode', run: () => setOpt('anywhere', true) });
-  else if (msg === 'blocked') toast('Windows blocked the key. The game runs as administrator, so the panel must too.', { label: 'Restart as admin', run: bridge.runAsAdmin });
-  else if (msg === 'unbound') toast(`${k.label} has no keyboard key. Pick "edge-cockpit" in the game's Control Profiles.`, { label: 'Add binds', run: installBinds });
+  if (msg === 'no-game') toast(tr('send.noGame'), { label: tr('send.testMode'), run: () => setOpt('anywhere', true) });
+  else if (msg === 'blocked') toast(tr('send.blocked'), { label: tr('send.restartAdmin'), run: bridge.runAsAdmin });
+  else if (msg === 'unbound') toast(tr('send.unbound', { key: k.label }), { label: tr('send.addBinds'), run: installBinds });
   else toast(msg);
 }
 
@@ -421,7 +425,7 @@ function after(k) {
 }
 
 async function wheel(clicks, node) {
-  try { await bridge.wheel(clicks, opts.anywhere); } catch (e) { failed(e, { label: 'The wheel' }, node); }
+  try { await bridge.wheel(clicks, opts.anywhere); } catch (e) { failed(e, { label: tr('send.wheel') }, node); }
 }
 
 /**
@@ -455,7 +459,7 @@ function bind(node, k, { label } = {}) {
     controls.pressable(node, {
       up: async () => {
         clearTimeout(timer);
-        if (!node.classList.contains('armed')) { tick('arm'); node.classList.add('armed'); if (st) st.textContent = 'TAP AGAIN'; timer = setTimeout(disarm, 3000); }
+        if (!node.classList.contains('armed')) { tick('arm'); node.classList.add('armed'); if (st) st.textContent = tr('keys.tapAgain'); timer = setTimeout(disarm, 3000); }
         else { tick('critical'); disarm(); if (await fire(k, node)) fired(); }
       },
     });
@@ -669,6 +673,7 @@ function leaveApproach() {
   approachState = approach.idle(); approachBack = approachFollow = null;
 }
 /** A push-button whose state the game reports: a lamp, and the state under its label. */
+const ON_OFF = [tr('common.on'), tr('common.off')];
 function paintLamp(node, st) {
   const cap = node.matches('.cap') ? node : node.querySelector(':scope > .cap');
   if (!cap) return;
@@ -678,9 +683,10 @@ function paintLamp(node, st) {
   let t = cap.querySelector(':scope > .lvt');
   if (!show) { t?.remove(); cap.querySelector(':scope > .lv')?.remove(); return; }
   if (!t) { cap.insertAdjacentHTML('beforeend', '<span class="lv"></span><span class="lvt"></span>'); t = cap.querySelector(':scope > .lvt'); }
-  t.textContent = (st.labels || ['On', 'Off'])[states[st.key] ? 0 : 1];
+  t.textContent = (st.labels || ON_OFF)[states[st.key] ? 0 : 1];
 }
 /** Decoys and noise left on their keys, and guns ready over the gun groups. */
+const GUNS_READY = trf('keys.gunsReady'), GUN_GROUPS = tr('keys.gunGroups');
 function paintCounts() {
   for (const [label, key] of [['Decoy', 'cm_decoy'], ['Noise', 'cm_noise']]) {
     for (const cap of document.querySelectorAll(`#console [data-k="${label}"] > .cap`)) {
@@ -691,9 +697,10 @@ function paintCounts() {
       c.textContent = v;
     }
   }
-  for (const p of document.querySelectorAll('#console .guns-placard')) p.textContent = teleKeys.has('guns_ready') ? `Guns ${states.guns_ready} ready` : 'Gun groups';
+  for (const p of document.querySelectorAll('#console .guns-placard')) p.textContent = teleKeys.has('guns_ready') ? GUNS_READY({ n: states.guns_ready }) : GUN_GROUPS;
 }
-let baseRole = '', teleShown = '', teleShape = '';
+// The status display's role line, and the ship's role alone while you sit in its pilot seat.
+let baseRole = '', seatRole = null, teleShown = '', teleShape = '';
 const teleSet = () => !!setupSeen && (setupSeen.env || setupSeen.channels.some(([, on]) => on));
 // On everywhere it can be: 4.10's variable and each channel's user.cfg (PTU added later counts).
 const teleAll = () => !!setupSeen && setupSeen.env && setupSeen.channels.every(([, on]) => on);
@@ -704,9 +711,9 @@ const teleAll = () => !!setupSeen && setupSeen.env && setupSeen.channels.every((
  */
 function paintTeleChip() {
   const c = $('tele-chip');
-  const st = link.link === 'live' ? ['ok', 'Telemetry live']
-    : link.link === 'linked' ? ['info', 'Telemetry linked · waiting for spawn']
-    : teleSet() && info.running ? ['warn', 'Telemetry: no answer'] : null;
+  const st = link.link === 'live' ? ['ok', TL.chipLive]
+    : link.link === 'linked' ? ['info', TL.chipLinked]
+    : teleSet() && info.running ? ['warn', TL.chipNoAnswer] : null;
   // Only what changed, so the room the status screen made (squeezed) stays as it set it.
   const was = c.hidden ? '' : c.querySelector('span').textContent;
   if ((st ? st[1] : '') === was) return;
@@ -715,6 +722,15 @@ function paintTeleChip() {
   fitChips();
 }
 /** The status display's telemetry: the ship's instruments seated, your vitals on foot. */
+// Its words, looked up once: it repaints with every telemetry update.
+const TL = {
+  chipLive: tr('chips.telemetryLive'), chipLinked: tr('tele.chipLinked'), chipNoAnswer: tr('tele.chipNoAnswer'),
+  shipLine: trf('tele.shipLine'), shields: tr('tele.shields'), hull: tr('tele.hull'), boost: tr('tele.boost'),
+  speed: tr('tele.speed'), radarAlt: tr('tele.radarAlt'), vertical: tr('tele.vertical'), lightsClear: tr('tele.lightsClear'),
+  footLine: trf('tele.footLine'), eva: tr('tele.eva'), onFoot: tr('tele.onFoot'), breathable: tr('tele.breathable'), notBreathable: tr('tele.notBreathable'),
+  health: tr('tele.health'), oxygen: tr('tele.oxygen'), hunger: tr('tele.hunger'), thirst: tr('tele.thirst'),
+  bodyTemp: tr('tele.bodyTemp'), heart: tr('tele.heart'), beats: tr('tele.beats'), outside: tr('tele.outside'), gravity: tr('tele.gravity'),
+};
 function paintTele() {
   const mfd = $('mfd'), facts = mfd.querySelector('.facts');
   paintTeleChip();
@@ -725,18 +741,18 @@ function paintTele() {
   if (v) {
     const ins = tele.instruments(v), ann = v.annunciators;
     const line = tele.shipLine(link.live);
-    if (line && game.seated) role = baseRole.replace(/ · pilot seat$/, '') + ' · ' + line;
+    if (line && game.seated) role = TL.shipLine({ role: seatRole ?? baseRole, line });
     // What this game version doesn't send (4.10: shields, hull, vertical speed) is left out, not shown as a dash.
     const bar = (n, val, c, way) => val == null ? '' : `<span>${n}</span><i style="--v:${val}%;--c:${c}"></i><em>${way === -1 ? '<b class="dn">▼</b>' : way === 1 ? '<b class="up">▲</b>' : ''}${val}%</em>`;
     const num = (n, val, unit) => val == null ? '' : `<span>${n}<b>${esc(String(val))}<small> ${unit}</small></b></span>`;
-    const bars = bar('Shields', ins.shields, 'var(--cyan)', tp.shieldTrend()) + bar('Hull', ins.hull, 'var(--ok)') + bar('Boost', ins.boost, 'var(--hold)');
-    const nums = num('Speed', ins.speed, 'm/s') + num('Radar altitude', ins.radarAlt == null ? null : ins.radarAlt < 100 ? ins.radarAlt.toFixed(1) : Math.round(ins.radarAlt), 'm') + num('Vertical', ins.vertical, 'm/s');
+    const bars = bar(TL.shields, ins.shields, 'var(--cyan)', tp.shieldTrend()) + bar(TL.hull, ins.hull, 'var(--ok)') + bar(TL.boost, ins.boost, 'var(--hold)');
+    const nums = num(TL.speed, ins.speed, 'm/s') + num(TL.radarAlt, ins.radarAlt == null ? null : ins.radarAlt < 100 ? ins.radarAlt.toFixed(1) : Math.round(ins.radarAlt), 'm') + num(TL.vertical, ins.vertical, 'm/s');
     // The warning lights that are lit, in words; ten in full don't fit here, so the rest stay out.
     const lit = ann ? tele.ANNUNCIATORS.map(k => ({ k, l: tele.lamp(ann[k]) })).filter(x => x.l.cls === 'm' || x.l.cls === 'x') : [];
-    html = (ann ? `<div class="ann">${lit.length ? lit.map(({ k, l }) => `<b class="${l.cls}${l.flash ? ' fl' : ''}">${tele.ANNUNCIATOR_NAMES[k]}</b>`).join('') : '<span class="clear">Warning lights clear</span>'}</div>` : '')
+    html = (ann ? `<div class="ann">${lit.length ? lit.map(({ k, l }) => `<b class="${l.cls}${l.flash ? ' fl' : ''}">${tele.ANNUNCIATOR_NAMES[k]}</b>`).join('') : `<span class="clear">${TL.lightsClear}</span>`}</div>` : '')
       + (bars ? `<div class="bars">${bars}</div>` : '') + (nums ? `<div class="rd">${nums}</div>` : '');
   } else if (body) {
-    if (body.breathable != null) role = `${body.eva ? 'EVA' : 'On foot'} · ${body.breathable ? 'Breathable air outside' : 'No breathable air'}`;
+    if (body.breathable != null) role = TL.footLine({ where: body.eva ? TL.eva : TL.onFoot, air: body.breathable ? TL.breathable : TL.notBreathable });
     // Two lists, label then value, so all eight fit with the mission and location under them.
     // A flat fill in steps, not a gradient: grey while fine, amber then red past the marks on the track.
     const bar = (k, n, x) => {
@@ -744,9 +760,9 @@ function paintTele() {
       return `<span>${n}</span><i class="${st}" style="--v:${x ? x.pct : 0}%;--c1:${c1}%;--c2:${c2}%"></i><em class="${st}">${x ? `${x.pct}<small>%</small>` : '—'}</em>`;
     };
     const num = (n, val, unit, st = '') => `<span>${n}</span><em class="${st}">${val == null ? '—' : `${esc(String(val))}<small>${unit}</small>`}</em>`;
-    html = `<div class="vit"><div class="bars">${bar('health', 'Health', body.health)}${bar('oxygen', 'Oxygen', body.oxygen)}${bar('hunger', 'Hunger', body.hunger)}${bar('thirst', 'Thirst', body.thirst)}</div>`
-      + `<div class="vn">${num('Body temperature', body.body == null ? null : body.body.toFixed(1), '°C', tele.bodyStep(body.body))}${num('Heart rate', body.heart, 'beats a minute')}`
-      + `${num('Outside', body.outside == null ? null : Math.round(body.outside), '°C')}${num('Gravity', body.gravity == null ? null : body.gravity.toFixed(2), 'g')}</div></div>`;
+    html = `<div class="vit"><div class="bars">${bar('health', TL.health, body.health)}${bar('oxygen', TL.oxygen, body.oxygen)}${bar('hunger', TL.hunger, body.hunger)}${bar('thirst', TL.thirst, body.thirst)}</div>`
+      + `<div class="vn">${num(TL.bodyTemp, body.body == null ? null : body.body.toFixed(1), '°C', tele.bodyStep(body.body))}${num(TL.heart, body.heart, TL.beats)}`
+      + `${num(TL.outside, body.outside == null ? null : Math.round(body.outside), '°C')}${num(TL.gravity, body.gravity == null ? null : body.gravity.toFixed(2), 'g')}</div></div>`;
   }
   // A role line or a row of warning lights that wraps differently moves what's under it.
   const shape = role + '|' + (html.match(/<div class="ann">.*?<\/div>/)?.[0] || '');
@@ -768,32 +784,34 @@ function paintTele() {
 }
 /** Settings › Game link. With `fresh`, asks the PC how telemetry is set up. */
 let setupSeen = null;
+// Why the game turned a press down (link.why in the strings).
+const PRESS_WHY = new Set(['unknown', 'inactive', 'rate-limited', 'filtered', 'hold', 'failed', 'no-link', 'timeout']);
 async function paintLink(fresh) {
   if (onPhone) return;
   if (fresh) setupSeen = await bridge.telemetrySetup().catch(() => null);
   const live = link.link === 'live', linked = link.link === 'linked', sends = link.actions.length > 0;
   const state = $('link-state');
   state.className = 'chip ' + (live ? 'ok' : linked ? 'info' : 'warn');
-  state.querySelector('span').textContent = live ? 'Live' : linked ? 'Linked' : 'Off';
+  state.querySelector('span').textContent = live ? tr('link.live') : linked ? tr('link.linked') : tr('common.off');
   $('link-note').textContent = live
-    ? `Star Citizen on 127.0.0.1:${link.port}. ${sends ? 'Reading the ship and taking commands' : 'Reading the ship. This game version takes no commands'}`
-    : linked ? `Star Citizen answers on 127.0.0.1:${link.port}. It starts sharing once your character spawns`
-    : teleSet() && info.running ? `Turned on, but the game doesn't answer on 127.0.0.1:${link.port}. Restart the RSI Launcher and the game`
-    : 'The game isn\'t sharing it. The console runs from Game.log and your keys, as before';
+    ? tr(sends ? 'link.liveSends' : 'link.liveReads', { port: link.port })
+    : linked ? tr('link.linkedNote', { port: link.port })
+    : teleSet() && info.running ? tr('link.noAnswer', { port: link.port })
+    : tr('settings.link.offNote');
   document.querySelectorAll('#layout-seg button').forEach(b => b.classList.toggle('cur', b.dataset.v === opts.layout));
   paintGaugePages();
   const set = teleSet(), all = teleAll();
   // Partly on (a channel added since): the button turns on the rest.
-  $('tele-act').textContent = all ? 'Turn telemetry off' : 'Turn telemetry on';
-  const off = setupSeen ? [!setupSeen.env && '4.10', ...setupSeen.channels.filter(([, on]) => !on).map(([c]) => `${c}'s user.cfg`)].filter(Boolean) : [];
+  $('tele-act').textContent = all ? tr('link.turnOff') : tr('settings.link.turnOn');
+  const off = setupSeen ? [!setupSeen.env && '4.10', ...setupSeen.channels.filter(([, on]) => !on).map(([c]) => tr('link.channelCfg', { c }))].filter(Boolean) : [];
   $('tele-act-note').textContent = set
-    ? `On for ${[setupSeen.env && '4.10', ...setupSeen.channels.filter(([, on]) => on).map(([c]) => c + ' (user.cfg)')].filter(Boolean).join(', ')}${off.length ? `. Not yet in ${off.join(', ')}` : ''}. The game reads it when it starts`
-    : 'For 4.10 and 5.0. Restart the RSI Launcher and the game afterwards';
-  const WHY = { unknown: 'it doesn\'t know the action', inactive: 'not in this seat or mode', 'rate-limited': 'too many at once', filtered: 'it refused', hold: 'no holds', failed: 'it failed', 'no-link': 'no link', timeout: 'no answer' };
-  $('press-note').textContent = !lastPress ? 'Nothing pressed yet' : lastPress.via === 'ok' ? `${lastPress.label}: through the game`
-    : lastPress.via === 'key' ? `${lastPress.label}: your key` : `${lastPress.label}: your key (the game: ${WHY[lastPress.via] || lastPress.via})`;
-  $('rec-act').textContent = recording ? 'Stop and save the recording' : 'Record telemetry';
-  $('rec-note').textContent = recording ? 'Recording what the game sends. Saves to Documents\\Edge Cockpit' : live ? 'Saves up to ten minutes of what the game sends, for a bug report' : 'Works while the game shares telemetry';
+    ? tr(off.length ? 'link.onForNotIn' : 'link.onFor', { on: [setupSeen.env && '4.10', ...setupSeen.channels.filter(([, on]) => on).map(([c]) => tr('link.channelOn', { c }))].filter(Boolean).join(', '), off: off.join(', ') })
+    : tr('settings.link.turnOnNote');
+  const why = lastPress && !['ok', 'key'].includes(lastPress.via) && (PRESS_WHY.has(lastPress.via) ? tr(`link.why.${lastPress.via}`) : lastPress.via);
+  $('press-note').textContent = !lastPress ? tr('settings.link.nothingPressed') : lastPress.via === 'ok' ? tr('link.pressGame', { key: lastPress.label })
+    : lastPress.via === 'key' ? tr('link.pressKey', { key: lastPress.label }) : tr('link.pressRefused', { key: lastPress.label, why });
+  $('rec-act').textContent = recording ? tr('link.recordStop') : tr('settings.link.record');
+  $('rec-note').textContent = recording ? tr('link.recording') : live ? tr('settings.link.recordNote') : tr('link.recordWaits');
 }
 /** Settings > Game link > Telemetry pages: lit = in the swipe; dim = waiting for something the game hasn't sent. */
 function paintGaugePages() {
@@ -803,7 +821,7 @@ function paintGaugePages() {
     controls.pressable(b, { up: () => {
       const hid = opts.tlHidden.includes(p.id) ? opts.tlHidden.filter(x => x !== p.id) : [...opts.tlHidden, p.id];
       // At least one page stays.
-      if (hid.length >= tp.TELE_PAGES.length) { toast('One gauge page stays in the swipe'); return; }
+      if (hid.length >= tp.TELE_PAGES.length) { toast(tr('link.onePageStays')); return; }
       tick('toggle');
       setOpt('tlHidden', hid);
       if (tp.isTele(current)) paintGauges();
@@ -816,28 +834,28 @@ function paintGaugePages() {
     const id = b.dataset.v, why = tp.waitsFor(id, link.live), mine = !opts.tlHidden.includes(id);
     b.classList.toggle('cur', mine);
     b.classList.toggle('waits', mine && !!why);
-    if (mine && why) waits.push(`${tp.TELE_PAGES.find(p => p.id === id).name} waits for ${why}`);
+    if (mine && why) waits.push(tr('link.pageWaits', { page: tp.TELE_PAGES.find(p => p.id === id).name, why }));
   }
-  $('tlpages-note').textContent = 'Tap a page to take it out of the swipe or put it back.' + (waits.length ? ` ${waits.join('. ')}.` : '');
+  $('tlpages-note').textContent = waits.length ? tr('link.pagesWaiting', { waits: waits.join('. ') }) : tr('link.pagesNote');
 }
 async function toggleTelemetry() {
   const set = teleAll();
   try {
     setupSeen = await bridge.telemetryEnable(!set);
-    toast(set ? 'Telemetry off from the next game start' : 'Telemetry on. Restart the RSI Launcher and the game');
-  } catch (e) { toast(`Not changed: ${e?.message || e}`); }
+    toast(set ? tr('link.offNext') : tr('link.onRestart'));
+  } catch (e) { toast(tr('common.notChanged', { why: e?.message || e })); }
   paintLink();
   paintTeleChip();
 }
 let recording = false;
 let lastPress = null;
 async function toggleRecord() {
-  if (!recording && link.link === 'off') { toast('Start the game with telemetry on first'); return; }
+  if (!recording && link.link === 'off') { toast(tr('link.startFirst')); return; }
   try {
     const file = await bridge.telemetryRecord(!recording);
     recording = !recording;
-    if (file) toast(`Saved to ${file}`);
-  } catch (e) { recording = false; toast(`No recording: ${e?.message || e}`); }
+    if (file) toast(tr('common.savedTo', { file }));
+  } catch (e) { recording = false; toast(tr('link.noRecording', { why: e?.message || e })); }
   paintLink();
 }
 
@@ -863,7 +881,7 @@ const K = {
     const lacks = pageById(layout, current)?.role?.lacks || [];
     return !lacks.some(kit => KIT_KEYS[kit]?.includes(k.label));
   },
-  bindText: k => (k.role === 'macro' ? '' : mine.stick[k.action] ? 'STICK' : !bindOf(k) && byGame(k) ? 'GAME' : keyText(bindOf(k))),
+  bindText: k => (k.role === 'macro' ? '' : mine.stick[k.action] ? tr('keys.bind.stick') : !bindOf(k) && byGame(k) ? tr('keys.bind.game') : keyText(bindOf(k))),
   isWeapon,
   family,
   bind, fire, wheel, flip, isOn, known, local, tick, toast, theme,
@@ -881,7 +899,7 @@ const K = {
   /** A live value for a status screen on a page of yours: only what Game.log gave. */
   live: f => {
     if (LIVE_FIELDS.has(f)) return teleOn() ? tp.fieldValue(f, link.live) : null;
-    if (f === 'armistice') return game.armistice ? 'Armistice zone' : 'Weapons free';
+    if (f === 'armistice') return game.armistice ? tr('fields.armisticeZone') : tr('fields.weaponsFree');
     if (f === 'ship') return game.seated && game.ship ? shipName(game.ship) : null;
     if (f === 'location') {  // as the status display words it: the place, else the jurisdiction
       const at = game.location ? place(game.location) : null;
@@ -922,7 +940,7 @@ function longPress(node, fn) {
 K.spare = (x, y, w, ht, r) => {
   const id = `slot:${current}:${slotN++}`;
   const k = KEYS.get(store.get(id, null));
-  const el = k && pickable(k) ? controls.keycap(x, y, w, ht, k, { fitted: true, r, kb: w >= 100 }) : controls.blank(x, y, w, ht, r, w >= 100 ? 'Hold to add a key' : '+');
+  const el = k && pickable(k) ? controls.keycap(x, y, w, ht, k, { fitted: true, r, kb: w >= 100 }) : controls.blank(x, y, w, ht, r, w >= 100 ? tr('keys.holdToAdd') : '+');
   el.classList.add('spare');
   longPress(el, () => openPicker(id, k));
   return el;
@@ -939,25 +957,26 @@ K.mapped = stock => {
 K.remappable = (el, id, stock, now) => longPress(el, () => openPicker(id, now || stock, stock));
 
 const PICK_GROUPS = [
-  ['flight', 'Flight', /^spaceship_(movement|quantum|docking|view)$/],
-  ['weapons', 'Weapons', /^spaceship_(weapons|missiles|defensive|targeting|targeting_advanced|target_hailing)$/],
-  ['systems', 'Systems', /^(spaceship_(power|hud|general|radar|scanning)|lights_controller|seat_general|vehicle_\w+|ui_notification|default)$/],
-  ['work', 'Mining & salvage', /^(spaceship_(mining|salvage)|tractor_beam)$/],
-  ['foot', 'On foot', /^(player|player_emotes|incapacitated|mapui|player_input_optical_tracking)$/],
+  ['flight', tr('picker.group.flight'), /^spaceship_(movement|quantum|docking|view)$/],
+  ['weapons', tr('picker.group.weapons'), /^spaceship_(weapons|missiles|defensive|targeting|targeting_advanced|target_hailing)$/],
+  ['systems', tr('picker.group.systems'), /^(spaceship_(power|hud|general|radar|scanning)|lights_controller|seat_general|vehicle_\w+|ui_notification|default)$/],
+  ['work', tr('picker.group.work'), /^(spaceship_(mining|salvage)|tractor_beam)$/],
+  ['foot', tr('picker.group.foot'), /^(player|player_emotes|incapacitated|mapui|player_input_optical_tracking)$/],
 ];
 // Sub-groups inside a tab, by the game's actionmap.
-const SUBGROUPS = {
-  spaceship_movement: 'Flight & assists', spaceship_quantum: 'Quantum', spaceship_docking: 'Docking', spaceship_view: 'View',
-  spaceship_weapons: 'Guns', spaceship_missiles: 'Missiles', spaceship_defensive: 'Countermeasures & shields', spaceship_targeting: 'Targeting',
-  spaceship_targeting_advanced: 'Targeting', spaceship_target_hailing: 'Targeting', spaceship_power: 'Power', spaceship_hud: 'HUD',
-  spaceship_general: 'Ship', spaceship_radar: 'Radar & scanning', spaceship_scanning: 'Radar & scanning', lights_controller: 'Lights',
-  seat_general: 'Seat', vehicle_mfd: 'MFDs', vehicle_general: 'Ship', ui_notification: 'Other', default: 'Other',
-  spaceship_mining: 'Mining', spaceship_salvage: 'Salvage', tractor_beam: 'Tractor beam',
-  player: 'On foot', player_emotes: 'Emotes', incapacitated: 'Downed', mapui: 'Map', player_input_optical_tracking: 'Other',
-};
+const SUBGROUPS = Object.fromEntries(Object.entries({
+  spaceship_movement: 'flightAssists', spaceship_quantum: 'quantum', spaceship_docking: 'docking', spaceship_view: 'view',
+  spaceship_weapons: 'guns', spaceship_missiles: 'missiles', spaceship_defensive: 'defensive', spaceship_targeting: 'targeting',
+  spaceship_targeting_advanced: 'targeting', spaceship_target_hailing: 'targeting', spaceship_power: 'power', spaceship_hud: 'hud',
+  spaceship_general: 'ship', spaceship_radar: 'radar', spaceship_scanning: 'radar', lights_controller: 'lights',
+  seat_general: 'seat', vehicle_mfd: 'mfds', vehicle_general: 'ship', ui_notification: 'other', default: 'other',
+  spaceship_mining: 'mining', spaceship_salvage: 'salvage', tractor_beam: 'tractor',
+  player: 'onFoot', player_emotes: 'emotes', incapacitated: 'downed', mapui: 'map', player_input_optical_tracking: 'other',
+}).map(([map, sub]) => [map, tr(`picker.sub.${sub}`)]));
 // Remote turrets: entering one is a seat action, the rest the turret's own.
 const turret = k => k.actionmap === 'turret_movement' || /^v_enter_remote_turret_/.test(k.action || '');
-const subOf = k => (turret(k) ? 'Remote turrets' : SUBGROUPS[k.actionmap] || 'Other');
+const SUB_TURRETS = tr('picker.sub.turrets'), SUB_OTHER = tr('picker.sub.other');
+const subOf = k => (turret(k) ? SUB_TURRETS : SUBGROUPS[k.actionmap] || SUB_OTHER);
 const groupOf = k => (turret(k) ? 'weapons' : PICK_GROUPS.find(g => g[2].test(k.actionmap || ''))?.[0] || 'systems');
 const RECENT = 'pick-recent';
 let picking = null, pickStock = null, pickNow = null, query = '', typing = false, pickTab = 'flight';
@@ -970,7 +989,7 @@ function openEditorPicker(o) {
   query = ''; typing = false;
   $('pick-title').textContent = o.title;
   $('pick-clear').hidden = true;
-  $('pick-now').innerHTML = o.list ? `${o.list.length} found` : o.now ? `Now: <b>${controls.esc(o.now)}</b>` : 'Empty';
+  $('pick-now').innerHTML = o.list ? trn('picker.found', o.list.length) : o.now ? tr('picker.now', { key: `<b>${controls.esc(o.now)}</b>` }) : tr('picker.empty');
   $('picker').classList.toggle('listing', !!o.list);
   showPickGroup(suggested().length ? 'sug' : pickNow ? groupOf(pickNow) : 'flight');
   $('picker').hidden = false;
@@ -981,12 +1000,12 @@ function openPicker(id, k, stock = null) {
   picking = id; pickStock = stock; pickNow = k;
   query = ''; typing = false;
   const changed = stock ? k && k !== stock : !!k;
-  $('pick-title').textContent = stock ? 'Change key' : 'Add a key';
+  $('pick-title').textContent = stock ? tr('picker.change') : tr('picker.title');
   $('pick-clear').hidden = !changed;
-  $('pick-clear').querySelector('span').textContent = stock ? 'Back to stock' : 'Clear slot';
+  $('pick-clear').querySelector('span').textContent = stock ? tr('picker.backToStock') : tr('picker.clear');
   $('pick-now').innerHTML = stock
-    ? `Stock: <b>${controls.esc(stock.label)}</b>${changed ? `<br>Now: <b class="mine">${controls.esc(k.label)}</b>` : ''}`
-    : k ? `Now: <b>${controls.esc(k.label)}</b>` : 'Empty';
+    ? tr('picker.stock', { key: `<b>${controls.esc(stock.label)}</b>` }) + (changed ? `<br>${tr('picker.now', { key: `<b class="mine">${controls.esc(k.label)}</b>` })}` : '')
+    : k ? tr('picker.now', { key: `<b>${controls.esc(k.label)}</b>` }) : tr('picker.empty');
   showPickGroup(suggested().length ? 'sug' : k ? groupOf(k) : 'flight');
   $('picker').hidden = false;
 }
@@ -1000,13 +1019,14 @@ function suggested() {
     const same = all.filter(k => k !== ref && k.actionmap === ref.actionmap);
     const near = all.filter(k => k !== ref && k.actionmap !== ref.actionmap && subOf(k) === subOf(ref));
     const list = [ref, ...same, ...near].slice(0, 18);
-    out.push([`Like ${ref.label}`, list]);
+    out.push([tr('picker.like', { key: ref.label }), list]);
   }
   const recent = store.get(RECENT, []).map(l => KEYS.get(l)).filter(k => k && pickable(k));
-  if (recent.length) out.push(['Picked lately', recent]);
+  if (recent.length) out.push([tr('picker.recent'), recent]);
   return out;
 }
 /** Folds "X", "X on" and "X off" into one tile with Toggle / On / Off. */
+const SEG_TEXT = { Toggle: tr('picker.toggle'), On: tr('common.on'), Off: tr('common.off') };
 function fold(keys) {
   const by = new Map(keys.map(k => [k.label, k]));
   const seen = new Set(), tiles = [];
@@ -1026,7 +1046,7 @@ function tileEl({ label, keys }, hit = '') {
   const isNow = keys.some(([k]) => k === pickNow);
   const name = hit ? controls.esc(label).replace(new RegExp(`(${hit.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'i'), '<em>$1</em>') : controls.esc(label);
   const b = controls.h(`<div class="pick fam-${family(k0)} ${isNow ? 'cur' : ''} ${keys.length > 1 ? 'fold' : ''}" role="button">${controls.icon(k0.icon, 22)}<span class="pn">${name}</span>${keys.length > 1
-    ? `<span class="pseg">${keys.map(([k, t]) => `<button data-l="${controls.esc(k.label)}" class="${k === pickNow ? 'on' : ''}">${t}</button>`).join('')}</span>` : ''}</div>`);
+    ? `<span class="pseg">${keys.map(([k, t]) => `<button data-l="${controls.esc(k.label)}" class="${k === pickNow ? 'on' : ''}">${SEG_TEXT[t]}</button>`).join('')}</span>` : ''}</div>`);
   // Pointer capture retargets the lift to the tile, so the segment is read where the touch began.
   let seg = null;
   controls.pressable(b, { down: e => { seg = e.target.closest?.('button[data-l]'); }, up: () => setSlot(seg ? seg.dataset.l : k0.label) });
@@ -1044,8 +1064,8 @@ function editorTile({ label, keys }, hit) {
   const unbound = !why && (base ? !(reach(KEYS.get(`${pickLabel} on`)) && reach(KEYS.get(`${pickLabel} off`))) : !reach(k0));
   const isNow = base ? pickFor.now === pickLabel : keys.some(([k]) => k === pickNow);
   const b = controls.h(`<div class="pick fam-${family(k0)} ${isNow ? 'cur' : ''} ${segs.length > 1 ? 'fold' : ''} ${why ? 'no' : ''}" role="button">${controls.icon(k0.icon, 22)}<span class="pn">${name}${
-    why ? `<small class="why">${controls.esc(why.split(/[,.;]/)[0])}</small>` : unbound ? '<small class="amber">Not bound in your game yet</small>' : ''}</span>${segs.length > 1
-    ? `<span class="pseg">${segs.map(([k, t]) => `<button data-l="${controls.esc(k.label)}" ${pickFor.refuse(k.label) ? 'disabled' : ''}>${t}</button>`).join('')}</span>` : ''}</div>`);
+    why ? `<small class="why">${controls.esc(why.split(/[,.;]/)[0])}</small>` : unbound ? `<small class="amber">${tr('picker.unbound')}</small>` : ''}</span>${segs.length > 1
+    ? `<span class="pseg">${segs.map(([k, t]) => `<button data-l="${controls.esc(k.label)}" ${pickFor.refuse(k.label) ? 'disabled' : ''}>${SEG_TEXT[t]}</button>`).join('')}</span>` : ''}</div>`);
   let seg = null;
   controls.pressable(b, { down: e => { seg = e.target.closest?.('button[data-l]'); }, up: () => {
     const l = base ? pickLabel : seg ? seg.dataset.l : keys.map(([k]) => k.label).find(x => !pickFor.refuse(x));
@@ -1084,9 +1104,9 @@ function paintPick() {
   } else if (q) {
     const words = q.split(/\s+/);
     const hits = pickKeys().filter(k => words.every(w => k.label.toLowerCase().includes(w))).sort((a, b) => a.label.localeCompare(b.label));
-    $('pick-count').textContent = `${hits.length} key${hits.length === 1 ? '' : 's'}`;
-    out.push(...section('Results', hits, words[0]));
-    if (!hits.length) out.push(controls.h('<p class="pk-none">No key matches</p>'));
+    $('pick-count').textContent = trn('picker.count', hits.length);
+    out.push(...section(tr('picker.results'), hits, words[0]));
+    if (!hits.length) out.push(controls.h(`<p class="pk-none">${tr('picker.none')}</p>`));
   } else {
     $('pick-count').textContent = '';
     if (pickTab === 'sug') for (const [t, keys] of suggested()) out.push(...section(t, keys));
@@ -1098,7 +1118,7 @@ function paintPick() {
   }
   $('pick-grid').replaceChildren(...out);
   $('pick-grid').scrollTop = 0;
-  $('pick-q').textContent = query || 'Search all keys';
+  $('pick-q').textContent = query || tr('picker.search');
   $('pick-search').classList.toggle('typing', typing);
   $('pick-search').classList.toggle('empty', !query);
   $('pick-kb').hidden = !typing;
@@ -1142,10 +1162,10 @@ function buildPickKeyboard() {
     return b;
   };
   kb.append(...rows[0].split('').map(c => key(c, c.toLowerCase())), key('⌫', 'back', 'w'), key('+', '+'),
-    ...rows[1].split('').map(c => key(c, c.toLowerCase())), key('Clear', 'clear', 'w'), key('Done', 'done', 'w primary'),
-    ...rows[2].split('').map(c => key(c, c.toLowerCase())), key('Space', ' ', 'space'));
+    ...rows[1].split('').map(c => key(c, c.toLowerCase())), key(tr('keyboard.clear'), 'clear', 'w'), key(tr('common.done'), 'done', 'w primary'),
+    ...rows[2].split('').map(c => key(c, c.toLowerCase())), key(tr('keyboard.space'), ' ', 'space'));
 }
-$('pick-tabs').append(...[['sug', 'Suggested'], ...PICK_GROUPS].map(([g, name]) => {
+$('pick-tabs').append(...[['sug', tr('picker.suggested')], ...PICK_GROUPS].map(([g, name]) => {
   const t = controls.h(`<button class="tab" data-g="${g}"><span>${name}</span></button>`);
   controls.pressable(t, { up: () => { tick('page'); query = ''; typing = false; showPickGroup(g); } });
   return t;
@@ -1198,15 +1218,15 @@ function show(id, remote) {
 
 // Soft keys under the status display.
 const SOFT = [
-  { label: 'Ship', icon: 'ship', go: () => rolePage || lastShip, is: id => !!moduleOf(id) },
-  { label: 'On foot', icon: 'helmet', go: () => 'onfoot', is: id => id === 'onfoot' || id === 'emotes' },
+  { label: tr('softkeys.ship'), icon: 'ship', go: () => rolePage || lastShip, is: id => !!moduleOf(id) },
+  { label: tr('softkeys.onFoot'), icon: 'helmet', go: () => 'onfoot', is: id => id === 'onfoot' || id === 'emotes' },
   // Again on the Map page, the Map softkey opens the system chart, and back.
-  { label: 'Map', icon: 'map', go: () => current === 'map' ? 'chart' : current === 'chart' ? 'map' : lastMap, is: id => id === 'map' || id === 'chart' },
-  { label: 'Downed', icon: 'medical', go: () => 'downed', is: id => id === 'downed' },
-  { label: 'Log', icon: 'list', go: () => 'log', is: id => id === 'log' },
-  { label: 'Verse', icon: 'globe', go: () => 'world', is: id => id === 'world' },
-  { label: 'Telemetry', icon: 'gauge', go: () => { const list = tp.pages(link.live); return list.some(p => p.id === lastGauges) ? lastGauges : list[0].id; }, is: tp.isTele, tele: true },
-  { label: 'Settings', icon: 'cog', go: null },
+  { label: tr('softkeys.map'), icon: 'map', go: () => current === 'map' ? 'chart' : current === 'chart' ? 'map' : lastMap, is: id => id === 'map' || id === 'chart' },
+  { label: tr('softkeys.downed'), icon: 'medical', go: () => 'downed', is: id => id === 'downed' },
+  { label: tr('softkeys.log'), icon: 'list', go: () => 'log', is: id => id === 'log' },
+  { label: tr('softkeys.verse'), icon: 'globe', go: () => 'world', is: id => id === 'world' },
+  { label: tr('softkeys.telemetry'), icon: 'gauge', go: () => { const list = tp.pages(link.live); return list.some(p => p.id === lastGauges) ? lastGauges : list[0].id; }, is: tp.isTele, tele: true },
+  { label: tr('softkeys.settings'), icon: 'cog', go: null },
 ];
 function buildSoftkeys() {
   const nav = $('softkeys');
@@ -1259,10 +1279,10 @@ function paintNight() {
   document.querySelectorAll('#night-seg button').forEach(b => b.classList.toggle('cur', b.dataset.v === opts.night));
   document.querySelectorAll('#nightlight-seg button').forEach(b => b.classList.toggle('cur', +b.dataset.v === opts.nightLight));
   const hh = h => `${String(h).padStart(2, '0')}:00`;
-  const light = opts.nightLight && nightAnswered !== false ? ` and the backlight to ${opts.nightLight} %` : '';
-  $('night-note').textContent = opts.night === 'auto' ? `Dims from ${hh(NIGHT_FROM)} to ${hh(NIGHT_TO)}, now ${night ? 'dimmed' : 'bright'}` : opts.night === 'on' ? `Dims the console${light}` : 'Dims the console for dark rooms';
-  $('nightlight-note').textContent = nightAnswered === false ? 'This screen can\'t dim its backlight'
-    : !opts.nightLight ? 'Off: only the console dims' : 'Screen backlight at night';
+  const light = opts.nightLight && nightAnswered !== false;
+  $('night-note').textContent = opts.night === 'auto' ? tr(night ? 'night.autoDimmed' : 'night.autoBright', { from: hh(NIGHT_FROM), to: hh(NIGHT_TO) }) : opts.night === 'on' ? (light ? tr('night.onLight', { level: opts.nightLight }) : tr('night.on')) : tr('settings.screen.nightNote');
+  $('nightlight-note').textContent = nightAnswered === false ? tr('night.cantDim')
+    : !opts.nightLight ? tr('night.lightOff') : tr('settings.screen.nightLightNote');
   // The PC turns the backlight down at night and back up after, once per change.
   if (onPhone) return;
   const want = night && opts.nightLight ? opts.nightLight : null;
@@ -1279,8 +1299,8 @@ async function paintDisplays() {
   const card = (id, name, note) => `<button class="disp${(d.picked ?? null) === id ? ' cur' : ''}" data-id="${controls.esc(id ?? '')}"><b>${controls.esc(name)}</b><small>${controls.esc(note)}</small></button>`;
   // Scale shows when the screens differ, which is when a move between them can go wrong.
   const mixed = new Set(d.list.map(x => x.scale ?? 100)).size > 1;
-  box.innerHTML = card(null, 'Automatic', cur ? `Now ${cur.name}` : 'Finds the touchscreen') +
-    d.list.map(x => card(x.id, x.name, [`${x.width} × ${x.height}`, mixed && x.scale && `${x.scale} % scale`, x.touch && 'touch', x.primary && 'main'].filter(Boolean).join(' · '))).join('');
+  box.innerHTML = card(null, tr('displays.auto'), cur ? tr('displays.now', { name: cur.name }) : tr('displays.finds')) +
+    d.list.map(x => card(x.id, x.name, [`${x.width} × ${x.height}`, mixed && x.scale && tr('displays.scale', { scale: x.scale }), x.touch && tr('displays.touch'), x.primary && tr('displays.main')].filter(Boolean).join(' · '))).join('');
   box.querySelectorAll('.disp').forEach(b => controls.pressable(b, { up: async () => {
     tick('toggle');
     await bridge.setDisplay(b.dataset.id || null);
@@ -1294,16 +1314,16 @@ async function paintDisplays() {
   $('fit-chip').hidden = !bad;
   if (bad) {
     const [[ww, wh], [gw, gh]] = [d.fit.want, d.fit.got];
-    $('fit-health').querySelector('b').textContent = `The console is ${gw} × ${gh} on a ${ww} × ${wh} screen`;
-    $('fit-health').querySelector('p').textContent = mixed ? 'Windows resized it while moving it between screens of different scale.' : 'Windows did not give it the whole screen.';
-    $('act-refit').querySelector('small').textContent = `Moves it onto ${cur?.name || 'its screen'} again and checks the size`;
+    $('fit-health').querySelector('b').textContent = tr('fit.wrong', { gw, gh, ww, wh });
+    $('fit-health').querySelector('p').textContent = mixed ? tr('fit.mixed') : tr('fit.notWhole');
+    $('act-refit').querySelector('small').textContent = tr('fit.refitNote', { screen: cur?.name || tr('fit.itsScreen') });
   }
 }
 /** The console's size after its last move differs from its screen's. */
 const fitWrong = d => !!d?.fit && (d.fit.want[0] !== d.fit.got[0] || d.fit.want[1] !== d.fit.got[1]);
 async function refit() {
   const ok = await bridge.refit().catch(() => false);
-  toast(ok ? 'The console fills its screen' : 'Still the wrong size. Pick the screen in Settings › Screen, or set both screens to the same scale.');
+  toast(ok ? tr('fit.fixed') : tr('fit.still'));
   paintDisplays(); paintSetup();
 }
 bridge.onDisplays(() => { paintDisplays(); paintSetup(); });
@@ -1331,7 +1351,7 @@ document.querySelectorAll('#theme-seg button').forEach(b => controls.pressable(b
 document.querySelectorAll('#layout-seg button').forEach(b => controls.pressable(b, { up: () => { tick('toggle'); setOpt('layout', b.dataset.v); } }));
 document.querySelectorAll('#plates-seg button').forEach(b => controls.pressable(b, { up: () => {
   const v = b.dataset.v, on = opts.plates.includes(v);
-  if (on && opts.plates.length === 1) { tick('arm'); toast('Keep at least one plate on this screen'); return; }
+  if (on && opts.plates.length === 1) { tick('arm'); toast(tr('plates.keepOne')); return; }
   tick('toggle');
   setOpt('plates', on ? opts.plates.filter(x => x !== v) : SHIP_PLATES.filter(x => x === v || opts.plates.includes(x)));
 } }));
@@ -1339,14 +1359,14 @@ document.querySelectorAll('#size-seg button').forEach(b => controls.pressable(b,
 function paintScreenOpts() {
   document.querySelectorAll('#plates-seg button').forEach(b => b.classList.toggle('cur', opts.plates.includes(b.dataset.v)));
   document.querySelectorAll('#size-seg button').forEach(b => b.classList.toggle('cur', b.dataset.v === opts.size));
-  $('plates-note').textContent = opts.plates.length === SHIP_PLATES.length ? 'The rest grow to fill' : `${SHIP_PLATES.length - opts.plates.length} left out. The rest grow`;
-  $('size-note').textContent = opts.size === 'actual' ? 'Designed size, never larger' : 'Grows the console to fill the screen';
+  $('plates-note').textContent = opts.plates.length === SHIP_PLATES.length ? tr('settings.screen.platesNote') : trn('plates.leftOut', SHIP_PLATES.length - opts.plates.length);
+  $('size-note').textContent = opts.size === 'actual' ? tr('size.actual') : tr('size.fit');
 }
 paintScreenOpts();
 controls.pressable($('sheet-close'), { up: () => openSheet(false) });
 controls.pressable($('auto'), { up: () => { tick('toggle'); setOpt('auto', !opts.auto); } });
 async function installBinds() {
-  try { await bridge.installBinds(); toast('Added. In game: Options, Keybindings, Control Profiles, pick "edge-cockpit", tick Keyboard and Mouse.'); }
+  try { await bridge.installBinds(); toast(tr('binds.installed')); }
   catch (e) { toast(String(e?.message || e)); }
 }
 // ---------- wipe lock: touches off for a while, to clean the screen ----------
@@ -1360,7 +1380,7 @@ function wipe(on = true) {
   const paint = () => {
     const left = Math.ceil((wipeEnd - Date.now()) / 1000);
     if (left <= 0) { wipe(false); return; }
-    $('wipe-left').textContent = `Touches are off for ${left} s`;
+    $('wipe-left').textContent = tr('wipe.leftFor', { left });
   };
   paint();
   wipeTimer = setInterval(paint, 1000);
@@ -1383,7 +1403,7 @@ bridge.onBinds(async () => {
   await reloadBinds();
   const after = bindHealth();
   const lost = after.missing.length + after.stick.length - before.missing.length - before.stick.length;
-  toast(lost > 0 ? `Binds changed in game: ${lost} console ${lost === 1 ? 'key has' : 'keys have'} no keyboard bind now` : lost < 0 ? `Binds changed in game: ${-lost} more console ${lost === -1 ? 'key works' : 'keys work'}` : 'Binds changed in game');
+  toast(lost > 0 ? trn('binds.changedLost', lost) : lost < 0 ? trn('binds.changedGained', -lost) : tr('binds.changed'));
 });
 // ---------- report a problem: a report file and a bug form filled in; nothing is sent ----------
 async function reportData() {
@@ -1402,14 +1422,14 @@ async function reportProblem(title = 'Bug: ') {
   const d = await reportData();
   let path = null;
   try { path = await bridge.saveReport(reportText(d)); }
-  catch (err) { toast(`No report file: ${err?.message || err}. The bug form opens anyway.`); }
+  catch (err) { toast(tr('report.noFile', { why: err?.message || err })); }
   const opened = await bridge.reportIssue(title, issueBody(d, path));
-  toast(opened === false ? 'Could not open the browser. The report is in Documents\\Edge Cockpit\\report.txt' : 'Report saved. Drag report.txt into the bug form.');
+  toast(opened === false ? tr('report.noBrowser') : tr('report.saved'));
 }
-const acts = { 'act-binds': [() => reloadBinds().then(() => toast('Binds reloaded')), 'reload'], 'act-install': [installBinds, 'layers'],
+const acts = { 'act-binds': [() => reloadBinds().then(() => toast(tr('binds.reloaded'))), 'reload'], 'act-install': [installBinds, 'layers'],
   'act-restore': [restoreBinds, 'back'], 'act-keep': [keepBinds, 'x'], 'act-report': [() => reportProblem(), 'chat'],
   'act-admin': [bridge.runAsAdmin, 'shield'], 'act-sleep': [() => { openSheet(false); bridge.sleepScreen(); }, 'moon'],
-  'act-refit': [refit, 'reload'], 'act-update': [installUpdate, 'download'], 'act-touch': [() => bridge.fixTouch().then(ok => ok || toast('Windows did not open its touchscreen setup. Open Tablet PC Settings, then Setup.')), 'hand'], 'act-save': [saveProfile, 'download'], 'act-load': [loadProfile, 'reload'], 'act-quit': [bridge.quit, 'power'], 'act-setup': [() => { openSheet(false); showSetup(); }, 'hand'], 'act-wipe': [() => { openSheet(false); wipe(true); }, 'wiper'], 'act-legend': [() => { openSheet(false); showLegend(); }, 'help'], 'act-telemetry': [toggleTelemetry, 'power'], 'act-record': [toggleRecord, 'camera'] };
+  'act-refit': [refit, 'reload'], 'act-update': [installUpdate, 'download'], 'act-touch': [() => bridge.fixTouch().then(ok => ok || toast(tr('touch.noSetup'))), 'hand'], 'act-save': [saveProfile, 'download'], 'act-load': [loadProfile, 'reload'], 'act-quit': [bridge.quit, 'power'], 'act-setup': [() => { openSheet(false); showSetup(); }, 'hand'], 'act-wipe': [() => { openSheet(false); wipe(true); }, 'wiper'], 'act-legend': [() => { openSheet(false); showLegend(); }, 'help'], 'act-telemetry': [toggleTelemetry, 'power'], 'act-record': [toggleRecord, 'camera'] };
 for (const [id, [run, icon]] of Object.entries(acts)) {
   $(id).querySelector('svg').innerHTML = GLYPHS[icon] || '';
   controls.pressable($(id), { up: () => { tick('tap'); run(); } });
@@ -1435,7 +1455,7 @@ function bindsProfile(text) {
   });
   if (!maps.length) return null;
   return `<ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="edge-cockpit-profile">
- <CustomisationUIHeader label="edge-cockpit-profile" description="Keyboard binds from an Edge Cockpit profile" image="">
+ <CustomisationUIHeader label="edge-cockpit-profile" description="${e(tr('profile.bindsDescription'))}" image="">
   <devices>
    <keyboard instance="1"/>
   </devices>
@@ -1467,13 +1487,13 @@ async function saveProfile() {
     ships: (() => { try { return ships ? JSON.parse(ships) : null; } catch { return null; } })(),
     binds: binds ? bindsProfile(binds) : null,
   };
-  try { toast(`Profile saved to ${await bridge.saveProfile(JSON.stringify(profile, null, 2))}`); }
-  catch (e) { toast(`The profile was not saved: ${e?.message || e}`); }
+  try { toast(tr('profile.saved', { file: await bridge.saveProfile(JSON.stringify(profile, null, 2)) })); }
+  catch (e) { toast(tr('profile.notSaved', { why: e?.message || e })); }
 }
 async function loadProfile() {
   let p = null;
   try { p = JSON.parse(await bridge.loadProfile() || 'null'); } catch { /* not JSON */ }
-  if (p?.app !== 'edge-cockpit') { toast('No profile found. Put a profile.json in Documents\\Edge Cockpit, then load it.'); return; }
+  if (p?.app !== 'edge-cockpit') { toast(tr('profile.none')); return; }
   for (const k of PROFILE_OPTS) {
     const v = p.settings?.[k];
     if (k === 'night' && v !== undefined) setOpt(k, nightMode(v));
@@ -1491,10 +1511,10 @@ async function loadProfile() {
   for (const raw of Array.isArray(p.pages) ? p.pages : []) { const spec = cleanPage(raw); if (spec) putPage(spec.id, spec); }
   loadPages();
   if (p.ships && typeof p.ships === 'object') await bridge.saveUserShips(JSON.stringify(p.ships, null, 2)).catch(() => {});
-  let note = 'Profile loaded.';
+  let note = tr('profile.loaded');
   if (typeof p.binds === 'string') {
-    try { await bridge.installProfileBinds(p.binds); note += ' For its binds, pick "edge-cockpit-profile" in the game\'s Control Profiles.'; }
-    catch (e) { note += ` Its binds were not added: ${e?.message || e}`; }
+    try { await bridge.installProfileBinds(p.binds); note = tr('profile.loadedBinds'); }
+    catch (e) { note = tr('profile.loadedNoBinds', { why: e?.message || e }); }
   }
   await loadUserShips();
   cache.clear();
@@ -1529,12 +1549,12 @@ function notesHtml(md) {
 function paintUpdate() {
   const chip = $('update');
   chip.hidden = !update;
-  if (update) chip.querySelector('span').textContent = `Update ${update.version}`;
+  if (update) chip.querySelector('span').textContent = tr('update.chip', { version: update.version });
   $('act-update').hidden = !update;
   $('tab-dot').hidden = !update;
   const seen = store.get('whats-new', null);
   const notes = update?.notes || (seen?.version === prefs.version ? seen.notes : '');
-  $('upd-state').textContent = update ? `Version ${update.version} is ready. What's new:` : notes ? `What's new in ${prefs.version}:` : 'Up to date. Checks while you are not playing.';
+  $('upd-state').textContent = update ? tr('update.readyNotes', { version: update.version }) : notes ? tr('update.whatsNew', { version: prefs.version }) : tr('update.upToDate');
   $('upd-notes').hidden = !notes;
   $('upd-notes').innerHTML = notesHtml(notes);
   paintPrompt();
@@ -1547,12 +1567,14 @@ function showRecap() {
   if (!opts.recap || onPhone || !t.start || mins < 1) return;
   const ships = t.ships.map(m => lookup(shipsDb.ships, overrides.ships, m)?.name || shipName(m));
   const stat = (n, label) => `<div class="rc-stat"><b>${n}</b><span>${label}</span></div>`;
-  $('rc-time').textContent = mins >= 60 ? `${Math.floor(mins / 60)} h ${mins % 60} min` : `${mins} min`;
-  $('rc-stats').innerHTML = [t.kills ? stat(t.kills, 'Kills') : stat(t.injuries, t.injuries === 1 ? 'Injury' : 'Injuries'), stat(t.deaths, t.deaths === 1 ? 'Time down' : 'Times down'),
-    stat(t.missions, t.missions === 1 ? 'Mission done' : 'Missions done'), stat(t.routes, t.routes === 1 ? 'Route set' : 'Routes set'),
-    t.failed ? stat(t.failed, 'Failed') : '', t.crimeMax ? stat(t.crimeMax, 'Top CrimeStat') : ''].join('');
+  // The time keeps its own span, as before: one text run would shape the title a pixel differently.
+  const time = mins >= 60 ? tr('recap.hoursMins', { h: Math.floor(mins / 60), m: mins % 60 }) : tr('recap.mins', { m: mins });
+  $('rc-title').innerHTML = tr('recap.time', { time: `<span id="rc-time">${controls.esc(time)}</span>` });
+  $('rc-stats').innerHTML = [t.kills ? stat(t.kills, tr('recap.kills')) : stat(t.injuries, trn('recap.injuries', t.injuries)), stat(t.deaths, trn('recap.down', t.deaths)),
+    stat(t.missions, trn('recap.missions', t.missions)), stat(t.routes, trn('recap.routes', t.routes)),
+    t.failed ? stat(t.failed, tr('recap.failed')) : '', t.crimeMax ? stat(t.crimeMax, tr('recap.crime')) : ''].join('');
   const row = (k, v) => (v.length ? `<p><small>${k}</small>${v.map(controls.esc).join(' · ')}</p>` : '');
-  $('rc-lists').innerHTML = row('Flew', ships) + row('Visited', t.places) + (t.dropped ? `<p class="ended"><small>Ended</small>${controls.esc(droppedText(t.dropped))}</p>` : '');
+  $('rc-lists').innerHTML = row(tr('recap.flew'), ships) + row(tr('recap.visited'), t.places) + (t.dropped ? `<p class="ended"><small>${tr('recap.ended')}</small>${controls.esc(droppedText(t.dropped))}</p>` : '');
   $('recap').hidden = false;
   session = { ...NEW_TALLY };
 }
@@ -1568,27 +1590,27 @@ async function paintSetup() {
   const h = bindHealth(), bad = h.missing.length + h.stick.length;
   const ch = info.channel ? info.channel.split(/[\\/]/).pop().toUpperCase() : null;
   const cur = d?.list.find(x => x.id === d.current);
-  const scales = d && new Set(d.list.map(x => x.scale ?? 100)).size > 1 ? ` Main screen at ${d.list.find(x => x.primary)?.scale ?? 100} %.` : '';
+  const scales = d && new Set(d.list.map(x => x.scale ?? 100)).size > 1 ? tr('setup.mainScale', { scale: d.list.find(x => x.primary)?.scale ?? 100 }) : '';
   const rows = [
-    !d || !cur ? ['unknown', 'Screen', 'Checked in the app.']
-      : fitWrong(d) ? ['warn', `The console is ${d.fit.got[0]} × ${d.fit.got[1]} on ${cur.name}`, `It should be ${d.fit.want[0]} × ${d.fit.want[1]}. Refit moves it again.`, 'Refit', refit]
-      : ['ok', `Console fills ${cur.name}`, `${cur.width} × ${cur.height}${cur.scale ? ` at ${cur.scale} % scale` : ''}.${scales}`],
-    !d ? ['unknown', 'Touchscreen', 'Checked in the app.']
-      : !touch ? ['warn', 'No touchscreen found', 'The console works with a mouse too. Plug in the touchscreen\'s USB cable for touch.']
-      : !d.touch_ok ? ['warn', 'Touches land on another display', `Windows maps ${touch.name}'s touches to the wrong screen.`, 'Fix touch', () => bridge.fixTouch()]
-      : ['ok', 'Touchscreen found', `${touch.name}, ${touch.width} × ${touch.height}. Touches map to it.`],
-    !ch ? ['warn', 'Star Citizen not found yet', 'Start the game once. The console finds it from the running game.']
-      : ['ok', 'Star Citizen found', `${ch}${game.build?.branch ? ' ' + version(game.build.branch) : ''} · ${info.log ? 'Game.log readable' : 'no Game.log yet'}`],
-    bad ? ['warn', 'Pick the edge-cockpit control profile', `In game: Options › Keybindings › Control Profiles › edge-cockpit, Keyboard and Mouse. ${bad} ${bad === 1 ? 'key waits' : 'keys wait'} on it.`, 'Add binds', installBinds]
-      : h.mouse.length ? ['warn', 'Pick the edge-cockpit control profile again', `In game: Options › Keybindings › Control Profiles › edge-cockpit, Keyboard and Mouse. It gives back ${listOf(h.mouse)}.`, 'Add binds', installBinds]
-      : h.held.length ? ['warn', 'Pick the edge-cockpit control profile again', `In game: Options › Keybindings › Control Profiles › edge-cockpit, Keyboard and Mouse. Some keys also fire another action: ${listOf(h.held, 2)}.`, 'Add binds', installBinds]
-      : ['ok', 'Every key has a bind', `All ${h.total} keys the console uses have a keyboard bind.`],
-    info.game_elevated == null ? ['unknown', 'Admin rights', 'Checked while the game is in front.']
-      : info.game_elevated && !info.elevated ? ['warn', 'The game runs as administrator', 'Windows drops keys from the console unless it does too.', 'Restart as admin', bridge.runAsAdmin]
-      : ['ok', 'Same rights as the game', info.elevated ? 'Both run as administrator.' : 'Neither runs as administrator.'],
+    !d || !cur ? ['unknown', tr('setup.screen'), tr('setup.inApp')]
+      : fitWrong(d) ? ['warn', tr('setup.wrongSize', { w: d.fit.got[0], h: d.fit.got[1], screen: cur.name }), tr('setup.shouldBe', { w: d.fit.want[0], h: d.fit.want[1] }), tr('settings.screen.refit'), refit]
+      : ['ok', tr('setup.fills', { screen: cur.name }), (cur.scale ? tr('setup.sizeScale', { w: cur.width, h: cur.height, scale: cur.scale }) : tr('setup.size', { w: cur.width, h: cur.height })) + scales],
+    !d ? ['unknown', tr('setup.touch'), tr('setup.inApp')]
+      : !touch ? ['warn', tr('setup.noTouch'), tr('setup.noTouchNote')]
+      : !d.touch_ok ? ['warn', tr('settings.screen.touchElsewhere'), tr('setup.touchWrong', { name: touch.name }), tr('settings.screen.fixTouch'), () => bridge.fixTouch()]
+      : ['ok', tr('setup.touchFound'), tr('setup.touchFoundNote', { name: touch.name, w: touch.width, h: touch.height })],
+    !ch ? ['warn', tr('setup.noGame'), tr('setup.noGameNote')]
+      : ['ok', tr('setup.gameFound'), tr('setup.gameFoundNote', { channel: `${ch}${game.build?.branch ? ' ' + version(game.build.branch) : ''}`, log: info.log ? tr('setup.logReadable') : tr('setup.noLog') })],
+    bad ? ['warn', tr('setup.pickProfile'), trn('setup.pickProfileWaits', bad), tr('send.addBinds'), installBinds]
+      : h.mouse.length ? ['warn', tr('setup.pickAgain'), tr('setup.givesBack', { keys: listOf(h.mouse) }), tr('send.addBinds'), installBinds]
+      : h.held.length ? ['warn', tr('setup.pickAgain'), tr('setup.alsoFire', { keys: listOf(h.held, 2) }), tr('send.addBinds'), installBinds]
+      : ['ok', tr('setup.allBound'), trn('setup.allBoundNote', h.total)],
+    info.game_elevated == null ? ['unknown', tr('setup.admin'), tr('setup.adminInFront')]
+      : info.game_elevated && !info.elevated ? ['warn', tr('setup.gameAdmin'), tr('setup.gameAdminNote'), tr('send.restartAdmin'), bridge.runAsAdmin]
+      : ['ok', tr('setup.sameRights'), info.elevated ? tr('setup.bothAdmin') : tr('setup.neitherAdmin')],
   ];
   const ready = rows.filter(r => r[0] === 'ok').length;
-  $('su-count').textContent = `Setup · ${ready} of ${rows.length} ready`;
+  $('su-count').textContent = tr('setup.count', { ready, total: rows.length });
   const esc = controls.esc;
   $('su-rows').innerHTML = rows.map(([cls, b, p, btn], i) => `<div class="su-row ${cls}"><i></i><div class="txt"><b>${esc(b)}</b><p>${esc(p)}</p></div>${btn ? `<button data-i="${i}">${esc(btn)}</button>` : ''}</div>`).join('');
   $('su-rows').querySelectorAll('button').forEach(b => controls.pressable(b, { up: () => { tick('tap'); rows[b.dataset.i][4](); } }));
@@ -1602,17 +1624,17 @@ controls.pressable($('su-done'), { up: () => {
 // ---------- controls legend: once after the first setup check, then from the ? on the status screen ----------
 // Each sample is drawn with the console's own key styles, so it looks like the key it explains.
 const LEGEND = [
-  ['<div class="well key fam-flt"><div class="cap"><span class="lg">Autoland</span><span class="kb">N</span></div></div>', 'Tap', 'Sends the key once. The letters bottom right are its bind in the game.'],
-  ['<div class="well key fam-wpn"><div class="cap"><span class="lg">Fire</span><svg class="ring-h" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><circle class="f" cx="8" cy="8" r="6" pathLength="1"/></svg></div></div>', 'Ring: hold', 'The key stays down while your finger does, like holding it in game. The ring fills while held.'],
-  ['<div class="well key fam-wpn"><div class="cap"><span class="lg">Decoy</span><span class="tg">LONG</span></div></div>', 'LONG or 2×', 'Press and hold, or tap twice, for a second action. Its name shows at the bottom of the screen when it goes.'],
-  ['<div class="well key fam-sys cut"><div class="cap"><span class="lg">Flight ready</span><span class="notch"></span></div></div>', 'Notched corner: macro', 'Several keys in turn, such as power on and Flight Ready.'],
-  ['<div class="well pair fam-flt"><div class="cap half a"><span class="lg">On</span><span class="led"></span></div><div class="cap half b"><span class="lg">Off</span><span class="led"></span></div></div>', 'On and off', 'Sets it on or off in game. Dark until you set it here, as the game never says which it is.', 'Sets it on or off in game. Lit with the game\'s own state while telemetry is live; dark for what the game doesn\'t send (doors, port locks).'],
-  ['<div class="well key fam-flt"><div class="cap glamp glamp-on"><span class="lg">G-safe</span><span class="lv"></span><span class="lvt">On</span></div></div>', 'Lamp: the game says', 'A toggle with its state from the game. Only while telemetry is live.', null, true],
-  ['<div class="well key fam-emg"><div class="cap"><span class="lg">Self destruct</span><span class="tg">GUARD</span></div></div>', 'GUARD', 'Tap twice within 3 s. The first tap only arms it.'],
-  ['<div class="guard"><div class="cover"><span class="hinge"></span><span>LIFT COVER</span></div></div>', 'Cover', 'The first tap lifts it, a second within 3 s sends the key.'],
-  ['<div class="well key fam-flt"><div class="cap"><span class="lg">Ping</span><span class="mine"></span></div></div>', 'Cyan dot: your key', 'A key you swapped in. Long press it to change it again or go back to stock.'],
-  ['<div class="lgd-fams"><i class="fam-wpn"></i><i class="fam-flt"></i><i class="fam-sys"></i><i class="fam-emg"></i></div>', 'Colours', 'Weapons amber, flight cyan, systems white, emergency red.'],
-  ['<div class="well blank"><div class="cap"><span class="lg">Not fitted</span></div></div>', 'Not fitted', 'The ship lacks that kit. Hold the slot to put a key of yours there.'],
+  ['<div class="well key fam-flt"><div class="cap"><span class="lg">Autoland</span><span class="kb">N</span></div></div>', tr('legend.tap'), tr('legend.tapNote')],
+  ['<div class="well key fam-wpn"><div class="cap"><span class="lg">Fire</span><svg class="ring-h" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><circle class="f" cx="8" cy="8" r="6" pathLength="1"/></svg></div></div>', tr('legend.hold'), tr('legend.holdNote')],
+  [`<div class="well key fam-wpn"><div class="cap"><span class="lg">Decoy</span><span class="tg">${tr('keys.tag.long')}</span></div></div>`, tr('legend.long'), tr('legend.longNote')],
+  ['<div class="well key fam-sys cut"><div class="cap"><span class="lg">Flight ready</span><span class="notch"></span></div></div>', tr('legend.macro'), tr('legend.macroNote')],
+  [`<div class="well pair fam-flt"><div class="cap half a"><span class="lg">${tr('common.on')}</span><span class="led"></span></div><div class="cap half b"><span class="lg">${tr('common.off')}</span><span class="led"></span></div></div>`, tr('legend.pair'), tr('legend.pairNote'), tr('legend.pairLive')],
+  [`<div class="well key fam-flt"><div class="cap glamp glamp-on"><span class="lg">G-safe</span><span class="lv"></span><span class="lvt">${tr('common.on')}</span></div></div>`, tr('legend.lamp'), tr('legend.lampNote'), null, true],
+  [`<div class="well key fam-emg"><div class="cap"><span class="lg">Self destruct</span><span class="tg">${tr('keys.tag.guard')}</span></div></div>`, tr('legend.guard'), tr('legend.guardNote')],
+  [`<div class="guard"><div class="cover"><span class="hinge"></span><span>${tr('keys.liftCover')}</span></div></div>`, tr('legend.cover'), tr('legend.coverNote')],
+  ['<div class="well key fam-flt"><div class="cap"><span class="lg">Ping</span><span class="mine"></span></div></div>', tr('legend.mine'), tr('legend.mineNote')],
+  ['<div class="lgd-fams"><i class="fam-wpn"></i><i class="fam-flt"></i><i class="fam-sys"></i><i class="fam-emg"></i></div>', tr('legend.colours'), tr('legend.coloursNote')],
+  [`<div class="well blank"><div class="cap"><span class="lg">${tr('keys.notFitted')}</span></div></div>`, tr('legend.notFitted'), tr('legend.notFittedNote')],
 ];
 function showLegend() {
   const esc = controls.esc;
@@ -1629,7 +1651,7 @@ controls.pressable($('su-key'), { up: async () => {
   const k = KEYS.get('mobiGlas'), out = $('su-test');
   const ok = await fire(k, $('su-key'));
   out.className = 'su-test ' + (ok ? 'ok' : 'warn');
-  out.textContent = ok ? `Sent ${keyText(bindOf(k))}. mobiGlas should open in game; test again to close it.` : 'Not sent. The message at the bottom says why.';
+  out.textContent = ok ? tr('setup.testSent', { bind: keyText(bindOf(k)) }) : tr('setup.testNotSent');
 } });
 
 /** Asks once per version, with its notes, and only while the game isn't running. Later waits for the next version. */
@@ -1638,7 +1660,7 @@ function paintPrompt() {
   const el = $('upd-prompt');
   if (ask && el.hidden) {
     $('upd-p-title').textContent = `Edge Cockpit ${update.version}`;
-    $('upd-p-notes').innerHTML = notesHtml(update.notes) || '<p>Fixes and improvements.</p>';
+    $('upd-p-notes').innerHTML = notesHtml(update.notes) || `<p>${tr('update.fixes')}</p>`;
     tick('tap');
   }
   el.hidden = !ask;
@@ -1652,19 +1674,19 @@ async function checkUpdate() {
 }
 async function installUpdate() {
   if (!update) return;
-  if (info.running) { toast('Updates install when you are not playing'); return; }
+  if (info.running) { toast(tr('update.notWhilePlaying')); return; }
   store.set('whats-new', { version: update.version, notes: update.notes, fresh: true });
-  toast(`Installing ${update.version}. The console restarts in a few seconds.`);
-  try { await bridge.installUpdate(); } catch (e) { toast(`The update failed: ${e?.message || e}`); }
+  toast(tr('update.installing', { version: update.version }));
+  try { await bridge.installUpdate(); } catch (e) { toast(tr('update.failed', { why: e?.message || e })); }
 }
 controls.pressable($('update'), { up: () => { tick('tap'); openSheet(true, 'about'); } });
 controls.pressable($('binds-chip'), { up: () => { tick('tap'); openSheet(true, 'binds'); } });
 controls.pressable($('tele-chip'), { up: () => { tick('tap'); openSheet(true, 'link'); } });
 controls.pressable($('touch-chip'), { up: () => { tick('tap'); openSheet(true, 'screen'); } });
-$('touch-chip').querySelector('span').textContent = 'Touch on another display';
+$('touch-chip').querySelector('span').textContent = tr('chips.touch');
 controls.pressable($('fit-chip'), { up: () => { tick('tap'); refit(); } });
-$('fit-chip').querySelector('span').textContent = 'Console too small · Refit';
-controls.pressable($('act-identify'), { up: () => { tick('tap'); bridge.identifyScreens().catch(() => toast('Shows each screen\'s name on it, in the app')); } });
+$('fit-chip').querySelector('span').textContent = tr('chips.fit');
+controls.pressable($('act-identify'), { up: () => { tick('tap'); bridge.identifyScreens().catch(() => toast(tr('displays.identifyInApp'))); } });
 $('toast-act').addEventListener('pointerdown', e => e.stopPropagation());
 
 // ---------- game state ----------
@@ -1740,22 +1762,24 @@ function paintStatus() {
   const fig = $('figure');
   fig.classList.remove('wait');
   let name, role;
+  seatRole = null;
   if (!info.running && game.menu) {
-    name = 'Standing by'; role = 'Waiting for Star Citizen';
+    name = tr('status.standingBy'); role = tr('status.waiting');
     figureFor = null; fig.innerHTML = glyph('ship'); fig.classList.add('wait');
-  } else if (game.menu) { name = 'Main menu'; role = 'Loading or between sessions'; figureFor = null; fig.innerHTML = glyph('layers'); fig.classList.add('wait'); }
-  else if (game.down) { name = 'Downed'; role = 'Call for help or wait for medical'; figureFor = null; fig.innerHTML = glyph('medical'); }
+  } else if (game.menu) { name = tr('status.menu'); role = tr('status.menuNote'); figureFor = null; fig.innerHTML = glyph('layers'); fig.classList.add('wait'); }
+  else if (game.down) { name = tr('status.downed'); role = tr('status.downedNote'); figureFor = null; fig.innerHTML = glyph('medical'); }
   else if (game.seated && game.ship) {
     name = ship?.name || game.ship.replace(/^[A-Z]{3,5}_/, '').replace(/_/g, ' ');
     const r = layout.roles.find(x => x.id === ship?.role);
-    role = (r ? r.name : 'Ship') + ' · pilot seat';
+    seatRole = r ? r.name : tr('status.ship');
+    role = tr('status.pilotSeat', { role: seatRole });
     paintFigure(fig, game.ship, glyph(theme(pageById(layout, current)).glyph || 'ship'));
   } else {
-    name = game.me?.name || 'On foot';
+    name = game.me?.name || tr('status.onFoot');
     // On foot, the ship you last flew stays in view, dimmed.
     const last = store.get('last-ship', null);
     const lastName = last && (lookup(shipsDb.ships, overrides.ships, last)?.name || last.replace(/^[A-Z]{3,5}_/, '').replace(/_/g, ' '));
-    role = last ? `On foot · last flew ${lastName}` : game.me ? 'On foot' : 'In the verse';
+    role = last ? tr('status.lastFlew', { ship: lastName }) : game.me ? tr('status.onFoot') : tr('status.inVerse');
     if (last) { paintFigure(fig, last, glyph('helmet')); fig.classList.add('parked'); }
     else { figureFor = null; fig.innerHTML = glyph('helmet'); }
   }
@@ -1782,14 +1806,14 @@ function paintStatus() {
   // space (calls for help go nowhere); green in armistice.
   const law = $('law');
   let lawText = null, lawCls = '';
-  if (game.crime > 0) { lawText = `CrimeStat ${game.crime}`; lawCls = 'bad'; }
-  else if (game.restricted) { lawText = 'Restricted area'; lawCls = 'warn'; }
-  else if (game.private) { lawText = 'Private property'; lawCls = 'warn'; }
-  else if (game.monitored === 'down') { lawText = 'Comms down'; lawCls = 'warn'; }
-  else if (game.monitored === 'no') { lawText = 'Unmonitored'; lawCls = 'warn'; }
-  else if (lawless(game) && !game.jurisdiction) { lawText = 'Lawless'; lawCls = 'warn'; }
-  else if (game.armistice) { lawText = 'Armistice'; lawCls = 'ok'; }
-  else if (game.monitored === 'yes') { lawText = 'Monitored'; lawCls = 'info'; }
+  if (game.crime > 0) { lawText = tr('law.crime', { level: game.crime }); lawCls = 'bad'; }
+  else if (game.restricted) { lawText = tr('law.restricted'); lawCls = 'warn'; }
+  else if (game.private) { lawText = tr('law.private'); lawCls = 'warn'; }
+  else if (game.monitored === 'down') { lawText = tr('law.commsDown'); lawCls = 'warn'; }
+  else if (game.monitored === 'no') { lawText = tr('law.unmonitored'); lawCls = 'warn'; }
+  else if (lawless(game) && !game.jurisdiction) { lawText = tr('law.lawless'); lawCls = 'warn'; }
+  else if (game.armistice) { lawText = tr('law.armistice'); lawCls = 'ok'; }
+  else if (game.monitored === 'yes') { lawText = tr('law.monitored'); lawCls = 'info'; }
   law.hidden = !lawText || game.menu;
   law.className = 'chip ' + lawCls;
   law.querySelector('span').textContent = lawText || '';
@@ -1805,49 +1829,49 @@ function paintStatus() {
   paintOrrery(at);
 
   const chip = (id, text, cls = '') => { const c = $(id); c.hidden = !text || game.menu; c.className = 'chip ' + cls; c.querySelector('span').textContent = text || ''; };
-  chip('kills', game.kills ? `Kills ${game.kills}` : null, 'info');
+  chip('kills', game.kills ? tr('chips.kills', { n: game.kills }) : null, 'info');
   // Injuries the game reported, the one needing the most care first. A med pen logs nothing, so a tap clears them.
   const hurt = worstInjury(game.injuries), more = game.injuries.length - 1;
-  chip('injury', hurt ? `${hurt.limb} · tier ${hurt.tier}${more > 0 ? ` +${more}` : ''}` : null, 'warn');
-  chip('fuel', game.lowFuel && game.seated ? 'Low fuel' : null, 'warn');
-  chip('party', game.party ? `Party jump calibrating${game.party.calibrating ? ` · ${game.party.calibrating}` : ''}` : null, 'info');
+  chip('injury', hurt ? (more > 0 ? tr('chips.injuryMore', { limb: hurt.limb, tier: hurt.tier, more }) : tr('chips.injury', { limb: hurt.limb, tier: hurt.tier })) : null, 'warn');
+  chip('fuel', game.lowFuel && game.seated ? tr('chips.lowFuel') : null, 'warn');
+  chip('party', game.party ? (game.party.calibrating ? tr('chips.partyOf', { n: game.party.calibrating }) : tr('chips.party')) : null, 'info');
   // Why the game threw you out shows at the menu too, until you are back in or tap it.
   const drop = $('dropped');
   drop.hidden = !game.dropped;
   drop.querySelector('span').textContent = droppedText(game.dropped) || '';
-  chip('wreck', game.wrecked && game.seated ? (game.wrecked > 1 ? 'Ship destroyed' : 'Ship disabled') : null, 'bad');
+  chip('wreck', game.wrecked && game.seated ? (game.wrecked > 1 ? tr('chips.destroyed') : tr('chips.disabled')) : null, 'bad');
   // The ship you called at a fleet terminal, or the hangar ATC gave you, as far as the log tells.
   const hangar = hangarText(game);
-  chip('hangar', hangar, /ready|assigned/.test(hangar || '') ? 'ok' : 'info');
+  chip('hangar', hangar, hangarReady(game) ? 'ok' : 'info');
   // A game build of another major version than the panel knows: say so, and carry on.
   const odd = untested(game);
   $('build').hidden = !odd;
-  $('build').querySelector('span').textContent = odd ? `Untested build ${version(game.build.branch)}` : '';
+  $('build').querySelector('span').textContent = odd ? tr('chips.untested', { build: version(game.build.branch) }) : '';
   // Quantum: where the drive is set to, from the route or the marker, then where it arrived.
   const qtTo = game.qtTarget || game.qtRoute?.to, qtAt = !qtTo && game.qtArrived;
   $('qt').hidden = !qtTo && !qtAt;
   $('qt').classList.toggle('arrived', !!qtAt);
-  $('qt-name').textContent = qtTo ? `Quantum to ${navName(qtTo)}` : qtAt ? `Arrived · ${navName(qtAt)}` : '';
+  $('qt-name').textContent = qtTo ? tr('status.quantumTo', { place: navName(qtTo) }) : qtAt ? tr('status.arrived', { place: navName(qtAt) }) : '';
   // Server lag: the log names each stall of your client; the chip shows for a while after one.
   const lagOn = !!game.lag && game.lag.n !== lagSeen && liveLog;
   if (lagOn) { lagSeen = game.lag.n; clearTimeout(lagTimer); $('lag').hidden = false; lagTimer = setTimeout(() => { $('lag').hidden = true; }, LAG_MS); }
   if (game.menu) $('lag').hidden = true;
-  $('lag').querySelector('span').textContent = game.lag ? `Server lag ${game.lag.len >= 1 ? Math.round(game.lag.len) + ' s' : ''}`.trim() : '';
+  $('lag').querySelector('span').textContent = game.lag ? (game.lag.len >= 1 ? tr('chips.lagFor', { s: Math.round(game.lag.len) }) : tr('chips.lag')) : '';
 
   const esc = controls.esc;
   const m = game.mission, card = $('mission');
   card.hidden = !m || (!m.contract && !m.objective);
   if (m) {
     card.className = 'mission' + (m.status === 'complete' ? ' done' : m.status === 'failed' || m.status === 'withdrawn' ? ' failed' : '');
-    $('mission-kind').textContent = m.status === 'active' ? 'Mission' : 'Mission ' + m.status;
+    $('mission-kind').textContent = m.status === 'active' ? tr('status.mission') : tr(`status.missionStatus.${m.status}`);
     $('mission-obj').textContent = m.status === 'active' ? m.objective || '' : '';
     // Where the objective's marker points. The game logs no distance, so only whether you're there.
     const here = m.target && place(game.location).name.toLowerCase().includes(m.target.toLowerCase());
-    $('mission-at').innerHTML = m.target && m.status === 'active' ? `→ ${esc(m.target)}${here ? ' <em>· you are here</em>' : ''}` : '';
+    $('mission-at').innerHTML = m.target && m.status === 'active' ? `→ ${esc(m.target)}${here ? ` <em>${tr('status.youAreHere')}</em>` : ''}` : '';
     $('mission-text').innerHTML = m.runs?.length
       ? m.runs.map(r => r.em === null ? esc(r.text) : `<span class="em${r.em}">${esc(r.text)}</span>`).join('')
       : esc(m.contract || '');
-    $('mission-tags').innerHTML = (m.tags || []).map(t => `<span class="${/^bp$/i.test(t) ? 'bp' : ''}">${esc(/^bp$/i.test(t) ? 'Blueprint' : t)}</span>`).join('');
+    $('mission-tags').innerHTML = (m.tags || []).map(t => `<span class="${/^bp$/i.test(t) ? 'bp' : ''}">${esc(/^bp$/i.test(t) ? tr('status.blueprint') : t)}</span>`).join('');
     if (m.seq !== lastSeq && lastSeq) { card.classList.add('flash'); setTimeout(() => card.classList.remove('flash'), 3000); }
     lastSeq = m.seq;
   }
@@ -1904,6 +1928,8 @@ function fitMakerName() {
 }
 
 // ---------- the Log page: what the game log said this session ----------
+/** Minutes played, as the Log page shows them: 1 h 05, 42 min. */
+const played = m => (m >= 60 ? tr('log.hours', { h: Math.floor(m / 60), m: String(m % 60).padStart(2, '0') }) : tr('recap.mins', { m }));
 const hhmm = ts => ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 const shipLabel = m => lookup(shipsDb.ships, overrides.ships, m)?.name || shipName(m);
 const lastRow = kind => logRows.find(r => r.kind === kind);
@@ -1980,20 +2006,20 @@ function noteBalance() {
   if (current === 'log') paintLog();
 }
 
-const span = m => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
-const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const span = played;
 const aUEC = n => Math.round(n).toLocaleString('en-US');
 const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${aUEC(Math.abs(n))}`;
 function dayTime(iso) {
   const d = new Date(iso), now = new Date(), days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86_400_000);
   const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-  return `${days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString([], days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' })} ${t}`;
+  return tr('log.day', { day: days === 0 ? tr('log.today') : days === 1 ? tr('log.yesterday') : d.toLocaleDateString([], days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' }), time: t });
 }
 const dayOnly = iso => dayTime(iso).replace(/ \d\d:\d\d$/, '');
-const RANGE_TEXT = { week: 'Last 7 days', month: 'Last 30 days', year: 'Last 12 months' };
-const STATUS_TEXT = { active: 'Not finished', complete: 'Completed', failed: 'Failed', withdrawn: 'Withdrawn' };
-const GROUP_TEXT = { title: 'Contract', kind: 'Kind', org: 'Organisation' };
-const WHAT_TEXT = { down: 'Downed', disabled: 'Ship disabled', destroyed: 'Ship destroyed' };
+const RANGE_TEXT = group('hist.range');
+const STATUS_TEXT = group('hist.status');
+const GROUP_TEXT = group('hist.group');
+const WHAT_TEXT = group('hist.what');
+const H = group('hist.col');
 
 /** The History card's table: { head: [[label, cls, width]], rows: [[cells]], foot, empty }. */
 function historyTable(v, now) {
@@ -2004,18 +2030,19 @@ function historyTable(v, now) {
   switch (v.tab) {
     case 'combat': {
       const ev = history.combat(list);
-      return { head: [['When', '', '22%'], ['What', '', '22%'], ['By', '', '28%'], ['Ship', '', '']],
+      return { head: [[H.when, '', '22%'], [H.what, '', '22%'], [H.by, '', '28%'], [H.ship, '', '']],
         rows: ev.map(e => [dayTime(e.at), WHAT_TEXT[e.what], [e.by, e.weapon].filter(Boolean).join(' · ') || '–', e.ship ? shipLabel(e.ship) : '–'].map(esc)),
-        foot: `${when}: ${count(list.reduce((n, s) => n + s.deaths, 0), 'time', 'times')} downed, ${count(ev.filter(e => e.what === 'destroyed').length, 'ship', 'ships')} destroyed${list.some(s => s.kills) ? `, ${count(list.reduce((n, s) => n + s.kills, 0), 'kill', 'kills')}` : ''} · the game stopped logging kills in 2026`,
-        empty: 'Nothing downed you or your ship in this time.' };
+        foot: tr('hist.foot.combat', { when, downed: trn('hist.n.times', list.reduce((n, s) => n + s.deaths, 0)), ships: trn('hist.n.ships', ev.filter(e => e.what === 'destroyed').length),
+          kills: list.some(s => s.kills) ? tr('hist.foot.kills', { kills: trn('hist.n.kills', list.reduce((n, s) => n + s.kills, 0)) }) : '' }),
+        empty: tr('hist.empty.combat') };
     }
     case 'contracts': {
       const g = v.group || 'title', c = history.contracts(list, g);
-      const unnamed = { title: 'Unnamed contract', kind: 'Kind not logged', org: 'Organisation not logged' }[g];
-      return { head: [[GROUP_TEXT[g], '', '44%'], ['Taken', 'r', '10%'], ['Completed', 'r', '13%'], ['Failed', 'r', '10%'], ['Withdrawn', 'r', '13%'], ['Last', 'r', '']],
+      const unnamed = tr(`hist.unnamed.${g}`);
+      return { head: [[GROUP_TEXT[g], '', '44%'], [H.taken, 'r', '10%'], [H.completed, 'r', '13%'], [H.failed, 'r', '10%'], [H.withdrawn, 'r', '13%'], [H.last, 'r', '']],
         rows: c.map(r => [esc(r.title ?? unnamed), r.taken, r.complete, r.failed, r.withdrawn, esc(dayOnly(r.last))]),
-        foot: `${when}: ${count(c.reduce((n, r) => n + r.taken, 0), 'contract', 'contracts')} taken, ${c.reduce((n, r) => n + r.complete, 0)} completed · ${g === 'title' ? 'by the name the game gives each' : 'kind and organisation from the contract\'s first marker'}`,
-        empty: 'No contract in this time.' };
+        foot: tr(g === 'title' ? 'hist.foot.contracts' : 'hist.foot.contractsBy', { when, taken: trn('hist.n.contracts', c.reduce((n, r) => n + r.taken, 0)), done: c.reduce((n, r) => n + r.complete, 0) }),
+        empty: tr('hist.empty.contracts') };
     }
     case 'money': {
       const m = history.money(hist, v.range, now, list);
@@ -2023,28 +2050,28 @@ function historyTable(v, now) {
       const what = x => {
         const t = x.trade;
         if (!t) return x.place || '–';
-        const q = t.scu ? `${+t.qty.toFixed(2)} SCU of cargo` : `${t.qty > 1 ? `${t.qty} × ` : ''}${t.item || 'an item'}`;
-        return `${t.what === 'buy' ? 'Bought' : 'Sold'} ${q}${t.shop ? ` · ${t.shop}` : ''}`;
+        const q = t.scu ? tr('hist.trade.cargo', { n: +t.qty.toFixed(2) }) : t.qty > 1 ? tr('hist.trade.items', { n: t.qty, item: t.item || tr('hist.trade.anItem') }) : t.item || tr('hist.trade.anItem');
+        return tr(t.what === 'buy' ? 'hist.trade.bought' : 'hist.trade.sold', { what: q, shop: t.shop ? tr('hist.trade.shop', { shop: t.shop }) : '' });
       };
-      return { head: [['When', '', '20%'], ['Change', 'r', '15%'], ['Balance', 'r', '15%'], ['What and where', '', '']],
+      return { head: [[H.when, '', '20%'], [H.change, 'r', '15%'], [H.balance, 'r', '15%'], [H.whatWhere, '', '']],
         rows: m.rows.map(x => [esc(dayTime(x.at)), signed(x.delta), x.balance == null ? '–' : aUEC(x.balance), esc(what(x))]),
-        foot: `${when}: earned ${aUEC(m.earned)}, spent ${aUEC(m.spent)} aUEC · purchases and sales from Game.log, balance from the game link`,
-        empty: b == null && !onPhone ? 'No purchase or sale in this time. Turn on the game link in Settings for every change to your balance.' : 'No change to your balance in this time.' };
+        foot: tr('hist.foot.money', { when, earned: aUEC(m.earned), spent: aUEC(m.spent) }),
+        empty: b == null && !onPhone ? tr('hist.empty.noLink') : tr('hist.empty.money') };
     }
     case 'ships': {
       const sh = history.ships(list);
-      return { head: [['Ship', '', '34%'], ['Flown', 'r', '13%'], ['Sessions', 'r', '12%'], ['Disabled', 'r', '12%'], ['Destroyed', 'r', '13%'], ['Last flown', 'r', '']],
+      return { head: [[H.ship, '', '34%'], [H.flown, 'r', '13%'], [H.sessions, 'r', '12%'], [H.disabled, 'r', '12%'], [H.destroyed, 'r', '13%'], [H.lastFlown, 'r', '']],
         rows: sh.map(r => [esc(shipLabel(r.ship)), r.min ? span(r.min) : '–', r.sessions, r.disabled, r.destroyed, r.last ? esc(dayOnly(r.last)) : '–']),
-        foot: `${when}: every ship you took a seat in, from Game.log · loadouts are not in the log`,
-        empty: 'No ship in this time.' };
+        foot: tr('hist.foot.ships', { when }),
+        empty: tr('hist.empty.ships') };
     }
     default: {
       // Injuries, as the game stopped logging kills in 2026, unless a session shown logs one.
       const kills = list.some(t => t.kills);
-      return { head: [['Started', '', '24%'], ['Played', '', '13%'], [kills ? 'Kills' : 'Injuries', 'r', '11%'], ['Downed', 'r', '11%'], ['Contracts', 'r', '12%'], ['Ships', '', '']],
+      return { head: [[H.started, '', '24%'], [H.played, '', '13%'], [kills ? H.kills : H.injuries, 'r', '11%'], [H.downed, 'r', '11%'], [H.contracts, 'r', '12%'], [H.ships, '', '']],
         rows: list.map(t => [esc(dayTime(t.start)), span(t.min), kills ? t.kills : t.injuries, t.deaths, t.missions, esc(t.ships.map(m => shipLabel(m)).join(', ') || '–')]),
-        foot: `${when}: ${list.length} ${list.length === 1 ? 'session' : 'sessions'}, ${span(list.reduce((n, t) => n + t.min, 0))} played · kept by Edge Cockpit from the game's log backups`,
-        empty: 'No session in this time. The game keeps each finished session\'s log, and Edge Cockpit reads it.' };
+        foot: tr('hist.foot.sessions', { when, sessions: trn('hist.n.sessions', list.length), played: span(list.reduce((n, t) => n + t.min, 0)) }),
+        empty: tr('hist.empty.sessions') };
     }
   }
 }
@@ -2060,14 +2087,14 @@ function paintPast() {
   const t = historyTable(v, now);
   const pages = Math.max(1, Math.ceil(t.rows.length / HIST_ROWS));
   v.page = Math.min(v.page, pages - 1);
-  $('lg-hbar').innerHTML = histSeg([['sessions', 'Sessions'], ['combat', 'Combat'], ['contracts', 'Contracts'], ['money', 'Money'], ['ships', 'Ships']], v.tab, 'ht')
-    + (v.tab === 'contracts' ? histSeg([['title', 'Name'], ['kind', 'Kind'], ['org', 'Organisation']], v.group, 'hg') : '')
-    + '<span class="sp"></span>' + histSeg([['week', 'Week'], ['month', 'Month'], ['year', 'Year']], v.range, 'hr');
+  $('lg-hbar').innerHTML = histSeg(['sessions', 'combat', 'contracts', 'money', 'ships'].map(k => [k, tr(`hist.tab.${k}`)]), v.tab, 'ht')
+    + (v.tab === 'contracts' ? histSeg(['title', 'kind', 'org'].map(k => [k, tr(`hist.by.${k}`)]), v.group, 'hg') : '')
+    + '<span class="sp"></span>' + histSeg(['week', 'month', 'year'].map(k => [k, tr(`hist.span.${k}`)]), v.range, 'hr');
   const rows = t.rows.slice(v.page * HIST_ROWS, (v.page + 1) * HIST_ROWS);
   $('lg-past').innerHTML = `<tr>${t.head.map(([h, c, w]) => `<th class="${c}"${w ? ` style="width:${w}"` : ''}>${h}</th>`).join('')}</tr>`
     + (rows.length ? rows.map(r => `<tr>${r.map((x, i) => `<td class="${t.head[i][1]}${typeof x === 'string' && /^[+−]/.test(x) ? (x[0] === '+' ? ' plus' : ' minus') : ''}">${x}</td>`).join('')}</tr>`).join('')
-      : `<tr><td class="empty" colspan="${t.head.length}">${histLoading && v.tab !== 'money' ? 'Reading the game\'s log backups' : t.empty}</td></tr>`);
-  $('lg-past-note').innerHTML = `<span>${t.foot}</span>${pages > 1 ? `<span class="pager hpg"><button class="pg" data-hp="-1" aria-label="Previous">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-hp="1" aria-label="Next">›</button></span>` : ''}`;
+      : `<tr><td class="empty" colspan="${t.head.length}">${histLoading && v.tab !== 'money' ? tr('hist.reading') : t.empty}</td></tr>`);
+  $('lg-past-note').innerHTML = `<span>${t.foot}</span>${pages > 1 ? `<span class="pager hpg"><button class="pg" data-hp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-hp="1" aria-label="${tr('wd.next')}">›</button></span>` : ''}`;
   if (onPhone) phone.repainted([$('lg-past').closest('.past')]);
 }
 document.addEventListener('pointerup', historyTap);
@@ -2091,16 +2118,16 @@ function paintPeople() {
   const day = iso => {
     if (!iso) return '';
     const d = new Date(iso), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
-    return `${days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hhmm(iso)}`;
+    return tr('people.when', { day: days === 0 ? tr('people.today') : days === 1 ? tr('people.yesterday') : d.toLocaleDateString([], { day: 'numeric', month: 'short' }), time: hhmm(iso) });
   };
-  $('lg-people-note').textContent = all.length ? `${all.length} ${all.length === 1 ? 'player' : 'players'} named in this log and the game's log backups` : '';
+  $('lg-people-note').textContent = all.length ? trn('people.note', all.length) : '';
   const rows = all.slice(0, PEOPLE_ROWS).map(p => {
     const m = mk[p.name] || null;
     return `<tr><td>${esc(p.name)}</td><td>${esc(howText(p))}<small>${esc(lastText(p.last, shipLabel))}</small></td><td>${esc(day(p.last?.ts))}</td><td>${p.sessions.length || 1}</td>`
-      + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? 'Hostile' : m === 'friendly' ? 'Friendly' : 'Mark'}</button></td></tr>`;
+      + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? tr('people.mark.hostile') : m === 'friendly' ? tr('people.mark.friendly') : tr('people.mark.none')}</button></td></tr>`;
   }).join('');
-  $('lg-people').innerHTML = '<tr><th>Player</th><th>How you met</th><th>Last seen</th><th>Sessions</th><th>Mark</th></tr>'
-    + (rows || '<tr><td class="empty" colspan="5">Nobody yet. Party members, friends, crew and other players show here once the game log names them.</td></tr>');
+  $('lg-people').innerHTML = `<tr><th>${tr('people.col.player')}</th><th>${tr('people.col.how')}</th><th>${tr('people.col.last')}</th><th>${tr('people.col.sessions')}</th><th>${tr('people.col.mark')}</th></tr>`
+    + (rows || `<tr><td class="empty" colspan="5">${tr('people.empty')}</td></tr>`);
   $('lg-people').querySelectorAll('.mk').forEach(b => controls.pressable(b, { up: () => {
     const all = marks(), m = nextMark(all[b.dataset.who] || null);
     if (m) all[b.dataset.who] = m; else delete all[b.dataset.who];
@@ -2128,23 +2155,23 @@ function paintLog() {
   };
   const d = game.downedBy;
   const by = d && culprit(d.by, game.me);
-  set('lg-down', hhmm(lastRow('down')?.ts), d ? [d.weapon && esc(weaponName(d.weapon)), d.damage && esc(d.damage.toLowerCase()) + ' hit'].filter(Boolean).join(' · ') : 'Nothing this session',
-    d?.hospital ? `Respawn at <em>${esc(placeName(d.hospital) || d.hospital)}</em>` : '', d ? (by ? `By ${by}` : 'Downed') : '');
+  set('lg-down', hhmm(lastRow('down')?.ts), d ? [d.weapon && esc(weaponName(d.weapon)), d.damage && tr('log.hit', { damage: esc(d.damage.toLowerCase()) })].filter(Boolean).join(' · ') : tr('log.nothing'),
+    d?.hospital ? tr('log.respawnAt', { place: `<em>${esc(placeName(d.hospital) || d.hospital)}</em>` }) : '', d ? (by ? tr('log.by', { who: by }) : tr('log.downedBy')) : '');
   const s = shardName(game.shard), at = game.location ? placeName(game.location) : null;
-  set('lg-where', '', s ? `Region <em>${esc(s.region || '?')}</em> · shard <em>${esc(s.n)}</em>` : 'No shard joined yet',
-    game.jump ? `Last jump <em>${esc(game.jump.from || '?')} → ${esc(game.jump.to)}</em>${lastRow('jump') ? ' at ' + hhmm(lastRow('jump').ts) : ''}` : '',
-    [at, game.system].filter(Boolean).join(' · ') || (s ? 'In the verse' : ''));
+  set('lg-where', '', s ? tr('log.shard', { region: `<em>${esc(s.region || '?')}</em>`, n: `<em>${esc(s.n)}</em>` }) : tr('log.noShard'),
+    game.jump ? tr(lastRow('jump') ? 'log.lastJumpAt' : 'log.lastJump', { route: `<em>${esc(game.jump.from || '?')} → ${esc(game.jump.to)}</em>`, at: lastRow('jump') && hhmm(lastRow('jump').ts) }) : '',
+    [at, game.system].filter(Boolean).join(' · ') || (s ? tr('status.inVerse') : ''));
   const r = game.refinery;
-  set('lg-ref', hhmm(lastRow('refinery')?.ts), r ? esc(r.place) : 'No job finished this session', r ? 'Pick it up at the refinery terminal.' : '', r ? 'Job done' : '');
+  set('lg-ref', hhmm(lastRow('refinery')?.ts), r ? esc(r.place) : tr('log.noJob'), r ? tr('log.pickUp') : '', r ? tr('log.jobDone') : '');
   const st = game.stored, last = game.lastShip, ej = d?.ejected;
-  set('lg-ships', '', st ? `Stored${lastRow('stored') ? ' at ' + hhmm(lastRow('stored').ts) : ''}` : last ? (game.seated ? 'Flying now' : 'Last flown') : 'No ship this session',
-    ej ? `Thrown clear of <em>${esc(shipLabel(ej.replace(/_\d+$/, '')))}</em>` : '', st ? shipLabel(st.ship) : last ? shipLabel(last.ship) : '');
+  set('lg-ships', '', st ? (lastRow('stored') ? tr('log.storedAt', { at: hhmm(lastRow('stored').ts) }) : tr('log.stored')) : last ? (game.seated ? tr('log.flying') : tr('log.lastFlown')) : tr('log.noShip'),
+    ej ? tr('log.thrownClear', { ship: `<em>${esc(shipLabel(ej.replace(/_\d+$/, '')))}</em>` }) : '', st ? shipLabel(st.ship) : last ? shipLabel(last.ship) : '');
   // This session's totals, as the recap counts them.
   const mins = minutes(session);
-  $('lg-time').textContent = mins >= 60 ? `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}` : `${mins} min`;
+  $('lg-time').textContent = played(mins);
   // The game stopped logging kills in 2026, so injuries show unless a session does log one.
   $('lg-kills').textContent = session.kills || session.injuries;
-  $('lg-kills').nextElementSibling.textContent = session.kills ? 'Kills' : session.injuries === 1 ? 'Injury' : 'Injuries';
+  $('lg-kills').nextElementSibling.textContent = session.kills ? tr('recap.kills') : trn('recap.injuries', session.injuries);
   $('lg-deaths').textContent = session.deaths;
   $('lg-missions').textContent = session.missions;
   $('lg-ships-n').textContent = session.ships.length;
@@ -2156,7 +2183,7 @@ function paintLog() {
   $('lg-list').innerHTML = logRows.length
     // Newest first, as many rows as the list holds whole.
     ? logRows.slice(0, 9).map(e => `<li><time>${hhmm(e.ts)}</time><i class="${e.tone}"></i><span>${esc(e.text)}</span></li>`).join('')
-    : '<li class="empty"><span>Nothing yet. Events from the game log show here as they happen.</span></li>';
+    : `<li class="empty"><span>${tr('log.empty')}</span></li>`;
 }
 // ---------- the system you are in, as a line of its planets from the star out ----------
 // Drawn here, not fetched: planets in order, belts as dotted marks, where you are ringed.
@@ -2192,7 +2219,7 @@ function paintOrrery(at) {
 }
 function paintQuantum() {
   const ready = !game.menu && game.seated && !!game.qtTarget;
-  document.querySelectorAll('#console .quantum').forEach(q => { q.classList.toggle('ready', ready); q.querySelector('.st').textContent = ready ? 'READY · HOLD' : 'HOLD'; });
+  document.querySelectorAll('#console .quantum').forEach(q => { q.classList.toggle('ready', ready); q.querySelector('.st').textContent = ready ? tr('keys.readyHold') : tr('keys.hold'); });
 }
 
 /** Opens the page for the moment when that changes, unless you turned auto pages off. */
@@ -2229,7 +2256,7 @@ let watch = newWatch();
 function paintPatch() {
   const miss = liveLog && !game.menu ? missingLines(watch, Date.now()) : [];
   $('patch').hidden = !miss.length;
-  $('patch').querySelector('span').textContent = miss.length ? 'Log lines missing' : '';
+  $('patch').querySelector('span').textContent = miss.length ? tr('chips.patch') : '';
   $('patch').dataset.miss = miss.join(', ');
 }
 // A tap clears what the log can't clear by itself: a med pen heals without a log line, a tank
@@ -2239,8 +2266,8 @@ for (const [id, clear] of [['injury', { injuries: [] }], ['fuel', { lowFuel: fal
 }
 controls.pressable($('patch'), { up: () => {
   tick('tap');
-  const what = $('patch').dataset.miss, build = game.build?.branch ? version(game.build.branch) : 'this build';
-  toast(`Game.log on ${build} shows nothing for ${what}. A patch may have changed it.`, { label: 'Report', run: () => reportProblem(`Patch watch: no log line for ${what} on ${build}`) });
+  const what = $('patch').dataset.miss, build = game.build?.branch ? version(game.build.branch) : null;
+  toast(tr('patch.nothing', { build: build || tr('patch.thisBuild'), what }), { label: tr('patch.report'), run: () => reportProblem(`Patch watch: no log line for ${what} on ${build || 'this build'}`) });
 } });
 
 // The last Game.log lines the console read, for Report a problem.
@@ -2272,7 +2299,7 @@ function onLog({ lines, live, reset }) {
         people = meet(people, found, stamp(line), peopleSid || stamp(line));
         // A player you marked hostile, named again.
         const mk = live ? marks() : {};
-        for (const f of found) if (mk[f.who] === 'hostile') raise({ text: `Hostile ${f.who} · ${lastText(f, shipLabel)}`, tone: 'bad' });
+        for (const f of found) if (mk[f.who] === 'hostile') raise({ text: tr('people.hostileAlert', { who: f.who, what: lastText(f, shipLabel) }), tone: 'bad' });
       }
     }
     if (live && was.seated && !game.seated) seatLeftAt = performance.now();
@@ -2308,7 +2335,7 @@ let info = { running: false, focused: false, elevated: false, channel: null };
 function paintChannel() {
   // OFFLINE with no game; the game's channel and version (LIVE 4.10.3, PTU 4.11) while it runs.
   const on = info.running && info.channel;
-  const ch = on ? info.channel.split(/[\\/]/).pop().toUpperCase() : 'OFFLINE';
+  const ch = on ? info.channel.split(/[\\/]/).pop().toUpperCase() : tr('status.offline');
   const chText = on && game.build?.branch ? `${ch} ${version(game.build.branch)}` : ch;
   if ($('channel').textContent !== chText) {
     $('channel').textContent = chText;
@@ -2335,7 +2362,8 @@ async function poll() {
 }
 
 // ---------- phones: Settings > Phones on the PC ----------
-const PLATES = [['swipe', 'All'], ['status', 'Status'], ['power', 'Power'], ['role', 'Role'], ['flight', 'Flight'], ['gear', 'Gear']];
+const PLATES = ['swipe', 'status', 'power', 'role', 'flight', 'gear'].map(k => [k, tr(`phones.plate.${k}`)]);
+const PLATE_NAMES = Object.fromEntries(PLATES);
 let phonesState = null;
 async function paintPhones() {
   const v = phonesState = await bridge.phonesView().catch(() => null);
@@ -2344,20 +2372,20 @@ async function paintPhones() {
   $('phones-dot').hidden = !v.list.some(p => p.online);
   const qr = $('ph-qr');
   qr.classList.toggle('off', !v.qr);
-  if (v.qr) qr.innerHTML = v.qr; else qr.textContent = v.enabled ? 'No home network' : 'Devices off';
+  if (v.qr) qr.innerHTML = v.qr; else qr.textContent = v.enabled ? tr('phones.noNetwork') : tr('phones.off');
   $('ph-code').textContent = v.code ? `${v.code.slice(0, 3)} ${v.code.slice(3)}` : '––– –––';
   $('ph-addr').textContent = v.url || '';
   const esc = controls.esc;
   const seg = (cls, list, val, na) => `<span class="seg ${cls}${na ? ' na' : ''}">${list.map(([k, l]) => `<button data-v="${k}" class="${k === val ? 'cur' : ''}">${l}</button>`).join('')}</span>`;
-  const ago = s => { const m = Math.round((Date.now() / 1000 - s) / 60); return m < 2 ? 'just now' : m < 120 ? `${m} min ago` : m < 2880 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} days ago`; };
+  const ago = s => { const m = Math.round((Date.now() / 1000 - s) / 60); return m < 2 ? tr('phones.justNow') : m < 120 ? tr('phones.minsAgo', { n: m }) : m < 2880 ? tr('phones.hoursAgo', { n: Math.round(m / 60) }) : trn('phones.daysAgo', Math.round(m / 1440)); };
   const here = ['status', 'power', 'role', 'flight', 'gear'];
   const gone = new Set(v.moved);
   const rows = v.list.map(p => `<div class="opt choice${p.online ? '' : ' off'}" data-id="${esc(p.id)}">${controls.icon('phone', 34).replace('class="i"', 'class="i ico"')}
-    <span class="txt">${esc(p.name)}<small><i class="live"></i>${p.online ? 'Connected' : `Seen ${ago(p.seen)}`}</small></span>
-    ${seg('which', PLATES, p.plate)}${seg('mode', [['copy', 'Copy'], ['move', 'Move']], p.mode, p.plate === 'swipe' || p.plate === 'status')}
-    <button class="forget">Forget</button></div>`).join('');
-  $('ph-list').innerHTML = (v.list.length ? `<div class="here"><small>This screen shows</small>${here.map(k => `<span class="${gone.has(k) ? 'gone' : ''}">${k}</span>`).join('')}${gone.size ? '<em>Moved plates come back when their device disconnects.</em>' : ''}</div>` : '')
-    + rows + `<p class="hint">${v.list.length ? 'Copy shows the plate on the device and here. Move takes it off this screen. All shows every plate: the whole console on a big screen, one at a time on a phone. Each device can change this in its own settings too.' : 'No devices yet. Turn Devices on, then open the address on a phone, tablet or computer on the same network.'}</p>`;
+    <span class="txt">${esc(p.name)}<small><i class="live"></i>${p.online ? tr('phones.connected') : tr('phones.seen', { ago: ago(p.seen) })}</small></span>
+    ${seg('which', PLATES, p.plate)}${seg('mode', [['copy', tr('phones.copy')], ['move', tr('phones.move')]], p.mode, p.plate === 'swipe' || p.plate === 'status')}
+    <button class="forget">${tr('phones.forget')}</button></div>`).join('');
+  $('ph-list').innerHTML = (v.list.length ? `<div class="here"><small>${tr('phones.here')}</small>${here.map(k => `<span class="${gone.has(k) ? 'gone' : ''}">${PLATE_NAMES[k]}</span>`).join('')}${gone.size ? `<em>${tr('phones.movedBack')}</em>` : ''}</div>` : '')
+    + rows + `<p class="hint">${v.list.length ? tr('phones.hint') : tr('phones.none')}</p>`;
   $('ph-list').querySelectorAll('.opt[data-id]').forEach(row => {
     const id = row.dataset.id;
     row.querySelectorAll('.seg.which button').forEach(b => controls.pressable(b, { up: () => { tick('toggle'); bridge.phonesSet(id, b.dataset.v, null).then(paintPhones); } }));
@@ -2490,14 +2518,14 @@ fit(); clock();
 // Wake once a minute, on the minute, and not more.
 setTimeout(() => { clock(); setInterval(clock, 60_000); }, 60_000 - Date.now() % 60_000 + 50);
 buildSoftkeys();
-const ROLE_NAMES = { fighter: 'fighter', crew: 'multi-crew', mining: 'mining', salvage: 'salvage', cargo: 'cargo', medical: 'medical', ground: 'ground vehicle', systems: 'ship systems' };
+const ROLE_NAMES = Object.fromEntries(['fighter', 'crew', 'mining', 'salvage', 'cargo', 'medical', 'ground', 'systems'].map(r => [r, tr(`arrange.role.${r}`)]));
 arrange.init($('console'), {
-  store, tick, scale: K.scale, role: () => moduleOf(current), roleName: () => ROLE_NAMES[moduleOf(current)] || 'ship',
+  store, tick, scale: K.scale, role: () => moduleOf(current), roleName: () => ROLE_NAMES[moduleOf(current)] || tr('arrange.role.ship'),
   canArrange: () => !CUSTOM.has(current),
   onEdit: () => { if (!onPhone || whole) editor.openEditor(current, CUSTOM.get(current)); },
   onImport: () => importPages(),
-  onNew: () => newPage(blankPage(`My page ${CUSTOM.size + 1}`, newId())),
-  onDuplicate: () => newPage(duplicate(current, `My ${(ship?.name || pageById(layout, current)?.name || 'page').slice(0, 20)}`, moduleOf(current), newId())),
+  onNew: () => newPage(blankPage(tr('pages.newName', { n: CUSTOM.size + 1 }), newId())),
+  onDuplicate: () => newPage(duplicate(current, tr('pages.copyName', { name: (ship?.name || pageById(layout, current)?.name || tr('pages.page')).slice(0, 20) }), moduleOf(current), newId())),
   modules: MODULE_NAMES, module: () => K.moduleFor(current) || moduleOf(current), stockModule: () => moduleOf(current),
   onDone: (role, mod, quiet) => {
     const was = K.moduleFor(current) || role;
@@ -2506,7 +2534,7 @@ arrange.init($('console'), {
       for (const id of cache.keys()) if (moduleOf(id) === role) cache.delete(id);
       render();
     }
-    if (!quiet) toast('Layout saved for this role');
+    if (!quiet) toast(tr('arrange.saved'));
   },
 });
 // Ships by the curated page they get, for the editor's Use for.
@@ -2537,14 +2565,14 @@ function lookupClass(model) {
 }
 /** Page files in Documents\Edge Cockpit\Pages, offered in the key picker's sheet to import. */
 async function importPages() {
-  if (onPhone) { toast('Import pages on the PC'); return; }
+  if (onPhone) { toast(tr('pages.importOnPc')); return; }
   const files = await bridge.pageFiles().catch(() => []);
   const pages = files.map(([file, text]) => { try { const f = JSON.parse(text); return f?.app === 'edge-cockpit' && f.kind === 'page' ? { file, page: f.page } : null; } catch { return null; } })
     .filter(x => x && cleanPage(x.page));
-  if (!pages.length) { toast('No page files found. Put one in Documents\\Edge Cockpit\\Pages, then Import'); return; }
+  if (!pages.length) { toast(tr('pages.noFiles')); return; }
   openEditorPicker({
-    title: 'Import a page', now: null, base: false, refuse: () => '',
-    list: pages.map(({ file, page }) => ({ label: page.name || file.replace(/\.json$/i, ''), note: `${file} · ${page.plates?.length || 0} plates` })),
+    title: tr('pages.import'), now: null, base: false, refuse: () => '',
+    list: pages.map(({ file, page }) => ({ label: page.name || file.replace(/\.json$/i, ''), note: trn('pages.fileNote', page.plates?.length || 0, { file }) })),
     onPick: label => {
       const hit = pages.find(({ file, page }) => (page.name || file.replace(/\.json$/i, '')) === label);
       // Always a new page: an import never replaces one of yours.
@@ -2577,10 +2605,10 @@ editor.init({
   },
   save: spec => window.xfd.savePage(spec),
   share: async spec => {
-    if (onPhone) { toast('Share a page from the PC'); return; }
+    if (onPhone) { toast(tr('pages.shareOnPc')); return; }
     const file = { app: 'edge-cockpit', kind: 'page', format: 1, saved: new Date().toISOString(), page: spec };
-    try { toast(`Saved to ${await bridge.savePageFile(spec.name, JSON.stringify(file, null, 2))}. Send that file to share the page`); }
-    catch (e) { toast(`The page was not saved: ${e?.message || e}`); }
+    try { toast(tr('pages.shared', { file: await bridge.savePageFile(spec.name, JSON.stringify(file, null, 2)) })); }
+    catch (e) { toast(tr('pages.notSaved', { why: e?.message || e })); }
   },
   remove: id => window.xfd.deletePage(id),
 });
@@ -2591,11 +2619,11 @@ bridge.onKeySent(perf.keySent);
 const prefs = await bridge.getPrefs().catch(() => ({ autostart: false, screen_off: false, backlight: null, version: '' }));
 opts.autostart = prefs.autostart; opts.screen_off = prefs.screen_off;
 $('version').textContent = prefs.version;
-if (prefs.backlight === false) $('screen-note').textContent = 'The Edge keeps its backlight on, so the console shows black';
+if (prefs.backlight === false) $('screen-note').textContent = tr('settings.screen.noBacklight');
 const fresh = store.get('whats-new', null);
 if (fresh?.fresh && fresh.version === prefs.version) {
   store.set('whats-new', { ...fresh, fresh: false });
-  setTimeout(() => toast(`Updated to ${prefs.version}`, { label: "What's new", run: () => openSheet(true, 'about') }), 1500);
+  setTimeout(() => toast(tr('update.updatedTo', { version: prefs.version }), { label: tr('update.whatsNewButton'), run: () => openSheet(true, 'about') }), 1500);
 }
 paintUpdate();
 paintDisplays();
@@ -2604,7 +2632,7 @@ setTimeout(() => { checkUpdate(); setInterval(checkUpdate, 6 * 3600_000); }, 20_
 bridge.onTray?.(what => {
   if (what === 'settings') { $('setup').hidden = true; setupOpen = false; openSheet(true, 'general'); }
   else if (what === 'setup') { openSheet(false); showSetup(); }
-  else if (what === 'update') bridge.checkUpdate().then(u => { update = u; paintUpdate(); toast(u ? `Version ${u.version} is ready to install` : `Edge Cockpit ${prefs.version} is up to date`); }, e => toast(`Could not check for updates: ${e?.message || e}`));
+  else if (what === 'update') bridge.checkUpdate().then(u => { update = u; paintUpdate(); toast(u ? tr('update.readyToInstall', { version: u.version }) : tr('update.isUpToDate', { version: prefs.version })); }, e => toast(tr('update.checkFailed', { why: e?.message || e })));
 });
 bridge.onAutostart?.(on => { opts.autostart = on; document.querySelectorAll('.opt[data-opt="autostart"]').forEach(o => o.classList.toggle('on', on)); });
 setOpt('night', opts.night);

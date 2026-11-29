@@ -1,6 +1,10 @@
 // Instruments for the Telemetry pages, drawn as SVG strings. Each takes the value the game sent,
 // or null when it didn't, and then says so ("Not sent") instead of drawing a number. Scales
 // (vertical speed, G, heart rate) are the console's own, never a ship limit.
+import { group, trf } from './i18n.js';
+
+// Words are looked up once, here: the gauges redraw with the telemetry stream.
+const W = group('gx'), PEAK = trf('gx.peak');
 const C = { cyan: '#58d2f0', amber: '#ffb547', ok: '#5fe0a0', red: '#ff4232', ink: '#e4ebf1', paint: '#c3ccd5', muted: '#7f8c99', dim: '#56626e', glass: '#06121a' };
 const rad = d => (d - 90) * Math.PI / 180;
 const P = (cx, cy, r, d) => [cx + r * Math.cos(rad(d)), cy + r * Math.sin(rad(d))];
@@ -35,7 +39,7 @@ export function heading(x, y, w, h, hdg) {
   const cx = x + w / 2, ppd = w / 120;
   let s = `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="#071119" stroke="#ffffff14"/>`;
   if (hdg == null) {
-    s += T(cx, y + h / 2, 15, 'HEADING · NOT SENT', { c: C.dim, ls: 3 });
+    s += T(cx, y + h / 2, 15, W.headingNotSent, { c: C.dim, ls: 3 });
     return s + '</g>';
   }
   const names = { 0: 'N', 90: 'E', 180: 'S', 270: 'W' };
@@ -60,7 +64,7 @@ export function tape(x, y, w, h, val, o) {
   let s = `<g><rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="#071119" stroke="#ffffff14"/>`;
   s += T(x + w / 2, y - 16, 12, o.title, { c: C.muted, ls: 3 });
   if (val == null) {
-    s += T(x + w / 2, cy - 10, 14, 'NO', { c: C.dim, ls: 3 }) + T(x + w / 2, cy + 12, 14, 'READING', { c: C.dim, ls: 3 });
+    s += T(x + w / 2, cy - 10, 14, W.no, { c: C.dim, ls: 3 }) + T(x + w / 2, cy + 12, 14, W.reading, { c: C.dim, ls: 3 });
     return s + '</g>';
   }
   const id = clipId(x, y, w, h), q = Math.round(val / o.major) * o.major;
@@ -98,10 +102,10 @@ export function vsi(cx, cy, r, v) {
     s += `<line x1="${f1(x0)}" y1="${f1(y0)}" x2="${f1(x1)}" y2="${f1(y1)}" stroke="${C.ink}" stroke-width="3"/>` + ([0, 5, 10, 20, 50].includes(t) ? mono(lx, ly, 20, t, { c: C.paint }) : '');
   }
   for (const t of [3, 4, 6, 7, 8, 9, 15, 25, 40]) for (const sg of [1, -1]) { const a = ang(sg * t), [x0, y0] = P(cx, cy, r - 12, a), [x1, y1] = P(cx, cy, r - 24, a); s += `<line x1="${f1(x0)}" y1="${f1(y0)}" x2="${f1(x1)}" y2="${f1(y1)}" stroke="${C.paint}" stroke-width="1.5" opacity=".6"/>`; }
-  s += T(cx + r * .42, cy - r * .42, 14, 'UP', { c: C.ok, ls: 3 }) + T(cx + r * .42, cy + r * .42, 14, 'DOWN', { c: C.amber, ls: 3 });
-  s += T(cx, cy - r * .3, 13, 'VERTICAL SPEED', { c: C.muted, ls: 3 }) ;
+  s += T(cx + r * .42, cy - r * .42, 14, W.up, { c: C.ok, ls: 3 }) + T(cx + r * .42, cy + r * .42, 14, W.down, { c: C.amber, ls: 3 });
+  s += T(cx, cy - r * .3, 13, W.verticalSpeed, { c: C.muted, ls: 3 }) ;
   const vr0 = Math.round(v), t0 = vr0 > 0 ? '+' + vr0 : vr0 < 0 ? '−' + Math.abs(vr0) : '0', col = vr0 < 0 ? C.amber : vr0 > 0 ? C.ok : C.paint;
-  s += `<rect x="${cx + r * .35 - 46}" y="${cy - 28}" width="92" height="66" rx="6" fill="#02080c" stroke="${col}" stroke-width="2"/>` + mono(cx + r * .35, cy - 4, 28, t0, { c: vr0 ? col : C.ink }) + T(cx + r * .35, cy + 26, 11, 'M/S', { c: C.muted, ls: 3 });
+  s += `<rect x="${cx + r * .35 - 46}" y="${cy - 28}" width="92" height="66" rx="6" fill="#02080c" stroke="${col}" stroke-width="2"/>` + mono(cx + r * .35, cy - 4, 28, t0, { c: vr0 ? col : C.ink }) + T(cx + r * .35, cy + 26, 11, W.ms, { c: C.muted, ls: 3 });
   s += turn(cx, cy, ang(v), `<line x1="${cx}" y1="${cy + 34}" x2="${cx}" y2="${cy - r + 16}" stroke="${C.ink}" stroke-width="7" stroke-linecap="round" filter="url(#gx-gl)"/>`) + `<circle cx="${cx}" cy="${cy}" r="16" fill="url(#gx-nut)" stroke="#000" stroke-width="2"/>`;
   return s + '</g>';
 }
@@ -114,12 +118,12 @@ export function gmeter(cx, cy, r, g) {
   if (g) s += `<path d="${arc(cx, cy, r - 4, A0, ang(g.current) + .01)}" stroke="${C.cyan}" stroke-width="12" fill="none" filter="url(#gx-gl)"/>`;
   for (let t = 0; t <= max; t++) { const a = ang(t), [x0, y0] = P(cx, cy, r - 14, a), [x1, y1] = P(cx, cy, r - (t % 2 ? 22 : 30), a), [lx, ly] = P(cx, cy, r - 46, a);
     s += `<line x1="${f1(x0)}" y1="${f1(y0)}" x2="${f1(x1)}" y2="${f1(y1)}" stroke="${C.ink}" stroke-width="${t % 2 ? 1.5 : 3}"/>` + (t % 2 ? '' : mono(lx, ly, 17, t, { c: C.paint })); }
-  if (!g) return s + T(cx, cy, 14, 'NOT SENT', { c: C.dim, ls: 3 }) + '</g>';
+  if (!g) return s + T(cx, cy, 14, W.notSent, { c: C.dim, ls: 3 }) + '</g>';
   const pk = ang(g.max), [px, py] = P(cx, cy, r + 4, pk), [p1x, p1y] = P(cx, cy, r + 18, pk - 4), [p2x, p2y] = P(cx, cy, r + 18, pk + 4);
   s += `<path d="M${f1(px)} ${f1(py)}L${f1(p1x)} ${f1(p1y)}L${f1(p2x)} ${f1(p2y)}z" fill="${C.amber}" filter="url(#gx-gl)"/>`;
   s += turn(cx, cy, ang(g.current), `<line x1="${cx}" y1="${cy}" x2="${cx}" y2="${cy - r + 18}" stroke="${C.ink}" stroke-width="5" stroke-linecap="round"/>`) + `<circle cx="${cx}" cy="${cy}" r="11" fill="url(#gx-nut)" stroke="#000" stroke-width="2"/>`;
-  s += mono(cx, cy + r * .42, 34, g.current.toFixed(1), { c: C.cyan }) + T(cx, cy + r * .42 + 26, 12, 'G NOW', { c: C.muted, ls: 3 });
-  s += T(cx, cy + r + 34, 12, `PEAK  ${g.max.toFixed(1)} G${g.max > max ? '  ▲' : ''}`, { c: C.amber, ls: 2 });
+  s += mono(cx, cy + r * .42, 34, g.current.toFixed(1), { c: C.cyan }) + T(cx, cy + r * .42 + 26, 12, W.gNow, { c: C.muted, ls: 3 });
+  s += T(cx, cy + r + 34, 12, PEAK({ g: g.max.toFixed(1), over: g.max > max ? '  ▲' : '' }), { c: C.amber, ls: 2 });
   return s + '</g>';
 }
 
@@ -143,7 +147,7 @@ export function hbar(x, y, w, h, pct, o) {
   const n = o.n || 30, gap = 4, sw = (w - 120 - gap * (n - 1)) / n;
   if (pct == null) {
     for (let i = 0; i < n; i++) s += `<rect x="${f1(x + i * (sw + gap))}" y="${y}" width="${f1(sw)}" height="${h}" rx="2" fill="#0c151c" stroke="#ffffff0a"/>`;
-    return s + T(x + w - 4, y + h / 2, 14, 'NOT SENT', { c: C.dim, ls: 2, a: 'end' }) + '</g>';
+    return s + T(x + w - 4, y + h / 2, 14, W.notSent, { c: C.dim, ls: 2, a: 'end' }) + '</g>';
   }
   const lit = Math.round(pct / 100 * n);
   for (let i = 0; i < n; i++) s += `<rect x="${f1(x + i * (sw + gap))}" y="${y}" width="${f1(sw)}" height="${h}" rx="2" fill="${i < lit ? o.c : '#13212b'}" ${i < lit ? 'filter="url(#gx-gl)"' : ''}/>`;

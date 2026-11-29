@@ -3,6 +3,8 @@
 // touch to key: from a finger landing to Windows taking the key. Nothing here runs,
 // and no frames are asked for, while the overlay is closed.
 
+import { tr } from './lib/i18n.js';
+
 const SAMPLES = 20;
 const lat = [];
 let down = null;
@@ -34,10 +36,10 @@ async function paint() {
   const heap = performance.memory?.usedJSHeapSize;
   const avg = lat.length ? lat.reduce((a, b) => a + b, 0) / lat.length : null;
   const rows = [
-    ['Frames', fps ? `${Math.round(fps)} fps · worst ${ms(worst)}` : '…'],
-    ['CPU', p ? `${p.cpu.toFixed(1)} %` : 'in the app only'],
-    ['Memory', [p && `${Math.round(p.mem_mb)} MB app`, heap && `${(heap / 1048576).toFixed(1)} MB JS`].filter(Boolean).join(' · ') || '…'],
-    ['Touch to key', avg === null ? 'press a key' : `${ms(avg)} · worst ${ms(Math.max(...lat))}`],
+    [tr('perf.frames'), fps ? tr('perf.fps', { fps: Math.round(fps), worst: ms(worst) }) : '…'],
+    [tr('perf.cpu'), p ? `${p.cpu.toFixed(1)} %` : tr('perf.appOnly')],
+    [tr('perf.memory'), [p && tr('perf.app', { mb: Math.round(p.mem_mb) }), heap && tr('perf.js', { mb: (heap / 1048576).toFixed(1) })].filter(Boolean).join(' · ') || '…'],
+    [tr('perf.touch'), avg === null ? tr('perf.pressKey') : tr('perf.worst', { avg: ms(avg), worst: ms(Math.max(...lat)) })],
   ];
   box.querySelector('dl').innerHTML = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
 }
@@ -60,7 +62,7 @@ export function init({ hold, parent, perf, tick }) {
   box.className = 'perf';
   box.id = 'perf';
   box.hidden = true;
-  box.innerHTML = '<h4>Performance<small>Hold the title to close</small></h4><dl></dl>';
+  box.innerHTML = `<h4>${tr('perf.title')}<small>${tr('perf.close')}</small></h4><dl></dl>`;
   parent.append(box);
   // Every touch anywhere starts a touch-to-key measurement; the key that follows ends it.
   addEventListener('pointerdown', e => { down = e.timeStamp; }, true);

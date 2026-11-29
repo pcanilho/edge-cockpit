@@ -2,6 +2,8 @@
 // Pure functions, so the tests can check them. A value the game doesn't send is left out,
 // never guessed: the console then shows nothing for it, as it does without telemetry.
 
+import { tr, group } from './i18n.js';
+
 // Deployment states: 1 retracted, 2 deploying, 3 deployed, 4 retracting.
 const deployed = s => s == null ? undefined : s === 2 || s === 3;
 // A setting the ship offers (enabled) is on or off; one it doesn't offer is left out.
@@ -60,7 +62,7 @@ export function guns(live) {
 
 export const ANNUNCIATORS = ['pwr', 'wpn', 'thr', 'shld', 'cool', 'qdrv', 'radr', 'prox', 'hit', 'misl'];
 /** The warning lights in words: the game's own short codes would cut them. */
-export const ANNUNCIATOR_NAMES = { pwr: 'Power', wpn: 'Weapons', thr: 'Thrusters', shld: 'Shields', cool: 'Coolers', qdrv: 'Quantum', radr: 'Radar', prox: 'Proximity', hit: 'Hit', misl: 'Missile' };
+export const ANNUNCIATOR_NAMES = group('tp.ann');
 /** A warning light's look: '' off or unknown, 'n' nominal, 'm' minor, 'x' major; flashing too. */
 export function lamp(state) {
   return { cls: state === 1 ? 'n' : state === 3 || state === 4 ? 'm' : state === 5 || state === 6 ? 'x' : '', flash: state === 3 || state === 5 };
@@ -85,7 +87,8 @@ export function instruments(v) {
   };
 }
 
-const SEATS = { 1: 'Pilot seat', 2: 'Gunner seat', 3: 'Crew seat' };
+const SEATS = { 1: tr('tele.seat.pilot'), 2: tr('tele.seat.gunner'), 3: tr('tele.seat.crew') };
+const LANDED = tr('tele.landed'), FLYING = tr('tele.flying'), SPOOLED = tr('tele.spooled');
 const MODES = { 1: 'NAV', 2: 'SCM' };
 /** The role line's telemetry part: seat, landed or flying, mode and spool. */
 export function shipLine(live) {
@@ -94,9 +97,9 @@ export function shipLine(live) {
   const parts = [];
   const seat = SEATS[live.actor?.state?.crew_role];
   if (seat) parts.push(seat);
-  if (v.flight?.state) parts.push(v.flight.state.is_landed ? 'Landed' : 'Flying');
+  if (v.flight?.state) parts.push(v.flight.state.is_landed ? LANDED : FLYING);
   const m = MODES[v.master_mode?.mode];
-  if (m) parts.push(m + (v.master_mode.spooled ? ' spooled' : ''));
+  if (m) parts.push(m + (v.master_mode.spooled ? SPOOLED : ''));
   return parts.join(' · ');
 }
 

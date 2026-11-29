@@ -209,7 +209,7 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: ro
 .gear.on .lights i { background: var(--ok); box-shadow: 0 0 12px var(--ok), inset 0 1px 0 #fff8; }
 .gear .gstate { position: absolute; left: 140px; top: 10px; }
 /* Unknown until the lever is moved: lever in the middle, lights dark. */
-.gear .gstate::after { content: "SET IT"; color: var(--muted); } .gear.up .gstate::after { content: "UP"; color: var(--paint); } .gear.on .gstate::after { content: "DOWN"; color: var(--ok); }
+.gear .gstate::after { content: var(--t-gearSet); color: var(--muted); } .gear.up .gstate::after { content: var(--t-gearUp); color: var(--paint); } .gear.on .gstate::after { content: var(--t-gearDown); color: var(--ok); }
 .gear .glab { position: absolute; left: 168px; font: 700 10px/1 var(--hud); letter-spacing: .2em; color: var(--paint); }
 .gear .glab.up { top: 76px; } .gear .glab.dn { top: 340px; } .gear.on .glab.dn { color: var(--ok); }
 .gear .gslot { position: absolute; left: 82px; width: 22px; top: 62px; height: 316px; border-radius: 11px; background: #020303; box-shadow: inset 0 2px 6px #000, 0 1px 0 #ffffff14; }
@@ -525,7 +525,7 @@ body.is-dark #stage { visibility: hidden; }
 #stage.armistice .well.weapon > .cap { filter: saturate(.3); }
 #stage.armistice .well.weapon > .cap > * { opacity: .38; }
 #stage.armistice .well.weapon :is(.kb, .tg) { visibility: hidden; }
-#stage.armistice .well.weapon::after { content: "ARMISTICE"; position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; padding: 3px 4px; border-radius: 3px;
+#stage.armistice .well.weapon::after { content: var(--t-armistice); position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); z-index: 3; padding: 3px 4px; border-radius: 3px;
   font: 700 8px/1 var(--hud); letter-spacing: .08em; white-space: nowrap; color: var(--ok); background: #0c1a14; box-shadow: 0 0 0 1px #5fe0a066; pointer-events: none; }
 #stage.armistice .well.pair.weapon::after { bottom: auto; top: 30px; }
 #stage.standby #console { opacity: .45; }
@@ -1351,7 +1351,7 @@ svg.gx { display: block; overflow: visible; }
 .tl-ann b.n::before { content: ''; position: absolute; top: 7px; left: 50%; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: #5fe0a0; box-shadow: 0 0 6px #5fe0a0aa; }
 /* Switched off: dim legend, and it says so. */
 .tl-ann b.o { color: #4c5864; }
-.tl-ann b.o::after { content: 'Off'; font: 600 9px/1 var(--hud); letter-spacing: .2em; color: #4c5864; }
+.tl-ann b.o::after { content: var(--t-lampOff); font: 600 9px/1 var(--hud); letter-spacing: .2em; color: #4c5864; }
 .tl-ann b.m { color: #1a1104; background: linear-gradient(180deg, #ffc76a, #f0a030); box-shadow: 0 0 16px #ffb54788, inset 0 1px 0 #fff6; }
 .tl-ann b.x { color: #fff; background: linear-gradient(180deg, #ff6a5c, #e02818); box-shadow: 0 0 18px #ff423299, inset 0 1px 0 #fff6; }
 .tl-mc b.fl, .tl-ann b.fl, .tl-threat b.fl { animation: tl-flash 1s steps(2, jump-none) infinite; }

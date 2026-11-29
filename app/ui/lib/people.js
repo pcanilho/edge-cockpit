@@ -3,14 +3,15 @@
 // shows only once a log line names them, and NPCs are left out.
 
 import { parseLine, reduce, EMPTY, stamp, culprit, weaponName } from './gamelog.js';
+import { tr, group } from './i18n.js';
 
 /** How you met someone, strongest first. */
 export const KINDS = ['downed-you', 'hit-ship', 'crime', 'you-downed', 'party', 'friend', 'crew', 'aboard', 'paid'];
-const LABEL = { 'downed-you': 'Downed you', 'hit-ship': 'Hit your ship', crime: 'Crime against you', 'you-downed': 'You downed them',
-  party: 'Party', friend: 'Friend', crew: 'Same crew', aboard: 'Aboard their ship', paid: 'Money' };
-const PARTY = { online: 'Came online', offline: 'Went offline', invite: 'Sent you a party invite', qt: 'Jumped to you',
-  calibrating: 'Started a party jump', calibrated: 'Calibrated a party jump', leader: 'Became party leader', 'member-joined': 'Joined your party',
-  'member-left': 'Left your party', launch: 'Launched the party into the verse', joined: 'You joined their party' };
+const HOW = group('people.how');
+const LABEL = { 'downed-you': HOW.downedYou, 'hit-ship': HOW.hitShip, crime: HOW.crime, 'you-downed': HOW.youDowned,
+  party: HOW.party, friend: HOW.friend, crew: HOW.crew, aboard: HOW.aboard, paid: HOW.paid };
+const P = group('people.party');
+const PARTY = { ...P, 'member-joined': P.memberJoined, 'member-left': P.memberLeft };
 
 /** A player's handle, or null for NPCs, unknowns and you. */
 const player = (name, me) => {
@@ -94,15 +95,15 @@ export const howText = p => KINDS.filter(k => p.kinds[k]).map(k => LABEL[k]).joi
 export function lastText(last, ship = s => s) {
   if (!last) return '';
   switch (last.kind) {
-    case 'downed-you': return last.weapon ? `Downed you with a ${weaponName(last.weapon)}` : 'Downed you';
-    case 'hit-ship': return `${last.level >= 2 ? 'Destroyed' : 'Disabled'} your ${last.ship ? ship(last.ship) : 'ship'}`;
-    case 'you-downed': return 'You downed them';
-    case 'party': return PARTY[last.what] || 'Party';
-    case 'aboard': return `You boarded their ${last.ship ? ship(last.ship) : 'ship'}`;
-    case 'crew': return `${last.left ? 'Left' : 'Joined'} the crew channel of the ${last.ship ? ship(last.ship) : 'ship'}`;
-    case 'friend': return last.added ? 'Added as a friend' : 'Sent you a friend request';
-    case 'crime': return `Committed ${last.crime} against you`;
-    case 'paid': return last.to ? `You sent them ${last.amount} aUEC` : `Sent you ${last.amount} aUEC`;
+    case 'downed-you': return last.weapon ? tr('people.last.downedWith', { weapon: weaponName(last.weapon) }) : HOW.downedYou;
+    case 'hit-ship': return tr(last.level >= 2 ? 'people.last.destroyed' : 'people.last.disabled', { ship: last.ship ? ship(last.ship) : tr('people.last.ship') });
+    case 'you-downed': return HOW.youDowned;
+    case 'party': return PARTY[last.what] || HOW.party;
+    case 'aboard': return tr('people.last.boarded', { ship: last.ship ? ship(last.ship) : tr('people.last.ship') });
+    case 'crew': return tr(last.left ? 'people.last.crewLeft' : 'people.last.crewJoined', { ship: last.ship ? ship(last.ship) : tr('people.last.ship') });
+    case 'friend': return last.added ? tr('people.last.friendAdded') : tr('people.last.friendRequest');
+    case 'crime': return tr('people.last.crime', { crime: last.crime });
+    case 'paid': return tr(last.to ? 'people.last.paidTo' : 'people.last.paidBy', { amount: last.amount });
     default: return '';
   }
 }

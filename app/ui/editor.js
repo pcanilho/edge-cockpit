@@ -6,6 +6,7 @@
 import { TYPES, GRID, WIDTHS, PLATE_H, SPACE, GAP, FIELDS, cleanPage, refuse, unset, MAX_STEPS, GAPS } from './lib/custom.js';
 import { esc, h } from './controls.js';
 import { previewPlate } from './phone.js';
+import { tr, trn } from './lib/i18n.js';
 
 let ctx = null; // { K, keys, store, tick, toast, scale, preview(spec), save(spec), remove(id), pageName(id), openPicker(o), bound(label, base) }
 let spec = null, undo = [], sel = null, trying = false, open = false, phoneOn = false, phoneView = 0, phonePlate = 0;
@@ -39,11 +40,11 @@ const G = {
   seq: '<path d="M4 7h7M4 12h10M4 17h13"/><path d="M17 5l3 2-3 2"/>',
 };
 const PALETTE = [
-  ['Keys', [['key', 'Keycap', 'key', 96, 96], ['key', 'Wide key', 'wide', 192, 96], ['rocker', 'Rocker', 'rocker', 192, 96], ['round', 'Round button', 'round', 112, 112], ['seq', 'Sequence', 'seq', 192, 112]]],
-  ['Switches', [['switch', 'On / off switch', 'switch', 84, 196], ['onoffkey', 'On / off key', 'onoffkey', 160, 96], ['rotary', 'Rotary', 'rotary', 192, 192]]],
-  ['Steps & safety', [['slider', 'Slider', 'slider', 112, 320], ['guard', 'Guarded cover', 'guard', 192, 96], ['slide', 'Slide to confirm', 'slide', 272, 96]]],
-  ['Displays', [['screen', 'Status screen', 'screen', 272, 112], ['label', 'Label', 'label', 128, 32], ['placard', 'Placard', 'placard', 128, 32], ['plate', 'Blank plate', 'plate', 450, 0]]],
-];
+  ['keys', [['key', 'key', 'key', 96, 96], ['key', 'wideKey', 'wide', 192, 96], ['rocker', 'rocker', 'rocker', 192, 96], ['round', 'round', 'round', 112, 112], ['seq', 'seq', 'seq', 192, 112]]],
+  ['switches', [['switch', 'switch', 'switch', 84, 196], ['onoffkey', 'onoffkey', 'onoffkey', 160, 96], ['rotary', 'rotary', 'rotary', 192, 192]]],
+  ['safety', [['slider', 'slider', 'slider', 112, 320], ['guard', 'guard', 'guard', 192, 96], ['slide', 'slide', 'slide', 272, 96]]],
+  ['displays', [['screen', 'screen', 'screen', 272, 112], ['label', 'label', 'label', 128, 32], ['placard', 'placard', 'placard', 128, 32], ['plate', 'blankPlate', 'plate', 450, 0]]],
+].map(([g, tiles]) => [tr(`ed.pal.${g}`), tiles.map(([t, name, ...rest]) => [t, TYPES[name]?.name ?? tr(`ed.pal.${name}`), ...rest])]);
 const glyph = g => `<svg class="i" viewBox="0 0 24 24" style="width:22px;height:22px">${G[g]}</svg>`;
 
 /** Opens the editor on a page of yours (already showing). Resumes an unsaved draft. */
@@ -54,7 +55,7 @@ export function openEditor(id, saved) {
   undo = []; sel = null; trying = false; open = true;
   build();
   paint();
-  if (draft) ctx.toast('Your unsaved changes are back');
+  if (draft) ctx.toast(tr('ed.draftBack'));
 }
 
 function close() {
@@ -74,14 +75,14 @@ function build() {
   const stage = document.getElementById('stage');
   stage.classList.add('editing');
   // Palette, over the status display.
-  ui.pal = h(`<div class="ed-pal"><h3>Controls</h3><p>Drag onto a plate. They snap to the ${GRID} px grid.</p>${PALETTE.map(([g, tiles]) => `<h4>${g}</h4><div class="ed-tiles">${tiles.map(([t, name, gl, w, ht]) =>
+  ui.pal = h(`<div class="ed-pal"><h3>${tr('ed.controls')}</h3><p>${tr('ed.snap', { grid: GRID })}</p>${PALETTE.map(([g, tiles]) => `<h4>${g}</h4><div class="ed-tiles">${tiles.map(([t, name, gl, w, ht]) =>
     `<div class="ed-tile" role="button" data-t="${t}" data-w="${w}" data-h="${ht}" data-name="${esc(name)}">${glyph(gl)}<span>${esc(name)}</span></div>`).join('')}</div>`).join('')}</div>`);
   document.getElementById('status').appendChild(ui.pal);
   ui.pal.addEventListener('pointerdown', paletteDrag);
   // Bar: name, undo, size, try it, delete, done.
   ui.bar = h(`<div class="arrange-bar ed-bar"><span class="ed-name" role="button"></span><small class="ed-from"></small>
-    <button data-a="undo">Undo</button><span class="ed-seg"><button data-a="fit">Fit</button><button data-a="actual">Actual size</button></span>
-    <button data-a="ships">Use for</button><button data-a="phone">Phone</button><button data-a="try">Try it</button><button data-a="share">Share</button><button data-a="delete">Delete</button><button data-a="done" class="primary">Done</button></div>`);
+    <button data-a="undo">${tr('ed.undo')}</button><span class="ed-seg"><button data-a="fit">${tr('ed.fit')}</button><button data-a="actual">${tr('ed.actual')}</button></span>
+    <button data-a="ships">${tr('ed.useFor')}</button><button data-a="phone">${tr('ed.phone')}</button><button data-a="try">${tr('ed.try')}</button><button data-a="share">${tr('ed.share')}</button><button data-a="delete">${tr('ed.delete')}</button><button data-a="done" class="primary">${tr('common.done')}</button></div>`);
   stage.appendChild(ui.bar);
   ui.bar.addEventListener('pointerup', barTap);
   ui.note = h('<div class="ed-note" hidden></div>');
@@ -119,7 +120,7 @@ function phone(plates) {
     v.el.querySelectorAll('.ed-sel, .ed-handle, .ed-guide').forEach(e => { e.classList.remove('ed-sel'); if (!e.classList.length || e.matches('.ed-handle, .ed-guide')) e.remove(); });
     Object.assign(v.el.style, { scale: v.scale, transformOrigin: '0 0', position: 'absolute', display: i === phoneView ? '' : 'none' });
   });
-  box.querySelector('.ed-ph-top').textContent = `${plate.querySelector(':scope > .title')?.textContent.trim() || (plate.querySelector(':scope > .rtitle') ? spec.name : 'Plate')} · ${views.length} view${views.length > 1 ? 's' : ''}`;
+  box.querySelector('.ed-ph-top').textContent = trn('ed.views', views.length, { title: plate.querySelector(':scope > .title')?.textContent.trim() || (plate.querySelector(':scope > .rtitle') ? spec.name : tr('ed.plate')) });
   const rail = box.querySelector('.ed-ph-rail');
   views.forEach((v, i) => {
     const b = h(`<button class="${i === phoneView ? 'cur' : ''}">${i + 1}</button>`);
@@ -152,11 +153,11 @@ function paintShips() {
   const chip = (cls, n) => `<button data-cls="${esc(cls)}" class="${spec.ships.includes(cls) ? 'cur' : ''}">${esc(n)}</button>`;
   const g = groups.find(x => x.id === shipGroup);
   const others = spec.ships.filter(c => !g?.ships.some(x => x.cls === c));
-  ui.ships.innerHTML = `<header><h3>Use ${esc(spec.name)} for</h3><button data-close class="primary">Done</button></header>
-    <p>When you sit in one of these ships, this page shows in place of its ship page. ${esc(String(spec.ships.length))}/12 picked.</p>
-    ${current ? `<h4>Your ship now</h4><div class="ed-chips">${chip(current.cls, current.name)}</div>` : ''}
-    ${others.length ? `<h4>Picked</h4><div class="ed-chips">${others.map(c => chip(c, name(c))).join('')}</div>` : ''}
-    <h4>Ships by page</h4><div class="ed-chips ed-groups">${groups.map(x => `<button data-g="${esc(x.id)}" class="${x.id === shipGroup ? 'cur' : ''}">${esc(x.name)}</button>`).join('')}</div>
+  ui.ships.innerHTML = `<header><h3>${tr('ed.ships.title', { name: esc(spec.name) })}</h3><button data-close class="primary">${tr('common.done')}</button></header>
+    <p>${tr('ed.ships.note', { n: esc(String(spec.ships.length)) })}</p>
+    ${current ? `<h4>${tr('ed.ships.now')}</h4><div class="ed-chips">${chip(current.cls, current.name)}</div>` : ''}
+    ${others.length ? `<h4>${tr('ed.ships.picked')}</h4><div class="ed-chips">${others.map(c => chip(c, name(c))).join('')}</div>` : ''}
+    <h4>${tr('ed.ships.byPage')}</h4><div class="ed-chips ed-groups">${groups.map(x => `<button data-g="${esc(x.id)}" class="${x.id === shipGroup ? 'cur' : ''}">${esc(x.name)}</button>`).join('')}</div>
     <div class="ed-chips ed-shiplist">${(g?.ships || []).map(x => chip(x.cls, x.name)).join('')}</div>`;
 }
 
@@ -166,7 +167,7 @@ function barTap(e) {
   if (!b) return;
   const a = b.dataset.a;
   ctx.tick('tap');
-  if (b.matches('.ed-name')) return type('Page name', spec.name, 24, v => commit(s => { s.name = v || s.name; }));
+  if (b.matches('.ed-name')) return type(tr('ed.pageName'), spec.name, 24, v => commit(s => { s.name = v || s.name; }));
   if (a === 'undo' && undo.length) { spec = JSON.parse(undo.pop()); saveDraft(); paint(); }
   if (a === 'fit' || a === 'actual') commit(s => { s.size = a; });
   if (a === 'ships') return ships();
@@ -176,8 +177,8 @@ function barTap(e) {
   if (a === 'delete') {
     if (Date.now() - deleting < 3000) { ctx.store.set(draftKey(spec.id), null); const id = spec.id; open = false; closeQuiet(); ctx.remove(id); return; }
     deleting = Date.now();
-    b.textContent = 'Tap again to delete';
-    setTimeout(() => { if (b.isConnected) b.textContent = 'Delete'; }, 3000);
+    b.textContent = tr('ed.tapAgain');
+    setTimeout(() => { if (b.isConnected) b.textContent = tr('ed.delete'); }, 3000);
   }
   if (a === 'done') done();
 }
@@ -194,9 +195,9 @@ function done() {
   const problems = check();
   if (problems.length) { note(problems[0], 'bad'); ctx.tick('error'); return; }
   const saved = ctx.save(spec);
-  if (!saved) { note('This page could not be saved', 'bad'); return; }
+  if (!saved) { note(tr('ed.notSaved'), 'bad'); return; }
   ctx.store.set(draftKey(spec.id), null);
-  ctx.toast(`${saved.name} saved`);
+  ctx.toast(tr('ed.saved', { name: saved.name }));
   close();
 }
 
@@ -204,11 +205,11 @@ function done() {
 function check() {
   const out = [];
   const empty = spec.plates.reduce((n, p) => n + p.add.filter(unset).length, 0);
-  if (empty) out.push(`${empty} control${empty > 1 ? 's have' : ' has'} no key yet. Pick one or remove ${empty > 1 ? 'them' : 'it'}`);
+  if (empty) out.push(trn('ed.noKey', empty));
   const over = $c().querySelectorAll('.ed-overlap').length;
-  if (over) out.push(`${over} control${over > 1 ? 's overlap' : ' overlaps'} another. Drag ${over > 1 ? 'them' : 'it'} apart`);
+  if (over) out.push(trn('ed.overlap', over));
   const cut = $c().querySelectorAll('.ed-nofit').length;
-  if (cut) out.push(`${cut} label${cut > 1 ? 's don\'t' : ' doesn\'t'} fit. Make the control bigger or the label shorter`);
+  if (cut) out.push(trn('ed.noFit', cut));
   return out;
 }
 
@@ -267,17 +268,17 @@ function paint() {
   if (sel?.plate) plates[sel.p]?.classList.add('ed-psel');
   // Bar state.
   ui.bar.querySelector('.ed-name').textContent = spec.name;
-  ui.bar.querySelector('.ed-from').textContent = spec.from ? `from ${ctx.pageName(spec.from) || spec.from}` : '';
+  ui.bar.querySelector('.ed-from').textContent = spec.from ? tr('ed.from', { name: ctx.pageName(spec.from) || spec.from }) : '';
   ui.bar.querySelector('[data-a="undo"]').disabled = !undo.length;
   const size = spec.size || ctx.size();
   ui.bar.querySelectorAll('.ed-seg button').forEach(b => b.classList.toggle('cur', b.dataset.a === size));
   ui.bar.querySelector('[data-a="try"]').classList.toggle('cur', trying);
   ui.bar.querySelector('[data-a="phone"]').classList.toggle('cur', phoneOn);
-  ui.bar.querySelector('[data-a="ships"]').textContent = spec.ships.length ? `Use for · ${spec.ships.length}` : 'Use for';
+  ui.bar.querySelector('[data-a="ships"]').textContent = spec.ships.length ? tr('ed.useForN', { n: spec.ships.length }) : tr('ed.useFor');
   if (ui.ships) paintShips();
   phone(plates);
   const problems = check();
-  note(trying ? 'Try it: presses light up as in flight, but no keys are sent' : problems[0] || '', trying ? 'info' : problems.length ? 'warn' : '');
+  note(trying ? tr('ed.tryNote') : problems[0] || '', trying ? 'info' : problems.length ? 'warn' : '');
   card(el);
 }
 
@@ -415,7 +416,7 @@ function paletteDrag(e) {
     removeEventListener('pointermove', mv, true); removeEventListener('pointerup', up, true); removeEventListener('pointercancel', up, true);
     ghost.remove();
     platesEl().forEach(p => p.classList.remove('ed-drop'));
-    if (!started) { note(`Drag the ${name.toLowerCase()} onto a plate`, 'info'); return; }
+    if (!started) { note(tr('ed.dragHint', { name: name.toLowerCase() }), 'info'); return; }
     const to = plateAt(ev.clientX, ev.clientY);
     if (!to) return;
     const q = platesEl().indexOf(to);
@@ -423,7 +424,7 @@ function paletteDrag(e) {
     const r = to.getBoundingClientRect();
     const x = snap((ev.clientX - r.left) / s - w / 2), y = snap((ev.clientY - r.top) / s - ht / 2);
     const it = { t, x, y, w, h: ht };
-    if (t === 'label' || t === 'placard') it.text = 'Label';
+    if (t === 'label' || t === 'placard') it.text = tr('custom.type.label');
     if (t === 'screen') it.field = 'location';
     commit(sp => { sp.plates[q].add.push(it); });
     sel = { p: q, add: spec.plates[q].add.length - 1 };
@@ -439,9 +440,9 @@ function used(sp = spec) { return sp.plates.reduce((n, p) => n + p.w + GAP, 0) -
 function addPlate(at, before) {
   const room = SPACE - used() - GAP;
   const w = [WIDTHS.role, WIDTHS.flight, WIDTHS.power, WIDTHS.gear].find(v => v <= room);
-  if (!w) { note('No room for another plate. Remove a plate or make one narrower first', 'warn'); ctx.tick('error'); return; }
+  if (!w) { note(tr('ed.noRoom'), 'warn'); ctx.tick('error'); return; }
   const i = before ? at : at + 1;
-  commit(sp => { sp.plates.splice(i, 0, { w, title: 'Plate', add: [] }); });
+  commit(sp => { sp.plates.splice(i, 0, { w, title: tr('ed.plate'), add: [] }); });
   sel = { p: i, plate: true };
   paint();
 }
@@ -464,46 +465,46 @@ function card(el) {
     title = t.name;
     const keyRow = (slot, label, value, base = false) => {
       const bound = value ? ctx.bound(value, base) : true;
-      rows.push(`<div class="ed-row ${value ? '' : 'empty'}"><span><small>${esc(label)}</small><b>${esc(value || 'None yet')}</b>${bound ? '' : '<em class="amber">Not bound in your game yet</em>'}</span>${btn(`pick:${slot}`, value ? 'Change' : 'Pick', 'link')}</div>`);
+      rows.push(`<div class="ed-row ${value ? '' : 'empty'}"><span><small>${esc(label)}</small><b>${esc(value || tr('ed.noneYet'))}</b>${bound ? '' : `<em class="amber">${tr('ed.notBound')}</em>`}</span>${btn(`pick:${slot}`, value ? tr('ed.change') : tr('ed.pick'), 'link')}</div>`);
     };
-    if (t.takes === 'tap' || t.takes === 'danger') keyRow('key', 'Key', it.key);
-    if (t.takes === 'set') keyRow('key', 'Switches', it.key, true);
-    if (t.takes === 'pair') { keyRow('a', it.t === 'slider' ? 'Up' : 'Left / up', it.a); keyRow('b', it.t === 'slider' ? 'Down' : 'Right / down', it.b); }
+    if (t.takes === 'tap' || t.takes === 'danger') keyRow('key', tr('ed.row.key'), it.key);
+    if (t.takes === 'set') keyRow('key', tr('ed.row.switches'), it.key, true);
+    if (t.takes === 'pair') { keyRow('a', it.t === 'slider' ? tr('ed.row.up') : tr('ed.row.leftUp'), it.a); keyRow('b', it.t === 'slider' ? tr('ed.row.down') : tr('ed.row.rightDown'), it.b); }
     if (t.takes === 'positions') {
       const pos = it.positions || [];
-      pos.forEach((q, i) => keyRow(`pos${i}`, `Position ${i + 1}`, q.key));
-      if (pos.length < 4) rows.push(`<div class="ed-row">${btn('addpos', 'Add a position', 'link')}</div>`);
+      pos.forEach((q, i) => keyRow(`pos${i}`, tr('ed.row.position', { n: i + 1 }), q.key));
+      if (pos.length < 4) rows.push(`<div class="ed-row">${btn('addpos', tr('ed.addPosition'), 'link')}</div>`);
     }
     if (t.takes === 'steps') {
       const steps = it.steps || [];
-      steps.forEach((st, i) => { keyRow(`step${i}`, `Step ${i + 1}`, st.key); rows[rows.length - 1] = rows.at(-1).replace('class="ed-row', 'class="ed-row step'); });
-      rows.push(`<div class="ed-row">${steps.length < MAX_STEPS ? btn('addstep', 'Add a step', 'link') : ''}${steps.length ? btn('dropstep', 'Remove the last', 'link') : ''}</div>`);
-      rows.push(`<div class="ed-row col"><small>Between steps</small><span class="ed-chips">${GAPS.map(g => `<button data-a="gap:${n(g)}" class="${(it.gap || GAPS[0]) === g ? 'cur' : ''}">${g < 1000 ? `${n(g)} ms` : `${n(g / 1000)} s`}</button>`).join('')}</span></div>`);
-      rows.push(`<div class="ed-row"><span><small>Label</small><b>${esc(it.label || 'Sequence')}</b></span>${btn('label', 'Edit', 'link')}</div>`);
+      steps.forEach((st, i) => { keyRow(`step${i}`, tr('ed.row.step', { n: i + 1 }), st.key); rows[rows.length - 1] = rows.at(-1).replace('class="ed-row', 'class="ed-row step'); });
+      rows.push(`<div class="ed-row">${steps.length < MAX_STEPS ? btn('addstep', tr('ed.addStep'), 'link') : ''}${steps.length ? btn('dropstep', tr('ed.dropStep'), 'link') : ''}</div>`);
+      rows.push(`<div class="ed-row col"><small>${tr('ed.row.between')}</small><span class="ed-chips">${GAPS.map(g => `<button data-a="gap:${n(g)}" class="${(it.gap || GAPS[0]) === g ? 'cur' : ''}">${g < 1000 ? tr('ed.ms', { n: n(g) }) : tr('ed.s', { n: n(g / 1000) })}</button>`).join('')}</span></div>`);
+      rows.push(`<div class="ed-row"><span><small>${tr('ed.row.label')}</small><b>${esc(it.label || tr('custom.type.seq'))}</b></span>${btn('label', tr('ed.edit'), 'link')}</div>`);
     }
-    if (t.takes === 'text') rows.push(`<div class="ed-row"><span><small>Text</small><b>${esc(it.text || '')}</b></span>${btn('text', 'Edit', 'link')}</div>`);
-    if (t.takes === 'field') rows.push(`<div class="ed-row col"><small>Shows</small><span class="ed-chips">${Object.entries(FIELDS).map(([f, name]) => `<button data-a="field:${esc(f)}" class="${it.field === f ? 'cur' : ''}">${esc(name)}</button>`).join('')}</span></div>`);
-    if (['tap', 'set', 'danger'].includes(t.takes) && it.key) rows.push(`<div class="ed-row"><span><small>Label</small><b>${esc(it.label || `${it.key} (the key's own)`)}</b></span>${it.label ? btn('unlabel', 'Reset', 'link') : ''}${btn('label', 'Edit', 'link')}</div>`);
-    rows.push(`<div class="ed-row"><span><small>Size</small><b>${t.fixed ? `${n(t.min[0])} × ${n(t.min[1])} · fixed` : `${n(it.w)} × ${n(it.h)} · drag the corner`}</b></span></div>`);
-    rows.push(`<div class="ed-acts">${btn('dup', 'Duplicate')}${btn('remove', 'Remove', 'bad')}</div>`);
+    if (t.takes === 'text') rows.push(`<div class="ed-row"><span><small>${tr('ed.row.text')}</small><b>${esc(it.text || '')}</b></span>${btn('text', tr('ed.edit'), 'link')}</div>`);
+    if (t.takes === 'field') rows.push(`<div class="ed-row col"><small>${tr('ed.row.shows')}</small><span class="ed-chips">${Object.entries(FIELDS).map(([f, name]) => `<button data-a="field:${esc(f)}" class="${it.field === f ? 'cur' : ''}">${esc(name)}</button>`).join('')}</span></div>`);
+    if (['tap', 'set', 'danger'].includes(t.takes) && it.key) rows.push(`<div class="ed-row"><span><small>${tr('ed.row.label')}</small><b>${esc(it.label || tr('ed.keysOwn', { key: it.key }))}</b></span>${it.label ? btn('unlabel', tr('ed.reset'), 'link') : ''}${btn('label', tr('ed.edit'), 'link')}</div>`);
+    rows.push(`<div class="ed-row"><span><small>${tr('ed.row.size')}</small><b>${t.fixed ? tr('ed.sizeFixed', { w: n(t.min[0]), h: n(t.min[1]) }) : tr('ed.sizeDrag', { w: n(it.w), h: n(it.h) })}</b></span></div>`);
+    rows.push(`<div class="ed-acts">${btn('dup', tr('ed.duplicate'))}${btn('remove', tr('ed.remove'), 'bad')}</div>`);
   } else if (sel.cid) {
-    title = 'Stock control';
+    title = tr('ed.stockControl');
     const moved = !!spec.plates[sel.p].edits.move[sel.cid];
-    rows.push(`<div class="ed-row"><span><small>${esc(sel.cid.replace(/^\d+:/, '') || 'Control')}</small><b>From the stock ${esc(spec.plates[sel.p].stock)} plate. Drag to move it</b></span></div>`);
-    rows.push(`<div class="ed-acts">${moved ? btn('unmove', 'Back to place') : ''}${btn('hide', 'Remove', 'bad')}</div>`);
+    rows.push(`<div class="ed-row"><span><small>${esc(sel.cid.replace(/^\d+:/, '') || tr('ed.control'))}</small><b>${tr('ed.fromStock', { plate: esc(tr(`ed.stockIn.${spec.plates[sel.p].stock}`)) })}</b></span></div>`);
+    rows.push(`<div class="ed-acts">${moved ? btn('unmove', tr('ed.backToPlace')) : ''}${btn('hide', tr('ed.remove'), 'bad')}</div>`);
   } else {
     const pl = spec.plates[sel.p];
-    title = pl.stock ? `${pl.stock[0].toUpperCase()}${pl.stock.slice(1)} plate (stock)` : 'Your plate';
+    title = pl.stock ? tr(`ed.stockPlate.${pl.stock}`) : tr('ed.yourPlate');
     if (!pl.stock) {
-      rows.push(`<div class="ed-row"><span><small>Title</small><b>${esc(pl.title || 'None')}</b></span>${btn('ptitle', 'Edit', 'link')}</div>`);
+      rows.push(`<div class="ed-row"><span><small>${tr('ed.row.title')}</small><b>${esc(pl.title || tr('ed.none'))}</b></span>${btn('ptitle', tr('ed.edit'), 'link')}</div>`);
       const room = SPACE - used() + pl.w;
-      rows.push(`<div class="ed-row col"><small>Width</small><span class="ed-chips">${Object.values(WIDTHS).sort((a, b) => a - b).map(w =>
+      rows.push(`<div class="ed-row col"><small>${tr('ed.row.width')}</small><span class="ed-chips">${Object.values(WIDTHS).sort((a, b) => a - b).map(w =>
         `<button data-a="w:${n(w)}" class="${pl.w === w ? 'cur' : ''}" ${w > room ? 'disabled' : ''}>${n(w)}</button>`).join('')}</span></div>`);
     } else {
       const count = pl.edits.hide.length + Object.keys(pl.edits.move).length;
-      if (count) rows.push(`<div class="ed-row"><span><small>Your changes</small><b>${n(pl.edits.hide.length)} removed, ${n(Object.keys(pl.edits.move).length)} moved</b></span>${btn('restock', 'Back to stock', 'link')}</div>`);
+      if (count) rows.push(`<div class="ed-row"><span><small>${tr('ed.row.changes')}</small><b>${tr('ed.changes', { hidden: n(pl.edits.hide.length), moved: n(Object.keys(pl.edits.move).length) })}</b></span>${btn('restock', tr('ed.backToStock'), 'link')}</div>`);
     }
-    rows.push(`<div class="ed-acts">${sel.p > 0 ? btn('left', 'Move left') : ''}${sel.p < spec.plates.length - 1 ? btn('right', 'Move right') : ''}${spec.plates.length > 1 ? btn('premove', 'Remove plate', 'bad') : ''}</div>`);
+    rows.push(`<div class="ed-acts">${sel.p > 0 ? btn('left', tr('ed.moveLeft')) : ''}${sel.p < spec.plates.length - 1 ? btn('right', tr('ed.moveRight')) : ''}${spec.plates.length > 1 ? btn('premove', tr('ed.removePlate'), 'bad') : ''}</div>`);
   }
   c.innerHTML = `<h4>${esc(title)}</h4>${rows.join('')}`;
   c.hidden = false;
@@ -529,8 +530,8 @@ function cardTap(e) {
   if (a.startsWith('gap:')) return commit(sp => { sp.plates[p].add[sel.add].gap = +a.slice(4); });
   if (a === 'addpos') return commit(sp => { (sp.plates[p].add[sel.add].positions ||= []).push({ label: '', key: '' }); });
   if (a.startsWith('field:')) return commit(sp => { sp.plates[p].add[sel.add].field = a.slice(6); });
-  if (a === 'text') return type('Text', item().text, 24, v => commit(sp => { sp.plates[p].add[sel.add].text = v; }));
-  if (a === 'label') return type('Label', item().label || item().key || (item().t === 'seq' ? 'Sequence' : ''), 24, v => commit(sp => { sp.plates[p].add[sel.add].label = v === item().key ? '' : v; }));
+  if (a === 'text') return type(tr('ed.row.text'), item().text, 24, v => commit(sp => { sp.plates[p].add[sel.add].text = v; }));
+  if (a === 'label') return type(tr('ed.row.label'), item().label || item().key || (item().t === 'seq' ? tr('custom.type.seq') : ''), 24, v => commit(sp => { sp.plates[p].add[sel.add].label = v === item().key ? '' : v; }));
   if (a === 'unlabel') return commit(sp => { sp.plates[p].add[sel.add].label = ''; });
   if (a === 'dup') {
     const it = item();
@@ -542,7 +543,7 @@ function cardTap(e) {
   if (a === 'hide') { const id = sel.cid; sel = { p, plate: true }; return commit(sp => { sp.plates[p].edits.hide.push(id); delete sp.plates[p].edits.move[id]; }); }
   if (a === 'unmove') return commit(sp => { delete sp.plates[p].edits.move[sel.cid]; });
   if (a === 'restock') return commit(sp => { sp.plates[p].edits = { hide: [], move: {} }; });
-  if (a === 'ptitle') return type('Plate title', spec.plates[p].title, 24, v => commit(sp => { sp.plates[p].title = v; }));
+  if (a === 'ptitle') return type(tr('ed.plateTitle'), spec.plates[p].title, 24, v => commit(sp => { sp.plates[p].title = v; }));
   if (a.startsWith('w:')) return commit(sp => { sp.plates[p].w = +a.slice(2); });
   if (a === 'left' || a === 'right') {
     const q = a === 'left' ? p - 1 : p + 1;
@@ -568,7 +569,7 @@ function pick(slot = 'key') {
   const now = pos >= 0 ? it.positions[pos]?.key : step >= 0 ? it.steps?.[step]?.key : it[slot];
   const { p, add } = sel;
   ctx.openPicker({
-    title: `${t.name}: ${t.takes === 'set' ? 'what it switches' : t.takes === 'pair' ? (slot === 'a' ? 'first key' : 'second key') : step >= 0 ? `step ${step + 1}` : 'its key'}`,
+    title: tr('ed.pickTitle', { name: t.name, what: t.takes === 'set' ? tr('ed.what.switches') : t.takes === 'pair' ? (slot === 'a' ? tr('ed.what.first') : tr('ed.what.second')) : step >= 0 ? tr('ed.what.step', { n: step + 1 }) : tr('ed.what.key') }),
     now, base: t.takes === 'set',
     refuse: label => refuse(it.t, label, ctx.keys),
     onPick: label => { commit(sp => {
@@ -596,8 +597,8 @@ function type(title, value, max, done) {
     b.dataset.c = ch;
     keys.appendChild(b);
   }
-  keys.append(key('Shift', () => { shift = !shift; }, 'w'), key('Space', () => { if (v.length < max) { v += ' '; shift = false; } }, 'space'), key('⌫', () => { v = v.slice(0, -1); }, 'w'),
-    key('Cancel', () => { kb.remove(); ui.kb = null; }, 'w'), key('Done', () => { kb.remove(); ui.kb = null; done(v.trim()); }, 'w primary'));
+  keys.append(key(tr('keyboard.shift'), () => { shift = !shift; }, 'w'), key(tr('keyboard.space'), () => { if (v.length < max) { v += ' '; shift = false; } }, 'space'), key('⌫', () => { v = v.slice(0, -1); }, 'w'),
+    key(tr('keyboard.cancel'), () => { kb.remove(); ui.kb = null; }, 'w'), key(tr('common.done'), () => { kb.remove(); ui.kb = null; done(v.trim()); }, 'w primary'));
   document.getElementById('stage').appendChild(kb);
   ui.kb = kb;
   show(); paintCase();
