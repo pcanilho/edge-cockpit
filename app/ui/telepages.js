@@ -583,7 +583,7 @@ let view3d = null;
 function ship3d(el, live) {
   const v = live?.vehicle, cls = v?.class_name;
   if (!view3d || view3d.host !== el) view3d = { host: el, v: shipView(el) };
-  if (!cls) { el.dataset.state = S.notInShip; el.removeAttribute('data-fail'); el.querySelector('.s3-msg').textContent = S.notInShip; return; }
+  if (!cls) { el.dataset.msg = S.notInShip; el.removeAttribute('data-fail'); el.querySelector('.s3-msg').textContent = S.notInShip; return; }
   const m = once(models, cls, () => fyModel(cls));
   if (m === undefined) { el.querySelector('.s3-msg').textContent = S.findingModel; return; }
   const d = flightOf(live), landed = d.gear === 3 || (d.gear == null && d.landed === true);

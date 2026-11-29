@@ -1421,8 +1421,11 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   answer = 200;
   await pg.click('.s3-retry', { timeout: 2000 }).catch(() => problems.push('3D ship: no Retry to press'));
   await feed(12);
-  const ok = await pg.$eval('.s3', e => ({ state: e.dataset.state, fail: e.hasAttribute('data-fail'), csp: window.__csp }));
+  const ok = await pg.$eval('.s3', e => ({ state: e.dataset.msg, fail: e.hasAttribute('data-fail'), csp: window.__csp }));
   if (ok.state || ok.fail || ok.csp.length) problems.push(`3D ship: after Retry under the app's content policy: ${JSON.stringify(ok)}`);
+  // Back to the 3D Ship page: the whole page paints again (its message is not a switch's state).
+  const back = await pg.evaluate(() => { try { window.xfd.show('flight'); window.xfd.show('tl-ship'); } catch (e) { return e.message; } return [...document.querySelectorAll('#softkeys .well')].findIndex(n => n.classList.contains('cur')); });
+  if (back !== 6) problems.push(`3D ship: coming back to the page: ${JSON.stringify(back)}`);
   await ctx.close();
 }
 
