@@ -1041,9 +1041,13 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => window.xfd.show('light-fighter'));
   const press = async sel => {
     const el = await pg.$(sel);
-    await el?.scrollIntoViewIfNeeded();
+    await el?.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
     const b = await el?.boundingBox();
-    if (!b) throw new Error(`${sel} is not on screen; the picker is ${await pg.evaluate(() => document.getElementById('picker').hidden ? 'closed' : `open: ${document.getElementById('pick-title').textContent}`)}`);
+    if (!b) throw new Error(`${sel} is not on screen: ${await pg.evaluate(s => {
+      const e = document.querySelector(s), p = document.getElementById('picker');
+      const up = []; for (let n = e; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden' || n.hidden) up.push(`${n.tagName}.${n.className}#${n.id} ${c.display}/${c.visibility}`); }
+      return JSON.stringify({ found: !!e, html: e?.outerHTML.slice(0, 300), rect: e && JSON.stringify(e.getBoundingClientRect()), hiddenBy: up, picker: p.hidden ? 'closed' : document.getElementById('pick-title').textContent, note: document.querySelector('.ed-note')?.textContent, items: window.xfd.myPages?.()[0]?.plates[0].add });
+    }, sel)}`);
     await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.mouse.up();
   };
   const t = await (await pg.$('#console .plate[data-slot="role"] .rtitle')).boundingBox();
