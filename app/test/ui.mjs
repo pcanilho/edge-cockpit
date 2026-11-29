@@ -1039,7 +1039,13 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.waitForSelector('body[data-ready]');
   await pg.evaluate(() => document.fonts.ready);
   await pg.evaluate(() => window.xfd.show('light-fighter'));
-  const press = async sel => { const b = await (await pg.$(sel)).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.mouse.up(); };
+  const press = async sel => {
+    const el = await pg.$(sel);
+    await el?.scrollIntoViewIfNeeded();
+    const b = await el?.boundingBox();
+    if (!b) throw new Error(`${sel} is not on screen; the picker is ${await pg.evaluate(() => document.getElementById('picker').hidden ? 'closed' : `open: ${document.getElementById('pick-title').textContent}`)}`);
+    await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.mouse.up();
+  };
   const t = await (await pg.$('#console .plate[data-slot="role"] .rtitle')).boundingBox();
   await pg.mouse.move(t.x + t.width / 2, t.y + t.height / 2); await pg.mouse.down(); await pg.waitForTimeout(700); await pg.mouse.up();
   const bar = await pg.evaluate(() => [...document.querySelectorAll('.arrange-bar button')].map(b => b.textContent));
