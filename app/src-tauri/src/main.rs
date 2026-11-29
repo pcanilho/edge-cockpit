@@ -203,7 +203,7 @@ fn decode_now() -> ScanResult {
         let t = std::time::Instant::now();
         if let Some((img, cw, ch)) = win::grab_scan_strip() {
             let grab_ms = t.elapsed().as_millis() as u32;
-            let outcome = scan::read_band(&img, cw, ch, |v| !scan::fits(v).is_empty());
+            let outcome = scan::read_band(&img, cw, ch, &win::read_text, |v| !scan::fits(v).is_empty());
             let fits = match outcome {
                 scan::Outcome::Value { value, .. } => scan::fits(value),
                 _ => Vec::new(),

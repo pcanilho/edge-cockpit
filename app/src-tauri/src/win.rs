@@ -816,3 +816,70 @@ pub fn grab_scan_strip() -> Option<(crate::scan::Img, i32, i32)> {
         out.map(|i| (i, cw, ch))
     }
 }
+
+/// The lines of text in a picture, read by the text recognition built into Windows (the one
+/// Snipping Tool uses; nothing to download). Each line's vertical middle and its text; none
+/// when Windows has no recogniser for the user's languages or English.
+pub fn read_text(g: &crate::scan::Gray) -> Vec<crate::scan::Line> {
+    use windows::Globalization::Language;
+    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+    use windows::Media::Ocr::OcrEngine;
+    use windows::Security::Cryptography::CryptographicBuffer;
+    let run = || -> windows::core::Result<Vec<crate::scan::Line>> {
+        let engine = OcrEngine::TryCreateFromUserProfileLanguages().or_else(|_| OcrEngine::TryCreateFromLanguage(&Language::CreateLanguage(&"en-US".into())?))?;
+        let bgra: Vec<u8> = g.px.iter().flat_map(|&v| [v, v, v, 255]).collect();
+        let buf = CryptographicBuffer::CreateFromByteArray(&bgra)?;
+        let bmp = SoftwareBitmap::CreateCopyFromBuffer(&buf, BitmapPixelFormat::Bgra8, g.w as i32, g.h as i32)?;
+        let mut out = Vec::new();
+        for line in engine.RecognizeAsync(&bmp)?.join()?.Lines()? {
+            let (mut text, mut top, mut bottom) = (String::new(), f32::MAX, 0f32);
+            for word in line.Words()? {
+                text.push_str(&word.Text()?.to_string_lossy());
+                let r = word.BoundingRect()?;
+                top = top.min(r.Y);
+                bottom = bottom.max(r.Y + r.Height);
+            }
+            out.push(((top + bottom) / 2.0, text));
+        }
+        Ok(out)
+    };
+    run().unwrap_or_default()
+}
+
+// TEMPORARY (removed before merge): reads real screenshots with Windows' recogniser.
+#[cfg(test)]
+mod scan_eval {
+    #[test]
+    #[ignore]
+    fn scan_eval() {
+        let dir = std::env::var("SCAN_FIXTURES").unwrap();
+        let mut names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|x| x == "band")).collect();
+        names.sort();
+        let (mut right, mut wrong, mut total) = (0, 0, 0);
+        for p in names {
+            let b = std::fs::read(&p).unwrap();
+            let u = |i: usize| u32::from_le_bytes(b[i..i + 4].try_into().unwrap()) as usize;
+            let (w, h, cw, ch) = (u(0), u(4), u(8), u(12));
+            let px = b[16..].chunks(3).map(|c| [c[0], c[1], c[2]]).collect();
+            let img = crate::scan::Img { w, h, px };
+            let truth: u32 = p.file_stem().unwrap().to_string_lossy().split('_').nth(1).unwrap().parse().unwrap_or(0);
+            let t = std::time::Instant::now();
+            let show = |g: &crate::scan::Gray| {
+                let t = std::time::Instant::now();
+                let l = super::read_text(g);
+                println!("    look {}x{} {:.0} ms {:?}", g.w, g.h, t.elapsed().as_secs_f32() * 1000.0, l);
+                l
+            };
+            let o = crate::scan::read_band(&img, cw as i32, ch as i32, &show, |v| !crate::scan::fits(v).is_empty());
+            let ms = t.elapsed().as_secs_f32() * 1000.0;
+            let verdict = match o {
+                crate::scan::Outcome::Value { value, .. } if value == truth => { right += 1; "RIGHT" }
+                crate::scan::Outcome::Value { .. } => { wrong += 1; "WRONG" }
+                _ => "-",
+            };
+            if truth > 0 { total += 1; }
+            println!("{} truth {truth} -> {o:?} {verdict} ({ms:.0} ms)", p.display());
+        }
+        println!("RESULT right {right} of {total}, wrong {wrong}");
+    }
+}
