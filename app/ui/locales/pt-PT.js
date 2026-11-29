@@ -851,8 +851,8 @@ export default {
     nav: "NAV",
     readyAndAtc: "Pronto e ATC",
     resetArmed: "Repor armados",
-    armMore: "Armar mais",
-    armFewer: "Armar menos",
+    armMore: "Armar +",
+    armFewer: "Armar −",
     missileRack: "Lançador de mísseis",
     operatorMode: "Modo de operador",
     op: {
