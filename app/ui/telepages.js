@@ -341,11 +341,12 @@ function ifcs(d) {
   const v = d.v, s = v?.flight?.settings;
   if (!s) return NOT(572, 640, v ? S.ifcsNotSent : S.notInShip);
   const av = a => (!a?.enabled ? 'na' : a.active ? 'on' : 'off');
+  // Cruise off comes as an empty value (4.10 and 5.0 alike), so sent but not active is off.
   const cell = (n, st, txt) => `<b class="${st}">${n}<em>${txt || (st === 'on' ? S.on : st === 'off' ? S.off : S.unavailable)}</em></b>`;
   const mode = d.mode;
   const hud = mode === 1 || mode === 2 ? ((mode === 1 ? s.advanced_hud_enabled_nav : s.advanced_hud_enabled_scm) ? 'on' : 'off') : 'na';
   return `<div class="tl-ifcs">${[
-    cell(S.ifcs.coupled, s.ifcs_coupled ? (s.ifcs_coupled.enabled && s.ifcs_coupled.active ? 'on' : 'off') : 'na'), cell(S.ifcs.limiter, av(s.ifcs_speed_limiter)), cell(S.ifcs.cruise, av(s.ifcs_cruise_mode)),
+    cell(S.ifcs.coupled, s.ifcs_coupled ? (s.ifcs_coupled.enabled && s.ifcs_coupled.active ? 'on' : 'off') : 'na'), cell(S.ifcs.limiter, av(s.ifcs_speed_limiter)), cell(S.ifcs.cruise, s.ifcs_cruise_mode ? (s.ifcs_cruise_mode.active ? 'on' : 'off') : 'na'),
     cell(S.ifcs.esp, av(s.ifcs_esp)), cell(S.ifcs.gSafe, av(s.ifcs_g_safe)), cell(S.ifcs.proximity, av(s.ifcs_proximity_assist)),
     cell(S.ifcs.stability, av(s.ifcs_stability)), cell(S.ifcs.gravity, av(s.ifcs_gravity_compensation)), cell(S.ifcs.wind, av(s.ifcs_wind_compensation)),
     cell(S.ifcs.hud, hud, hud === 'na' ? '—' : ''), cell(S.ifcs.lightAmp, s.flight_light_amplification ? 'on' : 'off'), cell(S.lights, v.lights_enabled ? 'on' : 'off'),

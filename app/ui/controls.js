@@ -21,6 +21,8 @@ export function arc(cx, cy, r0, r1, a0, a1) {
 }
 const lbl = (k, label) => esc(label ?? k?.label ?? '');
 const keyOf = l => (typeof l === 'string' ? K.key(l) : l);
+// A switch's name from its ON key, so a page saved under a key's old name shows the new one.
+const pairName = kOn => kOn.label.replace(/ on$/, '');
 
 /** Pointer capture, a press look and multi-touch safety for any touch target. */
 export function pressable(node, { down, up, cancel } = {}) {
@@ -171,7 +173,7 @@ export function onOff(x, y, base, o = {}) {
       <g class="bat-dn" filter="url(#drop)"><path d="M37 84 L34 124 L50 124 L47 84 Z" fill="url(#chrome)"/><ellipse cx="42" cy="126" rx="10" ry="7" fill="url(#ball)"/></g>
       <g class="bat-mid" filter="url(#drop)"><ellipse cx="42" cy="84" rx="12" ry="12" fill="url(#ball)"/></g>
     </svg>
-    <div class="placard">${esc(o.label || base)}</div>
+    <div class="placard">${esc(o.label || pairName(kOn))}</div>
     <div class="st"></div>
     <div class="zone z-on"></div><div class="zone z-off"></div></div>`);
   K.bind(el.querySelector('.z-on'), kOn);
@@ -192,7 +194,7 @@ export function onOffKey(x, y, w, ht, base, o = {}) {
   const kOn = keyOf(`${base} on`), kOff = keyOf(`${base} off`);
   if (!kOn || !kOff) return keycap(x, y, w, ht, base, o);
   const el = h(`<div class="well pair fam-${K.family(kOn)} ${K.isWeapon(kOn) ? 'weapon' : ''}" style="${box(x, y, w, ht)}">
-    <div class="pt">${icon(o.icon || kOn.icon, 16)}<span>${esc(o.label || base)}</span></div>
+    <div class="pt">${icon(o.icon || kOn.icon, 16)}<span>${esc(o.label || pairName(kOn))}</span></div>
     <div class="cap half a"><span class="lg">${tr('common.on')}</span><span class="led"></span></div>
     <div class="cap half b"><span class="lg">${tr('common.off')}</span><span class="led"></span></div></div>`);
   const a = el.querySelector('.a'), b = el.querySelector('.b');
@@ -448,7 +450,7 @@ export function roundButton(x, y, size, l, { colour = 'var(--hold)', label, sub,
   const k = keyOf(l);
   const el = h(`<div class="round" style="${box(x, y, size, size)};--rc:${colour}">
     <div class="rbtn">${icon(k?.icon, is)}<b>${lbl(k, label)}</b>${sub || k?.role === 'hold' ? `<span>${esc(sub || tr('keys.hold'))}${K.bindText(k) ? ' · ' + esc(K.bindText(k)) : ''}</span>` : ''}<span class="bar"><i></i></span></div></div>`);
-  if (k) { if (k.state) el.dataset.state = JSON.stringify(k.state); K.bind(el.querySelector('.rbtn'), k); }
+  if (k) { if (k.state) el.dataset.state = JSON.stringify(k.state); el.dataset.k = k.label; K.bind(el.querySelector('.rbtn'), k); }
   return el;
 }
 
@@ -497,17 +499,3 @@ export function dial(cx, cy, { bezel, rings, centre, centreR = 80, ringR = 0 }) 
   return el;
 }
 
-/** A small readout of missiles left: bars that follow your Missiles + presses. */
-export function missileRack(x, y, w, ht) {
-  const n = () => K.local.missiles ?? 2;
-  const el = screen(x, y, w, ht, `<div class="rack"></div><div class="big"></div><div class="lab" style="left:0;right:0;bottom:12px">${tr('missiles.armedLastSet')}</div>`, ht < 120 ? 'compact' : '');
-  const paint = () => {
-    el.querySelector('.rack').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < n() ? 'on' : ''}"></i>`).join('');
-    el.querySelector('.big').textContent = n();
-    if (ht < 120) el.querySelector(".lab").textContent = tr('missiles.armed', { n: n() });
-  };
-  el.paint = paint;
-  el.classList.add('painted');
-  paint();
-  return el;
-}

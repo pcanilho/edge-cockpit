@@ -241,6 +241,12 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: ro
 .round .rbtn b { font: 700 15px/1.15 var(--hud); letter-spacing: .1em; text-transform: uppercase; color: #f1ece2; }
 .round .rbtn > span:not(.bar) { font: 700 9px/1.3 var(--hud); letter-spacing: .2em; }
 .round .rbtn.pressed { transform: scale(.97); }
+/* On foot: hunger, thirst or health low. The ring and the reading take the status card's colour. */
+.round.v-caution { --rc: var(--hold) !important; } .round.v-warning { --rc: var(--danger) !important; }
+.well.v-caution { --lc: var(--hold) !important; } .well.v-warning { --lc: var(--danger) !important; }
+.vread { font: 700 15px/1 var(--hud); letter-spacing: .12em; text-transform: uppercase; color: var(--hold); }
+.v-warning .vread { color: var(--danger); }
+.well .vread { font-size: 12px; }
 .round .rbtn.on { background: radial-gradient(circle at 50% 30%, color-mix(in oklab, var(--rc) 45%, #3a414a), #1b2026 75%); }
 .round .bar { position: absolute; left: 32%; right: 32%; bottom: 16%; height: 3px; overflow: hidden; opacity: 0; border-radius: 2px; }
 .down .round .rbtn b { font-size: 34px; }
@@ -261,17 +267,7 @@ svg.i { fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: ro
 .wl.lit { color: var(--accent); }
 .dialw > .round { position: absolute; }
 
-/* ---------- missile rack ---------- */
-.rack { left: 0; right: 0; top: 14px; display: flex; justify-content: center; gap: 8px; }
-.rack i { width: 10px; height: 48px; border-radius: 5px 5px 2px 2px; background: #ffffff14; }
-.rack i.on { background: var(--accent); }
-.screen .big { left: 0; right: 0; top: 70px; text-align: center; font: 700 36px/1 var(--hud); }
 .screen .lab { position: absolute; }
-
-.screen.compact .rack { top: 12px; justify-content: flex-start; left: 14px; gap: 6px; }
-.screen.compact .rack i { width: 8px; height: 38px; }
-.screen.compact .big { display: none; }
-.screen.compact .lab { left: 14px !important; right: 14px !important; bottom: 8px !important; text-align: left; }
 .dn-t { left: 20px; right: 20px; top: 46px; font: 700 24px/1.2 var(--hud); color: var(--ink); }
 .dn-s { left: 20px; right: 20px; top: 118px; font: 500 15px/1.5 var(--body); color: #c9d2da; }
 

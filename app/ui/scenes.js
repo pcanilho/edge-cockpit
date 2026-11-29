@@ -1,7 +1,7 @@
 // The pages of the console. A ship page is four plates: power, the role module, flight
 // and gear. On foot, map and downed pages use the whole width for their own plates.
 import { plate, placard, label, keycap, rocker, toggle, onOff, onOffKey, rotary, wheelKnob, slider, slideConfirm, guard, gearLever, quantum,
-  roundButton, dial, missileRack, screen, icon, esc, h, pressable, blank } from './controls.js';
+  roundButton, dial, screen, icon, esc, h, pressable, blank } from './controls.js';
 import { lefts, unset } from './lib/custom.js';
 import { isTele, scene as teleScene } from './telepages.js';
 import { tr } from './lib/i18n.js';
@@ -90,17 +90,19 @@ function fighter() {
     dial(cx, cy, {
       bezel: 258, centreR: 80, centre: 'Auto target',
       rings: [
-        { r0: 94, r1: 188, keys: [{ label: 'Lock 1', a0: -88, a1: -2 }, { label: 'Lock 2', a0: 2, a1: 88 }, { label: 'Lock 3', a0: 92, a1: 178 }, { label: 'Unlock', a0: 182, a1: 268 }] },
+        { r0: 94, r1: 188, keys: [{ label: 'Lock pin 1', a0: -88, a1: -2 }, { label: 'Lock pin 2', a0: 2, a1: 88 }, { label: 'Lock pin 3', a0: 92, a1: 178 }, { label: 'Unlock', a0: 182, a1: 268 }] },
         { r0: 196, r1: 238, keys: [{ label: 'Look ahead', a0: -64, a1: -22 }, { label: 'Ping', a0: -20, a1: 20 }, { label: 'Scan mode', a0: 22, a1: 64 },
           { label: 'Next hostile', text: tr('scenes.hostile'), a0: 68, a1: 100 }, { label: 'Next attacker', text: tr('scenes.attacker'), a0: 102, a1: 134 },
           { label: 'Look behind', a0: 136, a1: 178 }, { label: 'Gimbal mode', text: tr('scenes.cycleGimbal'), a0: 182, a1: 224 },
           { label: 'Subtarget', a0: 226, a1: 258 }, { label: 'Aim mode', text: tr('scenes.aim'), a0: 260, a1: 294 }] },
       ],
     }),
-    placard(20, 54, tr('scenes.missiles')), missileRack(20, 80, 128, 148),
-    keycap(20, 238, 128, 92, 'Missiles +', { fs: 13 }),
+    // The game doesn't say how many missiles are armed, so the console doesn't count them.
+    placard(20, 54, tr('scenes.missiles')),
+    keycap(20, 80, 128, 158, 'Arm more missiles', { fs: 13, is: 26 }),
+    keycap(20, 246, 128, 84, 'Reset armed missiles', { label: tr('scenes.resetArmed'), fs: 12, is: 20 }),
     keycap(20, 338, 62, 100, 'EMP', { fs: 13, is: 20 }), keycap(86, 338, 62, 100, 'QED', { fs: 13, is: 20 }),
-    keycap(20, 446, 62, 110, 'Missiles reset', { label: tr('scenes.reset'), fs: 11, is: 20 }), keycap(86, 446, 62, 110, 'Missile mode', { label: tr('scenes.mslMode'), fs: 11, is: 20, kb: false }),
+    keycap(20, 446, 128, 110, 'Missile mode', { fs: 12, is: 22 }),
     keycap(20, 564, 128, 122, 'Combat prep', { label: tr('scenes.battleStations'), fs: 12, ...cut }),
     placard(670, 54, tr('scenes.gimbals')),
     rotary(670, 80, 68, [{ label: tr('scenes.locked'), angle: -48, key: 'Gimbals locked' }, { label: tr('scenes.free'), angle: 48, key: 'Gimbals free' }], { radius: 60 }),
@@ -117,14 +119,17 @@ function crew() {
     dial(256, 380, {
       bezel: 236, centreR: 72, centre: 'Auto target',
       rings: [
-        { r0: 84, r1: 168, keys: [{ label: 'Lock 1', a0: -88, a1: -2 }, { label: 'Lock 2', a0: 2, a1: 88 }, { label: 'Lock 3', a0: 92, a1: 178 }, { label: 'Unlock', a0: 182, a1: 268 }] },
+        { r0: 84, r1: 168, keys: [{ label: 'Lock pin 1', a0: -88, a1: -2 }, { label: 'Lock pin 2', a0: 2, a1: 88 }, { label: 'Lock pin 3', a0: 92, a1: 178 }, { label: 'Unlock', a0: 182, a1: 268 }] },
         { r0: 176, r1: 214, keys: [{ label: 'Look ahead', a0: -64, a1: -22 }, { label: 'Ping', a0: -20, a1: 20 }, { label: 'Scan mode', a0: 22, a1: 64 }] },
       ],
     }),
     ...doors(500, 98), toggle(602, 44, 'Door locks', { w: 98 }), toggle(704, 44, 'Look behind', { w: 98 }),
-    keycap(500, 256, 148, 90, 'Operator mode', { fs: 12 }), keycap(652, 256, 148, 90, 'Gimbal mode', { label: tr('scenes.cycleGimbal'), fs: 12 }),
+    // Each operator mode set straight, rather than one key that steps through them unseen.
+    placard(504, 244, tr('scenes.operatorMode')),
+    ...[['Operator flight', 'flight', 504, 64], ['Operator guns', 'guns', 572, 60], ['Operator scan', 'scan', 636, 60], ['Operator quantum', 'quantum', 700, 100]]
+      .map(([l, m, x, w]) => keycap(x, 270, w, 76, l, { label: tr(`scenes.op.${m}`), fs: 11, icon: false, kb: false })),
     keycap(500, 354, 148, 90, 'Guns group 1', { fs: 12 }), keycap(652, 354, 148, 90, 'Guns group 2', { fs: 12 }),
-    keycap(500, 452, 148, 90, 'Missiles +', { fs: 12 }), missileRack(656, 456, 140, 82),
+    keycap(500, 452, 148, 90, 'Arm more missiles', { fs: 11, is: 16 }), keycap(652, 452, 148, 90, 'Gimbal mode', { label: tr('scenes.cycleGimbal'), fs: 12 }),
     keycap(500, 550, 98, 136, 'Loading area', { fs: 11 }), keycap(602, 550, 98, 136, 'Port locks', { fs: 11 }), keycap(704, 550, 96, 136, 'Docking request', { label: tr('scenes.docking'), fs: 11 }),
   ];
 }
@@ -166,7 +171,7 @@ function cargo() {
   return [
     ...doors(20, 100), toggle(126, 44, 'Door locks', { w: 100 }), toggle(232, 44, 'Port locks', { w: 100 }),
     keycap(20, 258, 154, 92, 'Loading area', { fs: 12 }), keycap(180, 258, 154, 92, 'Lock rotation', { fs: 12 }),
-    keycap(20, 358, 154, 92, 'Cruise throttle', { fs: 12 }), keycap(180, 358, 154, 92, 'Ping', { fs: 12 }),
+    keycap(20, 358, 154, 92, 'Cruise control', { fs: 12 }), keycap(180, 358, 154, 92, 'Ping', { fs: 12 }),
     keycap(20, 458, 154, 92, 'Scan mode', { fs: 12 }), keycap(180, 458, 154, 92, 'Operator mode', { fs: 12 }),
     keycap(20, 558, 314, 128, 'Docking request', { fs: 14 }),
     placard(380, 54, tr('scenes.tractorBeam')),
@@ -190,7 +195,7 @@ function medical() {
     ...doors(566, 116), toggle(684, 44, 'Door locks', { w: 116 }),
     keycap(566, 256, 116, 96, 'Port locks', { fs: 12 }), keycap(686, 256, 114, 96, 'Operator mode', { fs: 11 }),
     keycap(566, 360, 116, 96, 'Gimbal mode', { label: tr('scenes.cycleGimbal'), fs: 11 }), keycap(686, 360, 114, 96, 'Guns group 1', { fs: 11 }),
-    keycap(566, 464, 234, 96, 'Cruise throttle', { fs: 13 }),
+    keycap(566, 464, 234, 96, 'Cruise control', { fs: 13 }),
     keycap(566, 568, 234, 118, 'Visor wipe', { fs: 13 }),
   ];
 }
@@ -200,7 +205,7 @@ function ground() {
     dial(296, 364, {
       bezel: 250, centreR: 82, centre: 'Third person',
       rings: [
-        { r0: 94, r1: 190, keys: [{ label: 'Lock 1', a0: -88, a1: -2 }, { label: 'Unlock', a0: 2, a1: 88 }, { label: 'Look behind', a0: 92, a1: 178 }, { label: 'Gimbal mode', text: tr('scenes.cycleGimbal'), a0: 182, a1: 268 }] },
+        { r0: 94, r1: 190, keys: [{ label: 'Lock pin 1', a0: -88, a1: -2 }, { label: 'Unlock', a0: 2, a1: 88 }, { label: 'Look behind', a0: 92, a1: 178 }, { label: 'Gimbal mode', text: tr('scenes.cycleGimbal'), a0: 182, a1: 268 }] },
         { r0: 198, r1: 236, keys: [{ label: 'Scan mode', a0: -40, a1: -2 }, { label: 'Ping', a0: 2, a1: 40 }] },
       ],
     }),
@@ -217,12 +222,13 @@ function systems() {
   return [
     ...['G-safe', 'ESP', 'Proximity assist', 'Lock rotation', 'Advanced HUD', 'Door locks'].map((l, i) => onOff(19 + i * 112, 44, l, { w: 108 })),
     ...doors(19 + 6 * 112, 108),
-    ...row(258, 100, ['Cruise throttle', 'Loading area', 'Docking request', 'Scan mode', 'Ping', 'Starmap']),
-    ...row(366, 100, ['Look behind', 'Look ahead', 'Port locks', 'Chat window']),
-    onOffKey(23 + 4 * 130, 366, 122, 100, 'Stability'), onOffKey(23 + 5 * 130, 366, 122, 100, 'Gravity comp'),
+    ...row(258, 100, ['Cruise control', 'Loading area', 'Docking request', 'Scan mode', 'Ping', 'Starmap']),
+    ...row(366, 100, ['Look behind', 'Look ahead', 'Port locks']),
+    onOffKey(23 + 3 * 130, 366, 122, 100, 'Light amplification'),
+    onOffKey(23 + 4 * 130, 366, 122, 100, 'Stability'), onOffKey(23 + 5 * 130, 366, 122, 100, 'Gravity compensation'),
     keycap(23, 476, 250, 98, 'Combat prep', { label: tr('scenes.battleStations'), fs: 13, ...cut }), keycap(281, 476, 250, 98, 'Evade', { fs: 13, ...cut }),
-    rocker(539, 476, 256, 98, 'Throttle −', 'Throttle +', { vertical: false }),
-    keycap(23, 584, 250, 102, 'Weapons max', { fs: 13 }), keycap(281, 584, 250, 102, 'Shields max', { fs: 13 }), keycap(539, 584, 256, 102, 'Engines max', { fs: 13 }),
+    keycap(539, 476, 126, 98, 'Power throttle −', { fs: 12 }), keycap(669, 476, 126, 98, 'Power throttle +', { fs: 12 }),
+    keycap(23, 584, 250, 102, 'Weapons to maximum', { fs: 13 }), keycap(281, 584, 250, 102, 'Shields to maximum', { fs: 13 }), keycap(539, 584, 256, 102, 'Engines to maximum', { fs: 13 }),
   ];
 }
 
@@ -234,7 +240,7 @@ function mfd() {
     placard(23, 46, tr('scenes.mfdScreens')),
     ...views.map(([l, label], i) => keycap(23 + (i % 4) * 194, 76 + Math.floor(i / 4) * 116, 186, 108, l, { label, fs: 13, is: 24 })),
     placard(23, 316, tr('scenes.assists')),
-    ...['Light amp', 'Auto precision', 'Wind comp'].map((l, i) => onOff(23 + i * 128, 346, l, { w: 120 })),
+    ...['Light amplification', 'Auto precision', 'Wind compensation'].map((l, i) => onOff(23 + i * 128, 346, l, { w: 120 })),
     placard(431, 316, tr('scenes.repair')),
     keycap(431, 346, 364, 196, 'Self repair', { label: tr('scenes.selfRepairAll'), fs: 15, is: 30 }),
     label(23, 572, 772, tr('scenes.mfdNote'), 'left'),
@@ -391,7 +397,7 @@ function mapPage() {
       bezel: 270, centreR: 96, centre: 'Go to selection',
       rings: [{ r0: 110, r1: 250, keys: [{ label: 'Local map', a0: -44, a1: 44 }, { label: 'My location', a0: 46, a1: 134 }, { label: 'Plan route', a0: 136, a1: 224 }, { label: 'Step back', a0: 226, a1: 314 }] }],
     }),
-    keycap(20, 44, 150, 110, 'Clear route', { fs: 13 }), keycap(590, 44, 150, 110, 'QT actions', { fs: 13 }),
+    keycap(20, 44, 150, 110, 'Clear route', { fs: 13 }), keycap(590, 44, 150, 110, 'Quantum actions', { fs: 13 }),
     keycap(20, 576, 150, 110, 'Starmap', { fs: 13 }), keycap(590, 576, 150, 110, 'mobiGlas', { fs: 13 }));
   const b = plate(1148, 600, tr('scenes.displays'));
   add(b,

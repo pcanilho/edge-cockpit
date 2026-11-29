@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **Cruise control shows its state.** The key (was Cruise throttle) lights ON or OFF from the game link: 4.10 sends it. On the Telemetry Systems page, cruise off read Unavailable; it now reads Off.
+- **Light amplification on the Flight page**, as an ON and OFF switch with the game's state, in Chat window's place (Chat stays on Map and On foot).
+- **The missile count is gone.** It started at 2 and counted your presses, but the game never says how many missiles are armed. Arm more missiles and Reset armed stay.
+- **Operator mode keys on Multi-crew.** Flight, Guns, Scan and Quantum set the mode straight instead of one key that cycles through them unseen. The edge-cockpit control profile binds them; reload it in game. If a game build sends the operator mode, these keys, Scan mode and Missile mode light to follow it. No build does yet.
+- **On foot, Consume and Heal target warn you.** They turn amber, or red, with the reading when thirst, hunger or health runs low, at the same steps as the status card.
+- **Words in full**: Gravity compensation, Wind compensation, Light amplification, Missile mode, Weapons, Shields and Engines to maximum, Quantum actions. Power throttle (was Throttle) says it is the power plant's, not the flight throttle. Lock pin 1 to 3 (was Lock 1 to 3) are the game's own names. Pages, slots and key swaps saved under the old names keep working.
 - **Decode signature.** Scan a rock and tap Decode signature on the Mining page: the console reads the scan number once from the game window and shows what it is, such as 12,810 = 4,270 × 3 Iron, with one rock drawn for each rock. Only exact fits from the community table show (from SC Signature); when two minerals fit, both show, and when the number can't be read, nothing is guessed. A mining ship gets ship minerals, on foot or in a ground vehicle deposits, a salvage ship debris. Reading takes a few milliseconds on your PC; nothing runs between taps, and nothing is saved or sent. The game neither sends nor logs the number, so this is the one place the console reads the screen: see the note in the README.
 - **What it sells for.** A ship mineral shows the best refined price per SCU in your system, from the UEX prices the Verse page uses.
 - **Signature on a phone.** Set a device to Signature for its own screen: a big Decode key, the readout and your recent decodes.

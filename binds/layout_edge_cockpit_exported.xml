@@ -6,7 +6,7 @@
   </devices>
  </CustomisationUIHeader>
  <modifiers/>
- <!-- spare: rctrl+comma rctrl+period rctrl+slash rctrl+lbracket rctrl+rbracket rctrl+lalt+np_add -->
+ <!-- spare: rctrl+rbracket rctrl+lalt+np_add -->
  <!-- was: v_toggle_all_doorlocks rshift+f6 -->
  <!-- was: v_open_all_doors rctrl+rshift+f4 -->
  <!-- was: v_close_all_doors rctrl+rshift+f5 -->
@@ -101,11 +101,11 @@
   <action name="v_auto_precision_mode_off">
    <rebind input="kb1_rctrl+lalt+np_2"/>
   </action>
-  <!-- Wind comp on -->
+  <!-- Wind compensation on -->
   <action name="v_ifcs_wind_compensation_on">
    <rebind input="kb1_rctrl+lalt+np_3"/>
   </action>
-  <!-- Wind comp off -->
+  <!-- Wind compensation off -->
   <action name="v_ifcs_wind_compensation_off">
    <rebind input="kb1_rctrl+lalt+np_4"/>
   </action>
@@ -177,11 +177,11 @@
   <action name="v_ifcs_stability_off">
    <rebind input="kb1_rctrl+np_8"/>
   </action>
-  <!-- Gravity comp on -->
+  <!-- Gravity compensation on -->
   <action name="v_ifcs_gravity_compensation_on">
    <rebind input="kb1_rctrl+np_9"/>
   </action>
-  <!-- Gravity comp off -->
+  <!-- Gravity compensation off -->
   <action name="v_ifcs_gravity_compensation_off">
    <rebind input="kb1_rctrl+np_divide"/>
   </action>
@@ -262,17 +262,33 @@
    <rebind input="kb1_rctrl+4"/>
    <rebind input="mo1_mouse3"/>
   </action>
-  <!-- Light amp on -->
+  <!-- Light amplification on -->
   <action name="v_light_amplification_on">
    <rebind input="kb1_rctrl+lalt+pgdn"/>
   </action>
-  <!-- Light amp off -->
+  <!-- Light amplification off -->
   <action name="v_light_amplification_off">
    <rebind input="kb1_rctrl+lalt+np_0"/>
   </action>
   <!-- Missile mode -->
   <action name="v_toggle_missile_mode">
    <rebind input="kb1_rctrl+lalt+end"/>
+  </action>
+  <!-- Operator flight -->
+  <action name="v_set_flight_mode">
+   <rebind input="kb1_rctrl+comma"/>
+  </action>
+  <!-- Operator guns -->
+  <action name="v_set_guns_mode">
+   <rebind input="kb1_rctrl+period"/>
+  </action>
+  <!-- Operator scan -->
+  <action name="v_set_scan_mode">
+   <rebind input="kb1_rctrl+slash"/>
+  </action>
+  <!-- Operator quantum -->
+  <action name="v_set_quantum_mode">
+   <rebind input="kb1_rctrl+lbracket"/>
   </action>
   <!-- Turret 1 -->
   <action name="v_enter_remote_turret_1">

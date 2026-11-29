@@ -20,6 +20,7 @@ import * as phone from './phone.js';
 import { keepAwake } from './awake.js';
 import * as haptics from './haptics.js';
 import * as tele from './lib/telemetry.js';
+import { Keys } from './lib/renamed.js';
 import * as tp from './telepages.js';
 import * as approach from './lib/approach.js';
 import { reportText, issueBody } from './lib/report.js';
@@ -61,8 +62,8 @@ async function loadUserShips() {
 }
 await loadUserShips();
 
-// Every key by label, from every page of the layout.
-const KEYS = new Map();
+// Every key by label, from every page of the layout. Old names of renamed keys find them too.
+const KEYS = new Keys();
 (function walk(o) {
   if (Array.isArray(o)) o.forEach(walk);
   else if (o && typeof o === 'object') {
@@ -71,7 +72,7 @@ const KEYS = new Map();
   }
 })(layout);
 // Kit a ship may lack, and the keys that need it.
-const KIT_KEYS = { missiles: ['Missiles +', 'Missiles reset', 'Missile mode'], emp: ['EMP'], qed: ['QED'], tractor: ['Tractor rotate', 'Tractor detach', 'Beam closer', 'Beam farther'] };
+const KIT_KEYS = { missiles: ['Arm more missiles', 'Reset armed missiles', 'Missile mode'], emp: ['EMP'], qed: ['QED'], tractor: ['Tractor rotate', 'Tractor detach', 'Beam closer', 'Beam farther'] };
 
 // ---------- your pages (lib/custom.js) ----------
 // Kept in this console's storage; each one joins the main deck after the curated pages, so
@@ -412,19 +413,11 @@ async function fire(k, node) {
     }
     return true;
   }
-  const ok = await send(k, 'tap', holdMs(k), node);
-  if (ok) after(k);
-  return ok;
+  return send(k, 'tap', holdMs(k), node);
 }
 
 // Readouts that follow what you press, since the game doesn't report them.
-const local = { speed: 50, laser: 50, spacing: 50, beam: 50, missiles: 2, navmode: 0 };
-function after(k) {
-  if (k.label === 'Missiles +') local.missiles = Math.min(8, local.missiles + 1);
-  else if (k.label === 'Missiles reset') local.missiles = 1;
-  else return;
-  repaint();
-}
+const local = { speed: 50, laser: 50, spacing: 50, beam: 50, navmode: 0 };
 
 async function wheel(clicks, node) {
   try { await bridge.wheel(clicks, opts.anywhere); } catch (e) { failed(e, { label: tr('send.wheel') }, node); }
@@ -567,6 +560,7 @@ function repaint() {
   }
   for (const node of document.querySelectorAll('#console .painted')) node.paint();
   paintCounts();
+  paintVitalKeys();
 }
 
 // ---------- game link: Star Citizen's own telemetry ----------
@@ -591,7 +585,7 @@ function applyTelemetry(u) {
   noteBalance();
   const want = {};
   if (teleOn()) {
-    Object.assign(want, tele.switchesOf(link.live));
+    Object.assign(want, tele.switchesOf(link.live), tele.keyLamps(link.live));
     const cm = tele.countermeasures(link.live), g = tele.guns(link.live);
     if (cm.decoy != null) want.cm_decoy = cm.decoy;
     if (cm.noise != null) want.cm_noise = cm.noise;
@@ -745,7 +739,32 @@ const TL = {
   health: tr('tele.health'), oxygen: tr('tele.oxygen'), hunger: tr('tele.hunger'), thirst: tr('tele.thirst'),
   bodyTemp: tr('tele.bodyTemp'), heart: tr('tele.heart'), beats: tr('tele.beats'), outside: tr('tele.outside'), gravity: tr('tele.gravity'),
 };
+// On foot, Consume and Heal target take the status card's caution or warning colour, with the
+// reading that called for it, once hunger, thirst or health gets low. Plain otherwise.
+const VITAL_KEYS = [['Consume', ['thirst', 'hunger']], ['Heal target', ['health']]];
+const VITAL_WORD = { health: tr('tele.health'), hunger: tr('tele.hunger'), thirst: tr('tele.thirst') };
+function paintVitalKeys() {
+  const body = teleOn() && !game.menu ? tele.vitals(link.live) : null;
+  for (const [label, kinds] of VITAL_KEYS) {
+    let worst = null;
+    for (const k of body ? kinds : []) {
+      const g = body[k], st = g ? tele.vitalStep(k, g.pct) : '';
+      if (st && (!worst || (st === 'warning' && worst.st !== 'warning') || (st === worst.st && g.pct < worst.pct))) worst = { k, st, pct: g.pct };
+    }
+    const text = worst ? `${VITAL_WORD[worst.k]} ${worst.pct} %` : '';
+    for (const node of document.querySelectorAll(`#console [data-k="${label}"]`)) {
+      node.classList.toggle('v-caution', worst?.st === 'caution');
+      node.classList.toggle('v-warning', worst?.st === 'warning');
+      const face = node.querySelector(':scope > .rbtn, :scope > .cap');
+      let t = face?.querySelector(':scope > .vread');
+      if (!worst) { t?.remove(); continue; }
+      if (!t) { face.querySelector(':scope > b, :scope > .lg').insertAdjacentHTML('afterend', '<span class="vread"></span>'); t = face.querySelector(':scope > .vread'); }
+      if (t.textContent !== text) t.textContent = text;
+    }
+  }
+}
 function paintTele() {
+  paintVitalKeys();
   const mfd = $('mfd'), facts = mfd.querySelector('.facts');
   paintTeleChip();
   const on = teleOn() && !game.menu && !game.down;

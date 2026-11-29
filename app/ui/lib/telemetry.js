@@ -153,3 +153,19 @@ export function vitals(live) {
  * while the link is up and sending through it is on. Holds stay on keys.
  */
 export const viaGame = (link, k, mode, on) => !!(on && link?.link === 'live' && mode === 'tap' && k?.action && link.actions?.includes(k.action));
+
+// The operator mode (actor state field 5) lights the keys that pick it. The schema has it but no
+// recording of 4.10 or 5.0 PTU carries it yet, so until a build sends it these keys stay unlit.
+const MODE_KEYS = { 2: 'op_flight', 3: 'op_guns', 5: 'missile', 6: 'op_scan', 8: 'op_quantum' };
+/**
+ * More switch state keys, beside switchesOf: cruise control (4.10 sends it on, and off as an
+ * empty value) and, when the game sends the operator mode, the keys that pick one.
+ */
+export function keyLamps(live) {
+  const out = {};
+  const s = live?.vehicle?.flight?.settings;
+  if (s?.ifcs_cruise_mode) out.cruise = !!s.ifcs_cruise_mode.active;
+  const mode = operatorMode(live);
+  if (mode) for (const [m, key] of Object.entries(MODE_KEYS)) out[key] = +m === mode;
+  return out;
+}
