@@ -279,8 +279,8 @@ fn cuts(st: &[u8], w: usize, h: usize, screen_h: usize) -> Vec<Cut> {
                 let bot = median(tall.iter().map(|s| s.1).collect());
                 let th = bot.saturating_sub(top);
                 let (ca, cb) = (g[0].0, g.last().unwrap().1);
-                // One to six digits and a comma: wider than 2.5 digit heights, narrower than 12.
-                if th < min_h || ((cb - ca) as f32) < 2.5 * th as f32 || (cb - ca) > 12 * th {
+                // Four to six digits and a comma: wider than 1.8 digit heights (a condensed HUD font), narrower than 12.
+                if th < min_h || ((cb - ca) as f32) < 1.8 * th as f32 || (cb - ca) > 12 * th {
                     continue;
                 }
                 let p = th / 2;
@@ -302,7 +302,7 @@ fn cuts(st: &[u8], w: usize, h: usize, screen_h: usize) -> Vec<Cut> {
 }
 
 /// The text height the recogniser is given, in pixels, for each of the three looks.
-const LOOKS: [(bool, usize); 3] = [(true, 36), (false, 44), (true, 48)];
+const LOOKS: [(bool, usize); 3] = [(true, 36), (true, 48), (false, 44)];
 const GAP: usize = 40;
 
 /// One sheet for the recogniser: every cut, at full contrast, dark on white, scaled up so its
@@ -348,7 +348,9 @@ fn sheet(src: &[u8], w: usize, cuts: &[Cut], px: usize) -> (Gray, Vec<(usize, us
 /// comma), nothing else.
 fn number(text: &str) -> Option<u32> {
     let t: String = text.chars().filter(|c| !c.is_whitespace()).map(|c| if c == '.' || c == '/' { ',' } else { c }).collect();
-    let (head, tail) = t.split_once(',').unwrap_or(("", t.as_str()));
+    // A stray mark at either end (the icon's edge, the chip's border) is not part of the number.
+    let t = t.trim_matches(',');
+    let (head, tail) = t.split_once(',').unwrap_or(("", t));
     let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     let ok = if head.is_empty() { (4..=6).contains(&tail.len()) } else { (1..=3).contains(&head.len()) && tail.len() == 3 };
     (ok && digits(head) && digits(tail) && !t.starts_with('0')).then(|| t.replace(',', "").parse().ok()).flatten()
@@ -377,7 +379,19 @@ pub fn read(img: &Img, screen_h: usize, centre: (f32, f32), ocr: &dyn Fn(&Gray) 
     // votes[i]: each number read in cut i, and by how many looks.
     let mut votes: Vec<Vec<(u32, u32)>> = vec![Vec::new(); found.len()];
     let mut any_number = false;
-    for (strokes_only, px) in LOOKS {
+    // The nearest cut holding a table value decides: its value when it is the only table value
+    // read there and two looks agree on it; else nothing (a farther chip never stands in).
+    let decide = |votes: &[Vec<(u32, u32)>]| -> Option<Option<u32>> {
+        votes.iter().find_map(|vs| {
+            let table: Vec<&(u32, u32)> = vs.iter().filter(|(v, _)| plausible(*v)).collect();
+            match table.as_slice() {
+                [] => None,
+                [(v, n)] if *n >= 2 => Some(Some(*v)),
+                _ => Some(None),
+            }
+        })
+    };
+    for (look, (strokes_only, px)) in LOOKS.into_iter().enumerate() {
         let (g, rows) = sheet(if strokes_only { &st } else { &l }, img.w, &found, px);
         let mut this_look: Vec<(usize, u32)> = Vec::new();
         for (y, text) in ocr(&g) {
@@ -393,16 +407,17 @@ pub fn read(img: &Img, screen_h: usize, centre: (f32, f32), ocr: &dyn Fn(&Gray) 
                 None => votes[i].push((v, 1)),
             }
         }
+        // The first two looks agreeing is enough: the third is only asked when they don't.
+        if look == 1 {
+            if let Some(Some(value)) = decide(&votes) {
+                return Outcome::Value { value, ms: ms() };
+            }
+        }
     }
-    // The nearest cut with exactly one number that two looks agree on and the table holds.
-    let agreed = votes.iter().find_map(|vs| match vs.iter().filter(|(v, n)| *n >= 2 && plausible(*v)).collect::<Vec<_>>().as_slice() {
-        [(v, _)] => Some(*v),
-        _ => None,
-    });
-    match agreed {
-        Some(value) => Outcome::Value { value, ms: ms() },
-        None if any_number => Outcome::Unsure { ms: ms() },
-        None => Outcome::None { ms: ms() },
+    match decide(&votes) {
+        Some(Some(value)) => Outcome::Value { value, ms: ms() },
+        _ if any_number => Outcome::Unsure { ms: ms() },
+        _ => Outcome::None { ms: ms() },
     }
 }
 
@@ -539,6 +554,19 @@ mod tests {
     }
 
     #[test]
+    fn two_agreeing_looks_are_enough() {
+        let img = band_of(&[(520, 150, "12,810")]);
+        let calls = Cell::new(0);
+        let read = reader(|_, _| "12,810".into());
+        let counted = |g: &Gray| {
+            calls.set(calls.get() + 1);
+            read(g)
+        };
+        assert!(matches!(read_band(&img, 2560, 1440, &counted, IRON), Outcome::Value { value: 12810, .. }));
+        assert_eq!(calls.get(), 2);
+    }
+
+    #[test]
     fn the_chip_nearest_the_crosshair_wins() {
         // The crosshair is at (576, 461) in the band; the number with more digits is wider.
         let say = |w: usize, _: usize| if w > 310 { "21,425".into() } else { "3,385".into() };
@@ -563,6 +591,7 @@ mod tests {
         assert_eq!(number("21.425"), Some(21425));
         assert_eq!(number("21 425"), Some(21425));
         assert_eq!(number("21/425"), Some(21425));
+        assert_eq!(number(",10,800."), Some(10800));
         assert_eq!(number("7800"), Some(7800));
         for bad in ["2,1425", "021,425", "21,42", "1,2,345", "21,4S5", "21/+25", "8,eco", "425", ""] {
             assert_eq!(number(bad), None, "{bad}");

@@ -1,0 +1,47 @@
+name: Scan eval (temporary)
+
+# Reads public test screenshots (downloaded here, never committed) with the signature reader
+# and Windows' text recognition. Removed before the pull request merges.
+on:
+  push:
+    branches: [claude/project-thread-7noner]
+    paths: ['.github/workflows/scan-eval.yml', 'app/src-tauri/src/scan.rs', 'app/src-tauri/src/win.rs']
+
+permissions: {}
+
+jobs:
+  eval:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Rust toolchain
+        run: rustup toolchain install stable --profile minimal && rustup default stable
+      - name: Sync
+        working-directory: app
+        run: npm ci && node scripts/sync.mjs
+      - name: Screenshots
+        run: |
+          cd "$RUNNER_TEMP"
+          git clone -q --depth 1 https://github.com/seneca0815-rgb/SC_Signature_Scanner a
+          git clone -q --depth 1 https://github.com/Radozada/StarCitizen-ScanIdentifier b
+          python -m pip install -q pillow
+          python "$GITHUB_WORKSPACE/.github/scan-eval.py" "$RUNNER_TEMP/bands"
+      - name: Read them
+        working-directory: app/src-tauri
+        env:
+          SCAN_FIXTURES: ${{ runner.temp }}/bands
+        run: cargo test --release --locked scan_eval -- --ignored --nocapture
