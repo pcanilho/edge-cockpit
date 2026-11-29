@@ -675,6 +675,11 @@ body.is-dark #stage { visibility: hidden; }
 /* A phone keeps no history (the PC does): no range to pick; the count goes under the tabs. */
 body.phone .logp .list #lg-prange { display: none; }
 body.phone .logp .list .note { position: static; height: auto; flex-wrap: wrap; margin: 0 0 8px; }
+/* Too narrow for a Sessions column: the count goes under Last seen. */
+.logp .list td small.pp-n { display: none; }
+body.phone .logp .list :is(th, td):nth-child(4) { display: none; }
+body.phone .logp .list td small.pp-n { display: block; }
+body.phone .logp .list th:nth-child(1) { width: 26%; } body.phone .logp .list th:nth-child(2) { width: 36%; } body.phone .logp .list th:nth-child(3) { width: 20%; }
 .logp .list table { position: static; width: 100%; border-collapse: collapse; table-layout: fixed; font: 500 15px/1.25 var(--body); color: var(--ink); }
 .logp .list th { padding: 8px 0; text-align: left; font: 700 10px/1 var(--hud); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
 .logp .list td { padding: 10px 10px 10px 0; border-top: 1px solid #ffffff10; vertical-align: top; }

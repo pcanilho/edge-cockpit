@@ -837,7 +837,7 @@ export default {
   },
   power: {
     title: "Power distribution",
-    hint: "Drag the dot · tap a corner · hold for max · tap the middle to reset",
+    hint: "Drag the dot · tap a corner · hold for maximum · tap the middle to reset",
     weapons: "Weapons {n}",
     engines: "Engines {n}",
     shields: "Shields {n}",
@@ -1847,6 +1847,10 @@ export default {
         one: "{n} player in the last year",
         other: "{n} players in the last year",
       },
+    },
+    sessions: {
+      one: "{n} session",
+      other: "{n} sessions",
     },
     mark: {
       hostile: "Hostile",
