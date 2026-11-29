@@ -445,7 +445,7 @@ export default {
   },
   keys: {
     tapAgain: "TOQUE DE NOVO",
-    gunsReady: "Armas {n} prontas",
+    gunsReady: "{n} prontas",
     gunGroups: "Grupos de tiro",
     tag: {
       long: "LONGO",
@@ -457,7 +457,7 @@ export default {
     notFitted: "Vazio",
     readyHold: "PRONTO · MANTER",
     hold: "MANTER",
-    holdToAdd: "Manter para juntar",
+    holdToAdd: "Manter para pôr",
     yours: "A sua tecla",
     onCaps: "LIGAR",
     offCaps: "DESLIGAR",
@@ -1632,7 +1632,7 @@ export default {
       loading: "A carregar",
       offline: "Sem ligação · preços guardados",
       savedAt: "Guardados às {at}, há {ago}",
-      fetched: "Comunicados por jogadores · obtidos às {at}",
+      fetched: "De jogadores · às {at}",
       here: "Aqui",
       nearby: "Perto",
       find: "Procurar",
