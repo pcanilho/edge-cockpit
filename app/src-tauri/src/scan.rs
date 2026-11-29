@@ -1,4 +1,4 @@
-// Decode signature: on the player's tap, one grab of the strip above the crosshair where the game
+// Decode signature: on the player's tap, one grab of the area above the crosshair where the game
 // draws the scan chips, and the signature read off it. Nothing runs before or after the tap.
 //
 // The reader follows SC Signature (github.com/loggood22/sc-signature, MIT, see NOTICE in
@@ -10,9 +10,13 @@
 // "not read". A wrong number would be shown as a fact, so the reader never guesses.
 use serde::Serialize;
 
-/// Where the chips are, in shares of the game window's height around its centre (SC Signature's
-/// default region: 0.60 H wide, 0.085 H high, its top 0.215 H above the centre).
+/// Where the chips usually are, in shares of the game window's height around its centre (SC
+/// Signature's default region: 0.60 H wide, 0.085 H high, its top 0.215 H above the centre).
 pub const STRIP: (f32, f32, f32, f32) = (-0.30, -0.215, 0.60, 0.085);
+/// What one tap grabs: the strip and the central area around it. Some cockpits draw the number
+/// lower: MiningOverlay's calibrations put it 0.09 to 0.13 H above the centre in a Prospector and
+/// a Golem at 1440p. The band is read only when the strip has no answer.
+pub const BAND: (f32, f32, f32, f32) = (-0.40, -0.32, 0.80, 0.30);
 
 const SIDE: usize = 16;
 const ASPECT: usize = 6;
@@ -432,8 +436,42 @@ pub fn read(img: &Img, screen_h: usize, plausible: impl Fn(u32) -> bool) -> Outc
 
 /// The strip to grab inside a window's client area: (x, y, w, h).
 pub fn strip(cw: i32, ch: i32) -> (i32, i32, i32, i32) {
+    area(cw, ch, STRIP)
+}
+
+/// The band one tap grabs, in client pixels: (x, y, w, h).
+pub fn band(cw: i32, ch: i32) -> (i32, i32, i32, i32) {
+    area(cw, ch, BAND)
+}
+
+/// Reads a grabbed band: the usual strip first, then the whole band when the strip has no value.
+pub fn read_band(img: &Img, cw: i32, ch: i32, plausible: impl Fn(u32) -> bool) -> Outcome {
+    let t = std::time::Instant::now();
+    let (bx, by, ..) = band(cw, ch);
+    let (sx, sy, sw, sh) = strip(cw, ch);
+    let (ox, oy) = ((sx - bx).max(0) as usize, (sy - by).max(0) as usize);
+    let (w, h) = ((sw as usize).min(img.w.saturating_sub(ox)), (sh as usize).min(img.h.saturating_sub(oy)));
+    let mut px = Vec::with_capacity(w * h);
+    for y in oy..oy + h {
+        px.extend_from_slice(&img.px[y * img.w + ox..y * img.w + ox + w]);
+    }
+    let first = read(&Img { w, h, px }, ch as usize, &plausible);
+    if matches!(first, Outcome::Value { .. }) {
+        return first;
+    }
+    let ms = t.elapsed().as_millis() as u32;
+    match read(img, ch as usize, &plausible) {
+        Outcome::Value { value, .. } => Outcome::Value { value, ms: t.elapsed().as_millis() as u32 },
+        // Something there that could not be agreed on beats nothing.
+        _ if matches!(first, Outcome::Unsure { .. }) => Outcome::Unsure { ms },
+        Outcome::Unsure { .. } => Outcome::Unsure { ms: t.elapsed().as_millis() as u32 },
+        _ => Outcome::None { ms: t.elapsed().as_millis() as u32 },
+    }
+}
+
+fn area(cw: i32, ch: i32, a: (f32, f32, f32, f32)) -> (i32, i32, i32, i32) {
     let h = ch as f32;
-    let (dx, dy, w, hh) = STRIP;
+    let (dx, dy, w, hh) = a;
     let x = (cw as f32 / 2.0 + dx * h).max(0.0);
     let y = (ch as f32 / 2.0 + dy * h).max(0.0);
     let w = (w * h).min(cw as f32 - x);
@@ -531,5 +569,31 @@ mod tests {
     #[test]
     fn strip_sits_above_the_centre() {
         assert_eq!(strip(2560, 1440), (848, 410, 864, 122));
+        assert_eq!(band(2560, 1440), (704, 259, 1152, 432));
+    }
+
+    /// A band at 1440p with one chip at (x, y) in band pixels.
+    fn band_with_chip(x: usize, y: usize) -> Img {
+        let c = chip("12810", [80, 104, 176], [255, 255, 255]);
+        let (w, h) = (1152, 432);
+        let mut img = Img { w, h, px: vec![[20, 24, 30]; w * h] };
+        for cy in 0..c.h {
+            for cx in 0..c.w.min(w - x) {
+                if y + cy < h {
+                    img.px[(y + cy) * w + x + cx] = c.px[cy * c.w + cx];
+                }
+            }
+        }
+        img
+    }
+
+    #[test]
+    fn a_lower_chip_is_found_in_the_band() {
+        let table = |v: u32| v.is_multiple_of(4270);
+        // In the strip (band rows 151 to 273).
+        assert!(matches!(read_band(&band_with_chip(0, 160), 2560, 1440, table), Outcome::Value { value: 12810, .. }));
+        // Below it, where a Prospector draws it (0.11 H above the centre: band row 302).
+        assert!(matches!(read_band(&band_with_chip(0, 250), 2560, 1440, table), Outcome::Value { value: 12810, .. }));
+        assert!(matches!(read_band(&Img { w: 1152, h: 432, px: vec![[10, 12, 14]; 1152 * 432] }, 2560, 1440, table), Outcome::None { .. }));
     }
 }

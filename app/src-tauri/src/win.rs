@@ -763,7 +763,7 @@ fn game_window() -> Option<HWND> {
 
 /// One copy of the scan strip from the screen where the game window is (only that strip,
 /// a few hundred kilobytes; the game is not touched or paused). (picture, game height).
-pub fn grab_scan_strip() -> Option<(crate::scan::Img, usize)> {
+pub fn grab_scan_strip() -> Option<(crate::scan::Img, i32, i32)> {
     use windows::Win32::Foundation::{POINT, RECT};
     use windows::Win32::Graphics::Gdi::{
         BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject,
@@ -780,7 +780,7 @@ pub fn grab_scan_strip() -> Option<(crate::scan::Img, usize)> {
         }
         let mut origin = POINT::default();
         let _ = ClientToScreen(w, &mut origin);
-        let (x, y, sw, sh) = crate::scan::strip(cw, ch);
+        let (x, y, sw, sh) = crate::scan::band(cw, ch);
         let screen = GetDC(None);
         let mem = CreateCompatibleDC(Some(screen));
         let info = BITMAPINFO {
@@ -813,6 +813,6 @@ pub fn grab_scan_strip() -> Option<(crate::scan::Img, usize)> {
         };
         let _ = DeleteDC(mem);
         ReleaseDC(None, screen);
-        out.map(|i| (i, ch as usize))
+        out.map(|i| (i, cw, ch))
     }
 }

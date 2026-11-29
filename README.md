@@ -63,7 +63,7 @@ From `Game.log` it opens the right page and shows your ship, mission, location, 
 
 It reads your `actionmaps.xml`, so rebound keys just work. **Settings > Keybinds** lists any it can't press. It keeps the last 5 versions in `Documents\Edge Cockpit\Binds`: when a game update wipes your binds, **Restore** puts them back as a Control Profile.
 
-The scan number is only drawn on the HUD: the game doesn't send or log it. So each **Decode signature** tap copies one strip of the game window above the crosshair and reads the digits on your PC; nothing is saved or sent. It sends no keys and changes nothing in the game, but Cloud Imperium hasn't said whether reading the screen is allowed. Use it knowing that, or leave the key alone.
+The scan number is only drawn on the HUD: the game doesn't send or log it. So each **Decode signature** tap copies the part of the game window just above the crosshair and reads the digits on your PC; nothing is saved or sent. It sends no keys and changes nothing in the game, but Cloud Imperium hasn't said whether reading the screen is allowed. Use it knowing that, or leave the key alone.
 
 The game doesn't report most switch states, so nothing is guessed: ON/OFF switches stay unlit and the gear lever stays centred until you set them. **All systems on** sets them all. Toggle-only actions are push-buttons.
 
