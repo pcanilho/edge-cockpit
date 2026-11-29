@@ -26,7 +26,7 @@ export function digest(t) {
   const seat = {};
   for (const [ship, ms] of Object.entries(t.seatMs || {})) if (ms >= 30_000) seat[ship] = Math.round(ms / 60_000);
   return { start: t.start, end: t.end, min: minutes(t), kills: t.kills, injuries: t.injuries, deaths: t.deaths,
-    missions: t.missions, failed: t.failed, ships: t.ships, seat, combat: t.combat || [], contracts: t.contracts || [] };
+    missions: t.missions, failed: t.failed, ships: t.ships, seat, combat: t.combat || [], contracts: t.contracts || [], trades: t.trades || [] };
 }
 
 /** The history with one more log backup read: its name and filtered lines. */
@@ -51,15 +51,18 @@ export function sessions(h, range, now, current = null) {
 /** Combat: being downed and your ship disabled or destroyed, newest first. */
 export const combat = list => list.flatMap(s => s.combat || []).sort((a, b) => b.at.localeCompare(a.at));
 
-/** Contracts by title: how often taken, completed, failed and withdrawn, and when last. Most taken first. */
-export function contracts(list) {
+/** Contracts grouped by title, kind or organisation (`group`): how often taken, completed, failed and
+ *  withdrawn, and when last. A contract whose kind the log did not name groups under null. Most taken first. */
+export function contracts(list, group = 'title') {
   const by = new Map();
+  const field = { title: 'title', kind: 'kind', org: 'org' }[group] || 'title';
   for (const c of list.flatMap(s => s.contracts || [])) {
-    const r = by.get(c.title) || { title: c.title, taken: 0, complete: 0, failed: 0, withdrawn: 0, last: c.at };
+    const key = c[field] ?? null;
+    const r = by.get(key) || { title: key, taken: 0, complete: 0, failed: 0, withdrawn: 0, last: c.at };
     r.taken++;
-    if (c.status in r && c.status !== 'title') r[c.status]++;
+    if (['complete', 'failed', 'withdrawn'].includes(c.status)) r[c.status]++;
     if (c.at > r.last) r.last = c.at;
-    by.set(c.title, r);
+    by.set(key, r);
   }
   return [...by.values()].sort((a, b) => b.taken - a.taken || b.last.localeCompare(a.last));
 }
@@ -86,9 +89,24 @@ export function ships(list) {
   return [...by.values()].sort((a, b) => b.min - a.min || b.sessions - a.sessions);
 }
 
-/** Balance changes within the range, newest first, and what came in and went out. */
-export function money(h, range, now) {
+/** A purchase or sale and a balance change are one when the amounts agree within this long. */
+const SAME = 20_000;
+
+/** Within the range, newest first: purchases and sales from the log (`list`, sessions) and balance changes
+ *  from the game link, a trade and the balance change it made shown as one row. Each row:
+ *  { at, delta, balance (null when the link was off), place, trade (null for a change the log did not explain) }.
+ *  Earned and spent count each change once. */
+export function money(h, range, now, list = []) {
   const from = now - RANGES[range] * DAY;
-  const rows = h.money.filter(m => Date.parse(m.at) >= from).reverse();
+  const changes = h.money.filter(m => Date.parse(m.at) >= from).map(m => ({ ...m, trade: null }));
+  const used = new Set();
+  for (const t of list.flatMap(s => s.trades || [])) {
+    if (Date.parse(t.at) < from) continue;
+    const delta = t.what === 'buy' ? -t.amount : t.amount;
+    const ta = Date.parse(t.at);
+    const i = changes.findIndex((c, k) => !used.has(k) && !c.trade && c.delta === delta && Math.abs(Date.parse(c.at) - ta) <= SAME);
+    if (i >= 0) { used.add(i); changes[i] = { ...changes[i], trade: t }; } else changes.push({ at: t.at, delta, balance: null, place: null, trade: t });
+  }
+  const rows = changes.sort((a, b) => b.at.localeCompare(a.at));
   return { rows, earned: rows.reduce((n, m) => n + Math.max(0, m.delta), 0), spent: rows.reduce((n, m) => n + Math.max(0, -m.delta), 0) };
 }

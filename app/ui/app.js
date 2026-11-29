@@ -1911,7 +1911,7 @@ const lastRow = kind => logRows.find(r => r.kind === kind);
 // The PC reads every log backup once (a year back), keeps what each said in history.json, and adds
 // balance changes the game link sends. A phone only shows it.
 let hist = null, histLoading = false, histSaveTimer = 0, histVer = 0, histGen = 0;
-let histView = { tab: store.get('log-tab', 'sessions'), range: store.get('log-range', 'week'), page: 0 };
+let histView = { tab: store.get('log-tab', 'sessions'), range: store.get('log-range', 'week'), group: store.get('log-group', 'title'), page: 0 };
 const HIST_ROWS = 4;
 async function loadHistory() {
   if (histLoading) return;
@@ -1992,6 +1992,7 @@ function dayTime(iso) {
 const dayOnly = iso => dayTime(iso).replace(/ \d\d:\d\d$/, '');
 const RANGE_TEXT = { week: 'Last 7 days', month: 'Last 30 days', year: 'Last 12 months' };
 const STATUS_TEXT = { active: 'Not finished', complete: 'Completed', failed: 'Failed', withdrawn: 'Withdrawn' };
+const GROUP_TEXT = { title: 'Contract', kind: 'Kind', org: 'Organisation' };
 const WHAT_TEXT = { down: 'Downed', disabled: 'Ship disabled', destroyed: 'Ship destroyed' };
 
 /** The History card's table: { head: [[label, cls, width]], rows: [[cells]], foot, empty }. */
@@ -2009,19 +2010,26 @@ function historyTable(v, now) {
         empty: 'Nothing downed you or your ship in this time.' };
     }
     case 'contracts': {
-      const c = history.contracts(list);
-      return { head: [['Contract', '', '44%'], ['Taken', 'r', '10%'], ['Completed', 'r', '13%'], ['Failed', 'r', '10%'], ['Withdrawn', 'r', '13%'], ['Last', 'r', '']],
-        rows: c.map(r => [esc(r.title), r.taken, r.complete, r.failed, r.withdrawn, esc(dayOnly(r.last))]),
-        foot: `${when}: ${count(c.reduce((n, r) => n + r.taken, 0), 'contract', 'contracts')} taken, ${c.reduce((n, r) => n + r.complete, 0)} completed · by the name the game gives each`,
+      const g = v.group || 'title', c = history.contracts(list, g);
+      const unnamed = { title: 'Unnamed contract', kind: 'Kind not logged', org: 'Organisation not logged' }[g];
+      return { head: [[GROUP_TEXT[g], '', '44%'], ['Taken', 'r', '10%'], ['Completed', 'r', '13%'], ['Failed', 'r', '10%'], ['Withdrawn', 'r', '13%'], ['Last', 'r', '']],
+        rows: c.map(r => [esc(r.title ?? unnamed), r.taken, r.complete, r.failed, r.withdrawn, esc(dayOnly(r.last))]),
+        foot: `${when}: ${count(c.reduce((n, r) => n + r.taken, 0), 'contract', 'contracts')} taken, ${c.reduce((n, r) => n + r.complete, 0)} completed · ${g === 'title' ? 'by the name the game gives each' : 'kind and organisation from the contract\'s first marker'}`,
         empty: 'No contract in this time.' };
     }
     case 'money': {
-      const m = history.money(hist, v.range, now);
+      const m = history.money(hist, v.range, now, list);
       const b = balance();
-      return { head: [['When', '', '26%'], ['Change', 'r', '20%'], ['Balance', 'r', '22%'], ['Where', '', '']],
-        rows: m.rows.map(x => [esc(dayTime(x.at)), signed(x.delta), aUEC(x.balance), esc(x.place || '–')]),
-        foot: `${when}: earned ${aUEC(m.earned)}, spent ${aUEC(m.spent)} aUEC · from the game link, counted only while it is live`,
-        empty: b == null && !onPhone ? 'Your balance comes from the game link. Turn it on in Settings, Game link, and changes show here.' : 'No change to your balance in this time.' };
+      const what = x => {
+        const t = x.trade;
+        if (!t) return x.place || '–';
+        const q = t.scu ? `${+t.qty.toFixed(2)} SCU of cargo` : `${t.qty > 1 ? `${t.qty} × ` : ''}${t.item || 'an item'}`;
+        return `${t.what === 'buy' ? 'Bought' : 'Sold'} ${q}${t.shop ? ` · ${t.shop}` : ''}`;
+      };
+      return { head: [['When', '', '20%'], ['Change', 'r', '15%'], ['Balance', 'r', '15%'], ['What and where', '', '']],
+        rows: m.rows.map(x => [esc(dayTime(x.at)), signed(x.delta), x.balance == null ? '–' : aUEC(x.balance), esc(what(x))]),
+        foot: `${when}: earned ${aUEC(m.earned)}, spent ${aUEC(m.spent)} aUEC · purchases and sales from Game.log, balance from the game link`,
+        empty: b == null && !onPhone ? 'No purchase or sale in this time. Turn on the game link in Settings for every change to your balance.' : 'No change to your balance in this time.' };
     }
     case 'ships': {
       const sh = history.ships(list);
@@ -2046,13 +2054,14 @@ function paintPast() {
   if (!$('lg-past')) return;
   if (!hist) { loadHistory(); return; }
   const v = histView, now = Date.now();
-  const key = `${histVer}|${v.tab}|${v.range}|${v.page}|${session.start}|${session.end}|${balance() == null}`;
+  const key = `${histVer}|${v.tab}|${v.range}|${v.group}|${v.page}|${session.start}|${session.end}|${balance() == null}`;
   if (key === histKey && $('lg-hbar').childElementCount) return;
   histKey = key;
   const t = historyTable(v, now);
   const pages = Math.max(1, Math.ceil(t.rows.length / HIST_ROWS));
   v.page = Math.min(v.page, pages - 1);
   $('lg-hbar').innerHTML = histSeg([['sessions', 'Sessions'], ['combat', 'Combat'], ['contracts', 'Contracts'], ['money', 'Money'], ['ships', 'Ships']], v.tab, 'ht')
+    + (v.tab === 'contracts' ? histSeg([['title', 'Name'], ['kind', 'Kind'], ['org', 'Organisation']], v.group, 'hg') : '')
     + '<span class="sp"></span>' + histSeg([['week', 'Week'], ['month', 'Month'], ['year', 'Year']], v.range, 'hr');
   const rows = t.rows.slice(v.page * HIST_ROWS, (v.page + 1) * HIST_ROWS);
   $('lg-past').innerHTML = `<tr>${t.head.map(([h, c, w]) => `<th class="${c}"${w ? ` style="width:${w}"` : ''}>${h}</th>`).join('')}</tr>`
@@ -2068,6 +2077,7 @@ function historyTap(e) {
   const d = b.dataset;
   if (d.ht) { histView = { ...histView, tab: d.ht, page: 0 }; store.set('log-tab', d.ht); }
   else if (d.hr) { histView = { ...histView, range: d.hr, page: 0 }; store.set('log-range', d.hr); }
+  else if (d.hg) { histView = { ...histView, group: d.hg, page: 0 }; store.set('log-group', d.hg); }
   else if (d.hp) histView = { ...histView, page: Math.max(0, histView.page + Number(d.hp)) };
   else return;
   tick('tap');
