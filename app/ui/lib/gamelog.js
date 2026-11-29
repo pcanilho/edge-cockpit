@@ -507,27 +507,53 @@ function step(state, ev) {
 
 // ---------- session recap ----------
 /** A fresh tally, from the log time a session started (ISO string or null). */
-export const NEW_TALLY = Object.freeze({ start: null, end: null, kills: 0, injuries: 0, deaths: 0, dropped: null, ships: [], missions: 0, failed: 0, crimeMax: 0, places: [], routes: 0 });
+export const NEW_TALLY = Object.freeze({ start: null, end: null, kills: 0, injuries: 0, deaths: 0, dropped: null, ships: [], missions: 0, failed: 0, crimeMax: 0, places: [], routes: 0,
+  // For the Log page's history: ms in each ship's seat, what downed you or your ship, and each contract.
+  seatMs: {}, combat: [], contracts: [] });
+/** At most this many combat events and contracts are kept per session. */
+const KEEP = 60;
+const keep = (xs, x) => (xs.length >= KEEP ? xs : [...xs, x]);
+// Time in the seat you were in before this line.
+function seated(n, a, from, ts) {
+  if (!a.seated || !a.ship || !from || !ts) return n;
+  const ms = Date.parse(ts) - Date.parse(from);
+  return ms > 0 ? { ...n, seatMs: { ...n.seatMs, [a.ship]: (n.seatMs[a.ship] || 0) + ms } } : n;
+}
 /** The log line's timestamp, or null. */
 export const stamp = line => /^<(\d{4}-\d\d-\d\dT[\d:.]+Z)>/.exec(line)?.[1] || null;
 
 /** Adds what changed from state a to state b to the session tally t; ts is the line's time. */
 export function tally(t, a, b, ts) {
-  if (a === b) return ts && t.start ? { ...t, end: ts } : t;
+  if (a === b) return ts && t.start ? seated({ ...t, end: ts }, a, t.end, ts) : t;
   if (a.menu && !b.menu) return { ...NEW_TALLY, start: ts, end: ts };
   // Why the session ended, for the recap.
   if (b.dropped && b.dropped !== a.dropped) return { ...t, dropped: b.dropped };
   if (b.menu) return t;
-  const n = { ...t, end: ts || t.end };
+  let n = seated({ ...t, end: ts || t.end }, a, t.start ? t.end : null, ts);
+  const at = ts || t.end;
   if (!n.start) n.start = ts;
   if (b.kills > a.kills) n.kills += b.kills - a.kills;
   if (b.hurt > a.hurt) n.injuries += b.hurt - a.hurt;
-  if (b.down && !a.down) n.deaths++;
+  if (b.down && !a.down) {
+    n.deaths++;
+    n.combat = keep(n.combat, { at, what: 'down', by: b.downedBy?.by ? culprit(b.downedBy.by, b.me) : null, weapon: b.downedBy?.weapon ? weaponName(b.downedBy.weapon) : null, ship: b.seated ? b.ship : null });
+  }
+  if (b.seated && b.wrecked > a.wrecked && b.ship === a.ship) n.combat = keep(n.combat, { at, what: b.wrecked >= 2 ? 'destroyed' : 'disabled', by: culprit(b.wreckedBy, b.me), weapon: null, ship: b.ship });
   if (b.seated && b.ship && (!a.seated || a.ship !== b.ship) && !n.ships.includes(b.ship)) n.ships = [...n.ships, b.ship];
   const ma = a.mission, mb = b.mission;
   if (mb && mb.seq !== ma?.seq && mb.status !== ma?.status) {
     if (mb.status === 'complete') n.missions++;
     if (mb.status === 'failed') n.failed++;
+  }
+  // Each contract once, with how it ended: accepted, then complete, failed or withdrawn.
+  if (mb?.contract && mb.seq !== ma?.seq) {
+    const last = n.contracts[n.contracts.length - 1];
+    if (mb.status === 'active' && (ma?.contract !== mb.contract || ma?.status !== 'active')) n.contracts = keep(n.contracts, { at, title: mb.contract, status: 'active' });
+    else if (mb.status !== 'active' && mb.status !== ma?.status) {
+      n.contracts = last?.title === mb.contract && last.status === 'active'
+        ? [...n.contracts.slice(0, -1), { ...last, status: mb.status, end: at }]
+        : keep(n.contracts, { at, title: mb.contract, status: mb.status, end: at });
+    }
   }
   if (b.crime > n.crimeMax) n.crimeMax = b.crime;
   if (b.location && b.location !== a.location) { const p = placeName(b.location); if (p && !n.places.includes(p)) n.places = [...n.places, p]; }

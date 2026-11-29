@@ -32,8 +32,8 @@ It starts with Windows, wakes when Star Citizen starts and goes dark when you qu
 - **Downed**: revive request.
 - **MFD & assists**: MFD screens, light amplification, auto precision, wind compensation, Self repair all.
 - **Map**: Starmap and route keys. Tap **Map** again for a 3D chart of your system: planets, moons, Lagrange points and gateways from UEX's list of places, not to scale. The game sends no coordinates, so the marker sits on the place `Game.log` last named. Tap a place for its stations and best trades; **Verse > Find > a commodity > Show on chart** lights where it sells best.
-- **Log**: this session's stats, who downed you, region and shard, last jump, refinery jobs, a timeline, and past sessions from the game's log backups.
-- **Verse**: executive hangar cycle (you sync it; hidden after a patch until you sync again), keycard printer and Ruin vault door timers, RSI server status, and the market where you are: buy and sell here, nearby, or find any commodity. Prices and stock are player reports from [UEX](https://uexcorp.space), each with its age. If the page doesn't know where you are, **Locate** (on foot) opens your inventory for a moment so `Game.log` names the place.
+- **Log**: this session's stats (and your aUEC balance with the game link on), who downed you, region and shard, last jump, refinery jobs, a timeline, and History: sessions, combat, contracts, money and ships over a week, a month or a year. History is read from the game's log backups and kept by the app, so it outlives them.
+- **Verse**: executive hangar cycle (you sync it; hidden after a patch until you sync again), keycard printer and Ruin vault door timers, RSI server status, and the market where you are: buy and sell here, nearby, find any commodity, or **Your ship**: runs sized to your hold, your balance and the stock. Prices and stock are player reports from [UEX](https://uexcorp.space), each with its age. If the page doesn't know where you are, **Locate** (on foot) opens your inventory for a moment so `Game.log` names the place.
 
 | | |
 | --- | --- |
@@ -79,7 +79,7 @@ What the game doesn't send (door state, port locks, flashlight, the gun group) s
 
 If a patch changes the log lines it reads, an amber **Log lines missing** chip says so, with a button to report it.
 
-Nothing is sent about you. Network calls: FleetYards for ship images (once per ship) and, on the Telemetry Ship page, its 3D model and paints (kept in the app's cache), the Star Citizen Wiki for the stats of guns the game names (every 12 h), GitHub for updates, and while the Verse page is open, UEX for prices (every 30 min) and RSI's status page (every 5 min), and on the system chart, UEX's list of places (once a week).
+Nothing is sent about you. Network calls: FleetYards for ship images (once per ship) and, on the Telemetry Ship page, its 3D model and paints (kept in the app's cache), the Star Citizen Wiki for the stats of guns the game names (every 12 h), GitHub for updates, and while the Verse page is open, UEX for prices (every 30 min) and its list of places and ship holds (every 12 h) and RSI's status page (every 5 min), and on the system chart, UEX's list of places (once a week).
 
 ## If keys do nothing
 

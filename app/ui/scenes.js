@@ -245,11 +245,11 @@ function logPage() {
   // Two plates, so that two-row mode can stack them.
   const list = plate(1488, 1066, 'This session', { cls: 'logp' });
   const stats = [['lg-time', 'Played'], ['lg-kills', 'Injuries'], ['lg-deaths', 'Downed'], ['lg-missions', 'Missions'], ['lg-ships-n', 'Ships flown']]
-    .map(([id, l]) => `<div><b id="${id}">0</b><small>${esc(l)}</small></div>`).join('');
+    .map(([id, l]) => `<div><b id="${id}">0</b><small>${esc(l)}</small></div>`).join('') + '<div hidden><b id="lg-bal"></b><small>aUEC balance</small></div>';
   return [add(p,
     card('lg-down', 24, 46, 520, 150, 'Last downed'), card('lg-where', 556, 46, 520, 150, 'Where'),
     card('lg-ref', 24, 204, 520, 150, 'Refinery'), card('lg-ships', 556, 204, 520, 150, 'Ships'),
-    screen(24, 362, 1052, 318, '<small>Past sessions</small><span class="note" id="lg-past-note"></span><table id="lg-past"></table>', 'past')),
+    screen(24, 362, 1052, 318, '<div class="hbar" id="lg-hbar"></div><table id="lg-past"></table><div class="note" id="lg-past-note"></div>', 'past hist')),
   add(list, screen(24, 46, 1018, 96, stats, 'stats'), screen(24, 154, 1018, 526, '<ol id="lg-list"></ol>', 'list'))];
 }
 
