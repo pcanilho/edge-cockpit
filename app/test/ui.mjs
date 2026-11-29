@@ -317,6 +317,13 @@ for (const [id, title, mods] of [['mining', 'Speed limit', 'lalt'], ['salvage', 
   const w = await page.evaluate(() => window.__keys.filter(k => 'wheel' in k).map(k => [k.wheel, k.mods]));
   if (!w.length || w.some(([, m]) => m !== mods) || !w.some(([c]) => c > 0) || !w.some(([c]) => c < 0)) problems.push(`${title} slider sent ${JSON.stringify(w)}`);
 }
+// Power throttle to maximum or minimum is a double tap of the step key in the game.
+for (const l of ['Power throttle maximum', 'Power throttle minimum']) {
+  await page.evaluate(() => { window.__keys = []; });
+  await page.evaluate(l => window.xfd.press(l), l);
+  const sent = await page.evaluate(() => window.__keys.filter(k => k.spec && k.mode === 'tap').map(k => k.spec));
+  if (sent.length !== 2 || sent[0] !== sent[1]) problems.push(`${l} sent ${JSON.stringify(sent)}, not a double tap`);
+}
 // Controls that send steps show no value: no percentages anywhere on the console.
 for (const id of ['mining', 'cargo', 'salvage']) {
   const pct = await page.evaluate(id => { window.xfd.show(id); return /\d+\s*%/.test(document.getElementById('console').textContent); }, id);
