@@ -1,8 +1,6 @@
-# Signature reader data
+# Signature table
 
-`digits.bin` and `icons.bin` are the digit and HUD icon samples the signature reader (`src/scan.rs`) matches against. They are converted from the sample sets of [SC Signature](https://github.com/loggood22/sc-signature) (digit samples rendered from open fonts, plus samples cut from game screenshots), and the signature table in `scan.rs` comes from its `shared/signatures.csv`, which credits scminer.rocks, the Citizen Starter Guide and community lists.
-
-Format: a little-endian `u32` count, then per sample one label byte, one weight byte and 262 bytes of features (each value × 512): a 16 × 16 bilinear scale of the glyph plus six aspect slots.
+The signature table in `src/scan.rs` comes from [SC Signature](https://github.com/loggood22/sc-signature)'s `shared/signatures.csv`, which credits scminer.rocks, the Citizen Starter Guide and community lists.
 
 ## NOTICE
 

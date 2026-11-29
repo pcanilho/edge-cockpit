@@ -44,4 +44,4 @@ jobs:
         working-directory: app/src-tauri
         env:
           SCAN_FIXTURES: ${{ runner.temp }}/bands
-        run: cargo test --locked scan_eval -- --ignored --nocapture
+        run: cargo test --release --locked scan_eval -- --ignored --nocapture

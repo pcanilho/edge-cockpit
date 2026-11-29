@@ -1996,7 +1996,7 @@ export default {
     idle: "Scan a rock, then tap Decode signature.",
     idleNote: "Reads the game window once per tap.",
     none: "No scan number on screen",
-    noneNote: "Scan so the number shows above the crosshair, then tap again.",
+    noneNote: "Scan so the number shows near the crosshair, then tap again.",
     unread: "Could not read the number",
     unreadNote: "Keep it on screen, away from the sun, and tap again.",
     nogame: "Star Citizen is not in front",

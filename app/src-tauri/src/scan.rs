@@ -344,9 +344,10 @@ fn sheet(src: &[u8], w: usize, cuts: &[Cut], px: usize) -> (Gray, Vec<(usize, us
 }
 
 /// A recognised line as a signature: digits with one optional thousands comma (or the dot or
-/// space some languages use), nothing else.
+/// space some languages use, or the slash the recogniser sometimes sees in the HUD's slanted
+/// comma), nothing else.
 fn number(text: &str) -> Option<u32> {
-    let t: String = text.chars().filter(|c| !c.is_whitespace()).map(|c| if c == '.' { ',' } else { c }).collect();
+    let t: String = text.chars().filter(|c| !c.is_whitespace()).map(|c| if c == '.' || c == '/' { ',' } else { c }).collect();
     let (head, tail) = t.split_once(',').unwrap_or(("", t.as_str()));
     let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     let ok = if head.is_empty() { (4..=6).contains(&tail.len()) } else { (1..=3).contains(&head.len()) && tail.len() == 3 };
@@ -561,8 +562,9 @@ mod tests {
         assert_eq!(number("21,425"), Some(21425));
         assert_eq!(number("21.425"), Some(21425));
         assert_eq!(number("21 425"), Some(21425));
+        assert_eq!(number("21/425"), Some(21425));
         assert_eq!(number("7800"), Some(7800));
-        for bad in ["2,1425", "021,425", "21,42", "1,2,345", "21,4S5", "425", ""] {
+        for bad in ["2,1425", "021,425", "21,42", "1,2,345", "21,4S5", "21/+25", "8,eco", "425", ""] {
             assert_eq!(number(bad), None, "{bad}");
         }
     }
