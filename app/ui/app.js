@@ -1906,7 +1906,7 @@ const lastRow = kind => logRows.find(r => r.kind === kind);
 // ---------- past sessions: the game's own log backups, read once per Game.log ----------
 let past = null, pastLoading = false;
 // People: players the log named, from this Game.log (people) and the backups (pastPeople). Marks are yours, kept on this PC.
-let people = {}, pastPeople = {}, logTab = 'timeline';
+let people = {}, pastPeople = {}, peopleSid = null, logTab = 'timeline';
 const marks = () => store.get('people-marks', {});
 async function loadPast() {
   if (pastLoading) return;
@@ -2096,7 +2096,7 @@ function onLog({ lines, live, reset }) {
   if (reset) recent = [];
   recent = recent.concat(lines).slice(-RECENT_MAX);
   // A new Game.log means a new channel or a restart: its binds may differ too.
-  if (reset) { past = null; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; people = {}; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
+  if (reset) { past = null; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; people = {}; peopleSid = null; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
   for (const line of lines) {
     const ev = parseLine(line);
     const was = game;
@@ -2108,9 +2108,11 @@ function onLog({ lines, live, reset }) {
     session = tally(session, was, game, stamp(line));
     if (ev) for (const e of logFor(was, game)) logRows.unshift({ ...e, ts: stamp(line) });
     if (ev) {
+      // A session is named by its Join PU time, as peopleOf() names those in the backups.
+      if (ev.type === 'session') peopleSid = stamp(line);
       const found = met(was, game, ev);
       if (found.length) {
-        people = meet(people, found, stamp(line), session.start);
+        people = meet(people, found, stamp(line), peopleSid || stamp(line));
         // A player you marked hostile, named again.
         const mk = live ? marks() : {};
         for (const f of found) if (mk[f.who] === 'hostile') raise({ text: `Hostile ${f.who} · ${lastText(f, shipLabel)}`, tone: 'bad' });
