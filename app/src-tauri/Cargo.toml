@@ -65,6 +65,13 @@ windows = { version = "0.62", features = [
   "Win32_Storage_Packaging_Appx",
   "ApplicationModel",
   "ApplicationModel_Activation",
+  "Foundation",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Security_Cryptography",
+  "Storage_Streams",
 ] }
 
 [profile.release]

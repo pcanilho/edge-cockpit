@@ -1466,6 +1466,48 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await ctx.close();
 }
 
+// Decode signature: every answer the readout can give fits its key and screen, on the Edge
+// and on a phone set to Signature.
+{
+  const SCANS = {
+    one: { outcome: { kind: 'value', value: 12810, ms: 14 }, fits: [{ name: 'Iron', kind: 'ship', count: 3, each: 4270 }] },
+    two: { outcome: { kind: 'value', value: 19200, ms: 14 }, fits: [{ name: 'Savrilium', kind: 'ship', count: 6, each: 3200 }, { name: 'Aslarite', kind: 'ship', count: 5, each: 3840 }] },
+    none: { outcome: { kind: 'none', ms: 9 } }, unsure: { outcome: { kind: 'unsure', ms: 9 } }, nogame: { outcome: { kind: 'nogame' } },
+  };
+  let at = 1;
+  for (const id of ['mining', 'salvage']) {
+    await page.evaluate(id => window.xfd.show(id), id);
+    for (const [k, r] of Object.entries(SCANS)) {
+      await page.evaluate(r => window.xfd.scan(r), { ...r, at: Date.now() + at++ });
+      await checkLabels(`${id} signature ${k}`);
+      if (shots && k !== 'unsure') await page.screenshot({ path: join(shots, `signature-${id}-${k}.png`) });
+    }
+  }
+  await page.evaluate(() => window.xfd.show('log'));
+  await page.evaluate(() => document.querySelector('#lg-tabs [data-lgtab=finds]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  await checkLabels('log finds');
+  if (shots) await page.screenshot({ path: join(shots, 'log-finds.png') });
+  await page.evaluate(() => document.querySelector('#lg-tabs [data-lgtab=timeline]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  for (const [W, H, tag] of [[393, 852, 'portrait'], [852, 393, 'landscape']]) {
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: shots ? 2 : 1 });
+    const ph = await ctx.newPage();
+    ph.on('pageerror', e => errors.push(`signature phone ${tag}: ${e.message}`));
+    await ph.addInitScript(TEXT_CHECK);
+    await ph.route(/fleetyards|fltyrd/, r => r.abort());
+    await ph.goto(base + '?phone&demo=ship');
+    await ph.waitForSelector('body[data-ready]');
+    await ph.evaluate(() => window.xfd.phonePlate('signature'));
+    for (const [k, r] of Object.entries(SCANS)) {
+      await ph.evaluate(r => window.xfd.scan(r), { ...r, at: Date.now() + at++ });
+      const off = await ph.evaluate(() => { const s = document.querySelector('body > .sig-phone'); if (!s || s.hidden) return 'no Signature screen'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.bottom > innerHeight + 1 || b.left < -1); }).map(e => e.className || e.tagName).slice(0, 3).join(', ') || (r.bottom > innerHeight + 1 ? 'screen' : ''); });
+      if (off) problems.push(`signature phone ${tag} ${k}: runs off the screen: ${off}`);
+      await checkLabels(`signature phone ${tag} ${k}`, false, ph);
+      if (shots && (k === 'one' || k === 'two')) await ph.screenshot({ path: join(shots, `signature-phone-${tag}-${k}.png`) });
+    }
+    await ctx.close();
+  }
+}
+
 const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize || 0);
 
 report.push(`pages checked: ${ids.length}`, `slowest first build: ${worstBuild.toFixed(1)} ms (budget ${BUDGET.firstBuildMs})`,

@@ -25,6 +25,8 @@ import * as tp from './telepages.js';
 import * as approach from './lib/approach.js';
 import { reportText, issueBody } from './lib/report.js';
 import * as history from './lib/history.js';
+import * as sig from './signature.js';
+import { tally as tallyFinds } from './lib/signature.js';
 import { tr, trn, trf, group, applyDom } from './lib/i18n.js';
 
 // The page's own text, from the strings table, before anything reads it.
@@ -682,6 +684,7 @@ function paintGauges() {
       }
     }
     autoApproach(st);
+    autoMining();
   } else { seatSeen = ''; tp.forget(); leaveApproach(); }
   if (on !== gaugesShown) { gaugesShown = on; paintSoftkeys(); }
   // Status screens of yours that show game values follow every update.
@@ -694,6 +697,17 @@ function paintGauges() {
 // to the page you were on. A page you pick meanwhile wins until the next landing or takeoff.
 // Out of the pilot seat (on foot, another seat, the link gone) it hands the page back at once, to
 // what Follow game shows now: On foot after you get out, rather than the ship page you left.
+// Follow game, 5.0 and later: in a mining ship, switching to scanning or mining mode opens its page,
+// once per switch. No recording has the field yet, so this waits.
+let opSeen = null;
+function autoMining() {
+  const op = tele.operatorMode(link.live);
+  if (op === opSeen) return;
+  opSeen = op;
+  // Only in a mining ship: fighters scan too.
+  if (!opts.auto || (op !== tele.OP.scanning && op !== tele.OP.mining) || !rolePage || moduleOf(rolePage) !== 'mining') return;
+  if (current !== rolePage) show(rolePage);
+}
 let approachState = approach.idle(), approachBack = null, approachFollow = null, seatLeftAt = -Infinity;
 function autoApproach(st) {
   const d = tp.flightOf(link.live);
@@ -2181,8 +2195,19 @@ document.addEventListener('pointerup', e => {
   if (d.pr) { peopleView = { range: d.pr, page: 0 }; store.set('people-range', d.pr); }
   else peopleView = { ...peopleView, page: Math.max(0, peopleView.page + Number(d.pp)) };
   tick('tap');
-  paintPeople();
+  if (logTab === 'finds') paintFinds(); else paintPeople();
 });
+/** The Finds tab: what your decodes found, where, over the span picked. Ties are left out. */
+function paintFinds() {
+  const esc = controls.esc, range = peopleView.range;
+  const all = tallyFinds(sig.finds(), range, Date.now());
+  $('lg-prange').innerHTML = ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join('');
+  $('lg-people-note').innerHTML = `<span>${tr('finds.note')}</span>`;
+  const day = t => { const d = new Date(t); return `${d.toLocaleDateString([], { day: 'numeric', month: 'short' })} ${hhmm(t)}`; };
+  const rows = all.slice(0, PEOPLE_ROWS).map(f => `<tr><td><b>${esc(f.name)}</b><small>${tr(`sig.kind.${f.kind}`)}</small></td><td>${f.place ? esc(f.place) : `<i>${tr('finds.noPlace')}</i>`}</td><td class="n">${f.scans}</td><td class="n">${f.rocks}</td><td>${day(f.last)}</td></tr>`).join('');
+  $('lg-finds').innerHTML = `<tr><th>${tr('finds.col.rock')}</th><th>${tr('finds.col.where')}</th><th class="n">${tr('finds.col.scans')}</th><th class="n">${tr('finds.col.rocks')}</th><th>${tr('finds.col.last')}</th></tr>`
+    + (rows || `<tr><td class="empty" colspan="5">${tr('finds.empty')}</td></tr>`);
+}
 /** The People tab: who the log named, how you met, when, in how many sessions, and your mark. */
 function paintPeople() {
   const esc = controls.esc, mk = marks();
@@ -2221,9 +2246,10 @@ function paintLog() {
     tabs.querySelectorAll('button').forEach(b => controls.pressable(b, { up: () => { if (logTab !== b.dataset.lgtab) { logTab = b.dataset.lgtab; tick('page'); paintLog(); } }, cancel: () => {} }));
   }
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.lgtab === logTab));
-  const onPeople = logTab === 'people';
-  $('lg-list').hidden = onPeople; $('lg-people').hidden = !onPeople; $('lg-people-note').hidden = !onPeople; $('lg-prange').hidden = !onPeople;
+  const onPeople = logTab === 'people', onFinds = logTab === 'finds', side = onPeople || onFinds;
+  $('lg-list').hidden = side; $('lg-people').hidden = !onPeople; $('lg-finds').hidden = !onFinds; $('lg-people-note').hidden = !side; $('lg-prange').hidden = !side;
   if (onPeople) paintPeople();
+  if (onFinds) paintFinds();
   const esc = controls.esc, set = (id, t = '', p = '', q = '', b = '') => {
     $(id + '-t').textContent = t; $(id + '-b').textContent = b; $(id + '-p').innerHTML = p; $(id + '-q').innerHTML = q;
     $(id + '-b').closest('.card').classList.toggle('none', !b);
@@ -2437,7 +2463,7 @@ async function poll() {
 }
 
 // ---------- phones: Settings > Phones on the PC ----------
-const PLATES = ['swipe', 'status', 'power', 'role', 'flight', 'gear'].map(k => [k, tr(`phones.plate.${k}`)]);
+const PLATES = ['swipe', 'status', 'power', 'role', 'flight', 'gear', 'signature'].map(k => [k, tr(`phones.plate.${k}`)]);
 const PLATE_NAMES = Object.fromEntries(PLATES);
 let phonesState = null;
 async function paintPhones() {
@@ -2457,7 +2483,7 @@ async function paintPhones() {
   const gone = new Set(v.moved);
   const rows = v.list.map(p => `<div class="opt choice${p.online ? '' : ' off'}" data-id="${esc(p.id)}">${controls.icon('phone', 34).replace('class="i"', 'class="i ico"')}
     <span class="txt">${esc(p.name)}<small><i class="live"></i>${p.online ? tr('phones.connected') : tr('phones.seen', { ago: ago(p.seen) })}</small></span>
-    ${seg('which', PLATES, p.plate)}${seg('mode', [['copy', tr('phones.copy')], ['move', tr('phones.move')]], p.mode, p.plate === 'swipe' || p.plate === 'status')}
+    ${seg('which', PLATES, p.plate)}${seg('mode', [['copy', tr('phones.copy')], ['move', tr('phones.move')]], p.mode, ['swipe', 'status', 'signature'].includes(p.plate))}
     <button class="forget">${tr('phones.forget')}</button></div>`).join('');
   $('ph-list').innerHTML = (v.list.length ? `<div class="here"><small>${tr('phones.here')}</small>${here.map(k => `<span class="${gone.has(k) ? 'gone' : ''}">${PLATE_NAMES[k]}</span>`).join('')}${gone.size ? `<em>${tr('phones.movedBack')}</em>` : ''}</div>` : '')
     + rows + `<p class="hint">${v.list.length ? tr('phones.hint') : tr('phones.none')}</p>`;
@@ -2688,6 +2714,15 @@ editor.init({
   remove: id => window.xfd.deletePage(id),
 });
 chart.init({ game: () => game, fix: () => chartFix, bridge, current: () => current });
+// Decode signature: the fits that make sense depend on where you are (a salvage ship reads debris,
+// on foot or in a ground vehicle such as the ROC reads deposits, whatever page shows, else ship minerals).
+sig.init({
+  kind: () => { const base = moduleOf(current), m = (base && store.get(`module:${base}`, null)) || base; return m === 'salvage' ? 'salvage' : m === 'ground' || !game.seated || ship?.role === 'ground' || /(^|_)ROC(_|$)/i.test(game.ship || '') ? 'ground' : 'ship'; },
+  place: () => (game.location ? placeName(game.location) : null),
+  system: () => game.system || null,
+  market: () => bridge.worldPrices(),
+  tick, keepFinds: !onPhone,
+});
 world.init({ showOnChart: name => { chart.show(name); show('chart'); }, fire, ship: () => (game.ship ? shipLabel(game.ship) : null), balance, keyHint: k => bindOf(k), game: () => game, location: () => ({ id: placeSeen.id || game.location, ...placeSeen }), store, bridge, raise, tick, hhmm, current: () => current, painted: els => { if (onPhone) phone.repainted(els); } });
 perf.init({ hold: document.querySelector('#mfd .brand'), parent: $('mfd'), perf: bridge.perf, tick });
 bridge.onKeySent(perf.keySent);
@@ -2742,5 +2777,5 @@ window.xfd = {
   telemetry: applyTelemetry,
   /** Presses a key by label, as a touch would (UI tests). */
   press: l => fire(K.key(l)),
-  show, current: () => current, raise, setup: showSetup, legend: showLegend, feed: (lines, live = true) => onLog({ lines, live }), recap: t => { session = { ...NEW_TALLY, ...t }; showRecap(); }, perf: perf.toggle, showSection, bindHealth, reloadBinds, bindsProfile, reportProblem, backupProfile, paintBackups, pages: () => layout.decks.find(d => d.id === 'main').pages.map(p => p.id), chart: chart.state, chartGoods: name => { chart.show(name); show('chart'); } };
+  show, current: () => current, raise, setup: showSetup, legend: showLegend, feed: (lines, live = true) => onLog({ lines, live }), recap: t => { session = { ...NEW_TALLY, ...t }; showRecap(); }, perf: perf.toggle, showSection, bindHealth, reloadBinds, bindsProfile, reportProblem, backupProfile, paintBackups, pages: () => layout.decks.find(d => d.id === 'main').pages.map(p => p.id), chart: chart.state, chartGoods: name => { chart.show(name); show('chart'); }, scan: sig.testReceive, phonePlate: plate => phone.configure({ plate }) };
 document.body.dataset.ready = '1';

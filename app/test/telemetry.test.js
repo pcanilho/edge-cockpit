@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { switchesOf, keyLamps, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame } from '../ui/lib/telemetry.js';
+import { switchesOf, operatorMode, keyLamps, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame } from '../ui/lib/telemetry.js';
 import { Keys, RENAMED } from '../ui/lib/renamed.js';
 
 const U = JSON.parse(readFileSync(new URL('./fixtures/telemetry-prospector.json', import.meta.url)));
@@ -13,6 +13,17 @@ test('switches read from a real frame', () => {
     decoupled: false, limiter: true, gsafe: false, esp: false, prox: false, stability: true, gravcomp: true, windcomp: true,
     lightamp: false, advhud: false, navmode: 'scm', gimbal: true, stagger: false,
   });
+});
+
+test('the operator mode lights the scan and industrial modes on 5.0 only', () => {
+  const st = m => ({ actor: { state: { crew_role: 1, operator_mode: m } } });
+  assert.deepEqual(switchesOf(st(7)), { scan: false, industrial: true });
+  assert.deepEqual(switchesOf(st(11)), { scan: false, industrial: true });
+  assert.deepEqual(switchesOf(st(6)), { scan: true, industrial: false });
+  assert.deepEqual(switchesOf(st(2)), { scan: false, industrial: false });
+  // 4.10 doesn't send it: both stay unknown.
+  assert.deepEqual(switchesOf(st(undefined)), {});
+  assert.equal(operatorMode(st(0)), null);
 });
 
 test('nothing is claimed without the section', () => {

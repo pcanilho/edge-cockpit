@@ -1036,7 +1036,7 @@ label.hx input { position: absolute; visibility: hidden; pointer-events: none; }
 .plist { display: flex; flex-direction: column; gap: 14px; min-width: 0; overflow-y: auto; }
 .plist .opt { display: grid; grid-template-columns: 34px 1fr auto auto; align-items: center; gap: 12px 16px; height: auto; min-height: 0; padding-block: 14px; flex: none; }
 .plist .opt .seg.which { grid-column: 1 / -1; grid-row: 2; display: flex; }
-.plist .opt .seg.which button { flex: 1 1 0; padding: 0 4px; letter-spacing: .1em; }
+.plist .opt .seg.which button { flex: 1 1 auto; padding: 0 4px; letter-spacing: .1em; }
 .plist .opt .seg.mode { grid-column: 3; grid-row: 1; }
 .plist .opt .forget { grid-column: 4; grid-row: 1; height: 56px; }
 .plist .ico { width: 34px; height: 34px; color: var(--accent); }
@@ -1498,3 +1498,78 @@ svg.gx { display: block; overflow: visible; }
   font: 700 13px/1 var(--hud); letter-spacing: .2em; text-transform: uppercase; color: var(--ink); }
 .sc-in > .sc-x:active { transform: translateY(2px); }
 .sc-in { position: absolute; }
+
+/* Decode signature (signature.js): the key, the readout beside it, and a device's Signature screen. */
+.sig-key .st { color: var(--muted); }
+.sig-key.busy .cap { filter: brightness(1.15); }
+.sig-key.compact .st { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 30px; letter-spacing: .04em; text-transform: none; }
+.sig-key.compact .st b { font: 700 12px/1.2 var(--hud); color: var(--ink); text-align: center; }
+.sig-key.compact .st i { font: 600 10px/1 var(--mono, "JetBrains Mono", monospace); font-style: normal; color: var(--muted); }
+.sig-key.compact .st em { font: 600 10px/1.2 var(--body); font-style: normal; color: var(--hold); text-align: center; }
+.sig-scr { background: radial-gradient(130% 100% at 20% 0%, #102230, #060b10 70%); }
+.sig-scr::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; background: repeating-linear-gradient(0deg, #ffffff06 0 1px, transparent 1px 3px); }
+.sig-scr .br { inset: 8px; pointer-events: none; z-index: 2; opacity: .45; --c: var(--paint);
+  background: linear-gradient(var(--c), var(--c)) 0 0/14px 1.5px no-repeat, linear-gradient(var(--c), var(--c)) 0 0/1.5px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 0/14px 1.5px no-repeat, linear-gradient(var(--c), var(--c)) 100% 0/1.5px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) 0 100%/14px 1.5px no-repeat, linear-gradient(var(--c), var(--c)) 0 100%/1.5px 14px no-repeat,
+    linear-gradient(var(--c), var(--c)) 100% 100%/14px 1.5px no-repeat, linear-gradient(var(--c), var(--c)) 100% 100%/1.5px 14px no-repeat; }
+.sig-scr .t { left: 20px; right: 20px; top: 18px; display: flex; align-items: center; gap: 10px; font: 700 9px/1 var(--hud); letter-spacing: .24em; text-transform: uppercase; color: var(--muted); }
+.sig-scr .t i { flex: 1; height: 1px; background: linear-gradient(90deg, #ffffff26, transparent); }
+.sig-scr .t span:last-child { font: 600 10px/1 "JetBrains Mono", monospace; letter-spacing: .06em; color: var(--dim); }
+.sig-scr .eq { left: 20px; top: 38px; font: 600 12px/1 "JetBrains Mono", monospace; color: var(--muted); letter-spacing: .04em; white-space: nowrap; }
+.sig-scr .eq b { color: var(--paint); font-weight: 700; font-size: 15px; letter-spacing: .06em; }
+.sig-scr .row { left: 20px; right: 20px; top: 64px; display: flex; align-items: center; gap: 12px; white-space: nowrap; }
+.sig-scr .row .n { font: 700 40px/1 var(--hud); color: var(--ink); text-shadow: 0 0 14px #e4ebf133; }
+.sig-scr .row .x { font: 600 20px/1 var(--hud); color: var(--muted); }
+.sig-scr .row .m { font: 700 28px/1 var(--hud); color: var(--ink); letter-spacing: .02em; text-shadow: 0 0 14px #e4ebf126; }
+.sig-scr .row.long .m { font-size: 23px; }
+.sig-scr .row.long .rocks { display: none; }
+.sig-scr .rocks { margin-left: auto; display: flex; gap: 3px; }
+.sig-scr .rocks svg { width: 14px; height: 14px; fill: #c3ccd51f; stroke: var(--paint); stroke-width: 1.3; }
+.sig-scr:has(.or) .row { top: 58px; }
+.sig-scr:has(.or) .row .n { font-size: 30px; } .sig-scr:has(.or) .row .m { font-size: 22px; }
+.sig-scr:has(.or) .rocks svg { width: 11px; height: 11px; }
+.sig-scr .row.alt { top: 108px; }
+.sig-scr .row.alt .n { font-size: 24px; color: var(--paint); text-shadow: none; } .sig-scr .row.alt .m { font-size: 18px; color: var(--paint); text-shadow: none; }
+.sig-scr .row.alt .rocks svg { stroke: var(--muted); }
+.sig-scr .or { left: 20px; right: 20px; top: 94px; display: flex; align-items: center; gap: 10px; font: 700 9px/1 var(--hud); letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }
+.sig-scr .or::before, .sig-scr .or::after { content: ""; flex: 1; height: 1px; background: #ffffff1c; }
+.sig-scr .k { left: 20px; right: 20px; bottom: 16px; display: flex; gap: 8px; align-items: center; font: 600 11px/1.3 var(--body); color: var(--muted); white-space: nowrap; }
+.sig-scr .k .tag { font: 700 9px/1 var(--hud); letter-spacing: .2em; text-transform: uppercase; padding: 4px 7px; border-radius: 3px; border: 1px solid #ffffff24; color: var(--paint); }
+.sig-scr .price { left: 20px; right: 20px; bottom: 14px; display: flex; align-items: baseline; gap: 6px; padding-top: 8px; border-top: 1px solid #ffffff14; font: 600 11px/1.2 var(--body); color: var(--muted); white-space: nowrap; }
+.sig-scr .price b { font: 700 13px/1 "JetBrains Mono", monospace; color: var(--paint); }
+.sig-scr .dash { left: 20px; top: 50px; font: 700 34px/1 "JetBrains Mono", monospace; letter-spacing: .12em; color: #56626e66; }
+.sig-scr .warn { left: 20px; right: 20px; top: 58px; font: 700 17px/1.15 var(--hud); color: var(--hold); }
+.sig-scr .warn::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 2px; background: var(--hold); box-shadow: 0 0 10px #ffb54799; vertical-align: 2px; }
+.sig-scr .hint { left: 20px; right: 20px; top: 104px; font: 600 12px/1.35 var(--body); color: var(--muted); }
+.sig-scr .hint.lo { top: 88px; }
+/* A device set to Signature: the readout, a big key and the recent decodes, the console hidden. */
+.sig-phone { position: fixed; left: max(env(safe-area-inset-left), 12px); right: max(env(safe-area-inset-right), 12px); top: calc(env(safe-area-inset-top) + 52px); bottom: max(env(safe-area-inset-bottom), 20px);
+  border-radius: 18px; background: linear-gradient(#1b2229, #11161b); box-shadow: inset 0 1px 0 #ffffff1a, 0 2px 8px #000; display: flex; flex-direction: column; gap: 14px; padding: 14px; overflow: hidden; }
+.sig-phone .sig-scr { position: relative; height: 210px; flex: none; }
+.sig-phone .sig-scr .row .n { font-size: 52px; } .sig-phone .sig-scr .row .m { font-size: 34px; } .sig-phone .sig-scr .row { top: 74px; }
+.sig-phone .sig-scr:has(.or) .row .n { font-size: 40px; } .sig-phone .sig-scr:has(.or) .row .m { font-size: 28px; } .sig-phone .sig-scr:has(.or) .row { top: 64px; }
+.sig-phone .sig-scr:has(.or) .row .n { font-size: 36px; } .sig-phone .sig-scr:has(.or) .row .m { font-size: 26px; }
+.sig-phone .sig-scr .row.alt { top: 124px; } .sig-phone .sig-scr .or { top: 106px; }
+.sig-phone .sig-scr .row.long .m { font-size: 26px; }
+.sig-phone .sig-scr .eq { font-size: 14px; } .sig-phone .sig-scr .eq b { font-size: 18px; }
+.sig-phone .sig-scr .rocks svg { width: 18px; height: 18px; }
+.sig-phone .sig-key { position: relative; left: auto; top: auto; width: auto; height: 140px; flex: none; }
+.sig-phone .placard { position: static; align-self: flex-start; }
+.sig-phone .sig-list { font: 600 14px/1 var(--body); }
+.sig-phone .sig-list div { display: flex; align-items: center; gap: 12px; padding: 12px 4px; border-bottom: 1px solid #ffffff10; color: var(--paint); }
+.sig-phone .sig-list div:first-child { background: linear-gradient(90deg, #ffffff0a, transparent); }
+.sig-phone .sig-list div b { margin-left: auto; color: var(--ink); font: 700 15px/1 var(--hud); letter-spacing: .03em; }
+.sig-phone .sig-list div span:first-child { width: 44px; color: var(--dim); font: 600 12px/1 "JetBrains Mono", monospace; }
+.sig-phone .sig-list div span.n { width: 70px; color: var(--muted); font: 600 13px/1 "JetBrains Mono", monospace; }
+.sig-phone .sig-list .none { color: var(--dim); }
+.sig-phone .sig-credit { margin: auto 0 0; text-align: center; font: 500 11px/1.4 var(--body); color: var(--muted); }
+body.sig-only #stage, body.sig-only #ph-rail, body.sig-only #ph-mini { visibility: hidden; }
+/* Held sideways: the readout and key on the left, recent decodes on the right. */
+body.ph-land .sig-phone { left: calc(max(env(safe-area-inset-left), 6px) + 80px); top: max(env(safe-area-inset-top), 8px); bottom: max(env(safe-area-inset-bottom), 8px); display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "scr plac" "scr list" "key credit"; gap: 10px 16px; }
+body.ph-land .sig-phone .sig-scr { grid-area: scr; height: 210px; }
+body.ph-land .sig-phone .sig-key { grid-area: key; height: auto; min-height: 96px; }
+body.ph-land .sig-phone .placard { grid-area: plac; }
+body.ph-land .sig-phone .sig-list { grid-area: list; overflow: hidden; }
+body.ph-land .sig-phone .sig-list div { padding: 9px 4px; }
+body.ph-land .sig-phone .sig-credit { grid-area: credit; margin: 0; align-self: end; }
