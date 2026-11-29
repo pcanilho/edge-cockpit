@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0
 
 - **Now GPL-3.0-or-later.** Copies you pass on, changed or not, must come with their source under the same licence. 0.11.6 and earlier stay MIT.
 - **People on the Log page.** A People tab next to Timeline lists the players Game.log names around you: party members and leaders, friends and friend requests, players joining your ship's crew channel, the owner of a ship you board, money sent either way, crimes committed against you, and, where the log still says, who downed you or your ship. Each row says how you met, when you last saw them and in how many sessions, from this log and the game's log backups. NPCs are left out. Recent builds log fewer kills and ship losses, so those rows are rarer.
@@ -13,6 +13,11 @@
 - **Ships**: every ship you took a seat in, time in the seat, sessions, times disabled and destroyed, and when you last flew it. Loadouts aren't in the log.
 - **Money and your balance.** With the game link live, the Log page shows your aUEC balance and the Money tab keeps each change to it, with where you were. The game took the balance out of Game.log in 2025, so with the link off there is no balance: nothing is estimated. Purchases and sales come from Game.log, link or not: what you bought or sold, how much, the total and the shop, each on one row with the balance change it made. Cargo shows as cargo: the log names a commodity only by an id.
 - **Verse > Your ship.** Runs for the ship you fly: for each commodity, where to buy and sell for the most profit per run, with the load cut to your hold, to what your balance buys and to the stock reported. Hold sizes come from UEX's list of ships, fetched with the places every 12 h. Distance and fuel are not counted.
+- **People over a week, a month or a year.** Players are kept with each session in the app's history, so the People tab reads them once instead of re-reading the log backups at every start, and pages through everyone you met.
+- **3D Ship comes back whole.** Leaving the Ship page and coming back painted only the softkey; the gauges and log now repaint too, and telemetry switches on that page reach your phones again.
+- **Lighter in a fight.** The 3D Ship redraws at most four times a second while shields change, and the hull tint moves in 5 % steps. Live instruments on the Telemetry pages sit on their own layers, and ring gauges glow once per gauge instead of once per segment: Instruments, Quantum and Combat paint in a fraction of the time.
+- **Log backups read twice as fast**, and notices the game writes over several lines in a backup are read whole.
+- **Smaller download.** The unused fallback 3D decoder is gone.
 
 ## 0.11.6
 
