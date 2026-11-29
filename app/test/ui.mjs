@@ -1042,7 +1042,14 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   const press = async sel => {
     const el = await pg.$(sel);
     await el?.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
-    const b = await el?.boundingBox();
+    // Wait until the control has settled where a finger would land (label fitting can move it).
+    let b;
+    for (let i = 0; i < 10; i++) {
+      await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      b = await el?.boundingBox();
+      if (!b || await el.evaluate((e, [x, y]) => e.contains(document.elementFromPoint(x, y)), [b.x + b.width / 2, b.y + b.height / 2])) break;
+      if (i === 9) console.log(`press ${sel}: covered by ${await el.evaluate((e, [x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 160), [b.x + b.width / 2, b.y + b.height / 2])}`);
+    }
     if (!b) throw new Error(`${sel} is not on screen: ${await pg.evaluate(s => {
       const e = document.querySelector(s), p = document.getElementById('picker');
       const up = []; for (let n = e; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden' || n.hidden) up.push(`${n.tagName}.${n.className}#${n.id} ${c.display}/${c.visibility}`); }
