@@ -1182,6 +1182,13 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await press('#console [data-k="ESP"] .cap');
   r = await pg.evaluate(() => ({ acts: window.__acts.slice(), keys: window.__keys.length }));
   if (r.acts.length !== 1 || r.keys !== 1) problems.push(`telemetry: a refused ESP did not fall back to the key: ${JSON.stringify(r)}`);
+  // The missile rack holds no number the game never sent; a missile key sweeps it once.
+  await pg.evaluate(() => window.xfd.show('light-fighter'));
+  const rack = await pg.evaluate(() => document.querySelector('#console .mrack')?.textContent);
+  if (rack === undefined || /\d/.test(rack)) problems.push(`missile rack shows a count: ${rack}`);
+  await press('#console [data-k="Arm fewer missiles"] .cap');
+  const sweep = await pg.evaluate(() => document.querySelector('#console .mrack')?.className);
+  if (!/\bdecrease\b/.test(sweep || '')) problems.push(`missile rack did not sweep on Arm fewer: ${sweep}`);
   // On foot: vitals.
   const foot = structuredClone(U); foot.live.vehicle = null; foot.live.weapons = null; foot.live.actor.state.locomotion = 1;
   await pg.evaluate(u => { window.xfd.feed(['<Context Establisher Done>', 'Entering Armistice Zone']); window.xfd.telemetry(u); window.xfd.show('onfoot'); }, foot);

@@ -12846,6 +12846,17 @@
      "role": "select"
     },
     {
+     "label": "Arm fewer missiles",
+     "action": "v_weapon_decrease_max_missiles",
+     "actionmap": "spaceship_missiles",
+     "defaultKey": null,
+     "activation": "press",
+     "press": "tap",
+     "needsKeyboardBind": true,
+     "icon": "missile",
+     "role": "action"
+    },
+    {
      "label": "Operator flight",
      "action": "v_set_flight_mode",
      "actionmap": "seat_general",

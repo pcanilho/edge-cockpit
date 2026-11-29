@@ -124,6 +124,7 @@ CATALOG = {
     'Decoy burst +': ('v_weapon_countermeasure_decoy_burst_increase', 'tap', 'flare'),
     'Decoy burst −': ('v_weapon_countermeasure_decoy_burst_decrease', 'tap', 'flare'),
     'Arm more missiles': ('v_weapon_increase_max_missiles', 'tap', 'missile'),
+    'Arm fewer missiles': ('v_weapon_decrease_max_missiles', 'tap', 'missile'),
     'Reset armed missiles': ('v_weapon_reset_max_missiles', 'tap', 'missile'),
     'Guns group 4': ('v_weapon_preset_guns3', 'tap', 'guns'),
     'EMP': ('v_weapon_preset_emp', 'tap', 'bolt'),
@@ -427,7 +428,7 @@ MACROS = {
 }
 
 NEEDS = {
-    'Arm more missiles': 'missiles', 'Reset armed missiles': 'missiles', 'QED': 'qed', 'EMP': 'emp',
+    'Arm more missiles': 'missiles', 'Arm fewer missiles': 'missiles', 'Reset armed missiles': 'missiles', 'QED': 'qed', 'EMP': 'emp',
     'Beam closer': 'tractor', 'Beam farther': 'tractor', 'Tractor detach': 'tractor', 'Tractor rotate': 'tractor',
 }
 
@@ -564,7 +565,7 @@ def load_actions(path):
 EXTRAS = ['Open doors', 'Close doors', 'Chat window', 'Push to talk',
           'Power on', 'Power off', 'Thrusters on', 'Thrusters off', 'Shields on', 'Shields off', 'Weapons on', 'Weapons off', 'Lights on', 'Lights off', 'VTOL on', 'VTOL off', 'Speed limiter on', 'Speed limiter off', 'Decoupled on', 'Decoupled off', 'G-safe on', 'G-safe off', 'Proximity assist on', 'Proximity assist off', 'Advanced HUD on', 'Advanced HUD off', 'Stability on', 'Stability off', 'Gravity compensation on', 'Gravity compensation off', 'Staggered fire on', 'Staggered fire off', 'Set NAV', 'Set SCM', 'Panic decoy', 'Hail target', 'All systems on', 'Accept', 'Ignore', 'Next hostile', 'Next attacker', 'Subtarget', 'Missile mode', 'Aim mode', 'Horn',
           'Light amplification on', 'Light amplification off', 'Auto precision on', 'Auto precision off', 'Wind compensation on', 'Wind compensation off', 'Self repair', 'Emergency exit', 'Gear down', 'Gear up',
-          'Operator flight', 'Operator guns', 'Operator scan', 'Operator quantum',
+          'Operator flight', 'Operator guns', 'Operator scan', 'Operator quantum', 'Arm fewer missiles',
           'MFD Comms', 'MFD Diagnostics', 'MFD IFCS', 'MFD Power', 'MFD Scanning', 'MFD Self status', 'MFD Target status', 'MFD Config',
           'Pin target', 'Unpin target', 'Pin 1', 'Pin 2', 'Pin 3', 'Next pinned',
           'Door locks on', 'Door locks off', 'Port locks on', 'Port locks off',

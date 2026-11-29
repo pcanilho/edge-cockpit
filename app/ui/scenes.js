@@ -1,7 +1,7 @@
 // The pages of the console. A ship page is four plates: power, the role module, flight
 // and gear. On foot, map and downed pages use the whole width for their own plates.
 import { plate, placard, label, keycap, rocker, toggle, onOff, onOffKey, rotary, wheelKnob, slider, slideConfirm, guard, gearLever, quantum,
-  roundButton, dial, screen, icon, esc, h, pressable, blank } from './controls.js';
+  roundButton, dial, screen, missileRack, fitted, icon, esc, h, pressable, blank } from './controls.js';
 import { lefts, unset } from './lib/custom.js';
 import { isTele, scene as teleScene } from './telepages.js';
 import { tr } from './lib/i18n.js';
@@ -96,10 +96,14 @@ function fighter() {
           { label: 'Subtarget', a0: 226, a1: 258 }, { label: 'Aim mode', text: tr('scenes.aim'), a0: 260, a1: 294 }] },
       ],
     }),
-    // The game doesn't say how many missiles are armed, so the console doesn't count them.
+    // The game doesn't say how many missiles are armed, so the rack never fills from a count.
     placard(20, 54, tr('scenes.missiles')),
-    keycap(20, 80, 128, 158, 'Arm more missiles', { fs: 13, is: 26 }),
-    keycap(20, 246, 128, 84, 'Reset armed missiles', { label: tr('scenes.resetArmed'), fs: 12, is: 20 }),
+    ...(fitted('Arm more missiles') ? [
+      missileRack(20, 80, 128, 78),
+      keycap(20, 166, 62, 100, 'Arm fewer missiles', { label: tr('scenes.armFewer'), icon: 'minus', fs: 11, is: 20 }),
+      keycap(86, 166, 62, 100, 'Arm more missiles', { label: tr('scenes.armMore'), icon: 'plus', fs: 11, is: 20 }),
+      keycap(20, 274, 128, 56, 'Reset armed missiles', { label: tr('scenes.resetArmed'), icon: false, fs: 11 }),
+    ] : [keycap(20, 80, 128, 158, 'Arm more missiles'), keycap(20, 246, 128, 84, 'Reset armed missiles')]),
     keycap(20, 338, 62, 100, 'EMP', { fs: 13, is: 20 }), keycap(86, 338, 62, 100, 'QED', { fs: 13, is: 20 }),
     keycap(20, 446, 128, 110, 'Missile mode', { fs: 12, is: 22 }),
     keycap(20, 564, 128, 122, 'Combat prep', { label: tr('scenes.battleStations'), fs: 12, ...cut }),
@@ -128,7 +132,9 @@ function crew() {
     ...[['Operator flight', 'flight', 504, 64], ['Operator guns', 'guns', 572, 60], ['Operator scan', 'scan', 636, 60], ['Operator quantum', 'quantum', 700, 100]]
       .map(([l, m, x, w]) => keycap(x, 270, w, 76, l, { label: tr(`scenes.op.${m}`), fs: 11, icon: false, kb: false })),
     keycap(500, 354, 148, 90, 'Guns group 1', { fs: 12 }), keycap(652, 354, 148, 90, 'Guns group 2', { fs: 12 }),
-    keycap(500, 452, 148, 90, 'Arm more missiles', { fs: 11, is: 16 }), keycap(652, 452, 148, 90, 'Gimbal mode', { label: tr('scenes.cycleGimbal'), fs: 12 }),
+    ...(fitted('Arm more missiles') ? [keycap(500, 452, 72, 90, 'Arm fewer missiles', { label: tr('scenes.armFewer'), icon: 'minus', fs: 11, is: 16 }),
+      keycap(576, 452, 92, 90, 'Arm more missiles', { label: tr('scenes.armMore'), icon: 'plus', fs: 11, is: 16 })] : [keycap(500, 452, 168, 90, 'Arm more missiles')]),
+    keycap(672, 452, 128, 90, 'Gimbal mode', { label: tr('scenes.cycleGimbal'), fs: 11 }),
     keycap(500, 550, 98, 136, 'Loading area', { fs: 11 }), keycap(602, 550, 98, 136, 'Port locks', { fs: 11 }), keycap(704, 550, 96, 136, 'Docking request', { label: tr('scenes.docking'), fs: 11 }),
   ];
 }
