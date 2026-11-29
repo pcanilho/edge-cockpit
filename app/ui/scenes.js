@@ -55,7 +55,7 @@ function powerPlate() {
 function flightPlate() {
   const p = plate(X.flight, W.flight, tr('scenes.flight'));
   add(p,
-    slider(20, 62, 112, 480, { title: tr('scenes.speedLimit'), onStep: s => K.wheel(s, p) }),
+    slider(20, 62, 112, 480, { title: tr('scenes.speedLimit'), onStep: s => K.limiter(s, p) }),
     onOffKey(20, 590, 112, 96, 'Speed limiter', { label: tr('scenes.limiter') }),
     rotary(150, 52, 116, [{ label: tr('scenes.scm'), angle: -40, key: 'Set SCM' }, { label: tr('scenes.nav'), angle: 40, key: 'Set NAV' }], { title: tr('scenes.flightMode'), pointer: 'var(--cyan)', radius: 92 }),
     quantum(372, 44, 220, 'Quantum'),

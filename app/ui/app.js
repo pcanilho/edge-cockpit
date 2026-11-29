@@ -417,8 +417,29 @@ async function fire(k, node) {
 // Readouts that follow what you press, since the game doesn't report them.
 const local = { speed: 50, laser: 50, spacing: 50, beam: 50, navmode: 0 };
 
-async function wheel(clicks, node) {
-  try { await bridge.wheel(clicks, opts.anywhere); } catch (e) { failed(e, { label: tr('send.wheel') }, node); }
+async function wheel(clicks, node, mods) {
+  if (K.dry) return;
+  try { await bridge.wheel(clicks, opts.anywhere, mods); } catch (e) { failed(e, { label: tr('send.wheel') }, node); }
+}
+
+// The speed limiter steps with LAlt + wheel by default; the bare wheel picks weapon presets.
+const LIMITER = { up: ['v_ifcs_speed_limiter_increment', 'lalt+mwheel_up'], down: ['v_ifcs_speed_limiter_decrement', 'lalt+mwheel_down'] };
+/** The player's bind for a stepping action: their keyboard or mouse slot, else the game default. */
+function stepBind(action, stock) {
+  const kb = Object.hasOwn(mine.kb, action) ? mine.kb[action] : undefined;
+  return kb || mine.mouse[action] || (kb === undefined ? stock : null);
+}
+/** Steps the speed limiter by `steps` (positive raises it) through whatever it is bound to. */
+async function limiter(steps, node) {
+  const [action, stock] = LIMITER[steps > 0 ? 'up' : 'down'];
+  const v = stepBind(action, stock);
+  const w = v?.match(/^(?:(.*)\+)?mwheel_(up|down)$/);
+  if (w) return wheel((w[2] === 'up' ? 1 : -1) * Math.abs(steps), node, w[1] || null);
+  if (v && !/mouse|maxis/.test(v)) {
+    for (let i = 0; i < Math.abs(steps); i++) if (!(await send({ label: tr('scenes.speedLimit'), action }, 'tap', 60, node))) return;
+    return;
+  }
+  failed(tr('send.limiterUnbound'), null, node);
 }
 
 /**
@@ -903,7 +924,7 @@ const K = {
   bindText: k => (k.role === 'macro' ? '' : mine.stick[k.action] ? tr('keys.bind.stick') : !bindOf(k) && byGame(k) ? tr('keys.bind.game') : keyText(bindOf(k))),
   isWeapon,
   family,
-  bind, fire, wheel, flip, isOn, known, local, tick, toast, theme,
+  bind, fire, wheel, limiter, flip, isOn, known, local, tick, toast, theme,
   fired: node => { if (opts.flash) flash(node, 'fired'); },
   scale: () => (onPhone && !whole ? phone.phoneScale() : stacked ? sized(twoRows()) : oneRow()),
   swipe: dir => {
