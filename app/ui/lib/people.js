@@ -10,7 +10,8 @@ export const KINDS = ['downed-you', 'hit-ship', 'crime', 'you-downed', 'party', 
 const HOW = group('people.how');
 const LABEL = { 'downed-you': HOW.downedYou, 'hit-ship': HOW.hitShip, crime: HOW.crime, 'you-downed': HOW.youDowned,
   party: HOW.party, friend: HOW.friend, crew: HOW.crew, aboard: HOW.aboard, paid: HOW.paid };
-const PARTY = group('people.party');
+const P = group('people.party');
+const PARTY = { ...P, 'member-joined': P.memberJoined, 'member-left': P.memberLeft };
 
 /** A player's handle, or null for NPCs, unknowns and you. */
 const player = (name, me) => {
@@ -99,7 +100,7 @@ export function lastText(last, ship = s => s) {
     case 'you-downed': return HOW.youDowned;
     case 'party': return PARTY[last.what] || HOW.party;
     case 'aboard': return tr('people.last.boarded', { ship: last.ship ? ship(last.ship) : tr('people.last.ship') });
-    case 'crew': return tr('people.last.crew', { ship: last.ship ? ship(last.ship) : tr('people.last.ship') });
+    case 'crew': return tr(last.left ? 'people.last.crewLeft' : 'people.last.crewJoined', { ship: last.ship ? ship(last.ship) : tr('people.last.ship') });
     case 'friend': return last.added ? tr('people.last.friendAdded') : tr('people.last.friendRequest');
     case 'crime': return tr('people.last.crime', { crime: last.crime });
     case 'paid': return tr(last.to ? 'people.last.paidTo' : 'people.last.paidBy', { amount: last.amount });

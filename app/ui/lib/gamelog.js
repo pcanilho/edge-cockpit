@@ -49,6 +49,9 @@ export const PATTERNS = {
   kill: /<Actor Death> CActor::Kill: '([^']+)' \[\d+\] in zone '[^']*' killed by '([^']+)'(?: \[\d+\] using '([^']+)'(?: \[Class [^\]]*\])?(?: with damage type '(\w+)')?)?/,
   // <Vehicle Destruction> CVehicle::OnAdvanceDestroyLevel: Vehicle 'AEGS_Gladius_123' [123] ... driven by 'me' [1] advanced from destroy level 0 to 1 caused by 'them' ...
   wreck: /<Vehicle Destruction>.*?Vehicle '([^']+)'.*?advanced from destroy level (\d) to (\d)(?: caused by '([^']+)')?/,
+  // 4.10.200 on, for each vehicle near you: <Vehicle Destroyed> Vehicle 'ANVL_Asgard_932957595142' [932957595142] class 'ANVL_Asgard'
+  // (owner player [201990709919], driver [0]) destroyed: reason [Combat] level [0] -> [2] flags [4066] killer 'Name' [201000000002] authority [0]
+  destroyed: /<Vehicle Destroyed> Vehicle '([^']+)' \[(\d+)\] class '([\w-]+)' \(owner player \[(\d*)\].*?level \[(\d)\] -> \[(\d)\].*?killer '([^']*)'/,
   // Quantum: CSCItemNavigation::CalculateRoute|Projected Start Location is Stanton Gateway for route to destination pyro3 ...
   qtRoute: /\|CSCItemNavigation::CalculateRoute\|Projected Start Location is (.+?) for route to destination (\S+)/,
   qtArrived: /\|CSCItemNavigation::OnQuantumDriveArrived/,
@@ -96,9 +99,14 @@ export const PATTERNS = {
   partyQt: /"([\w-]+) has started to QT to your current location/,
   partyCalib: /"Quantum Travel Calibration (Started|Complete) By ?([\w-]*)/,
   // Other notices that name a player, as sc-log-tracker reads them from 4.5 on.
+  // Two-line notices, joined: "New Member Joined Name has joined the party.: ", "Member Left Name has left the party.: ",
+  // "New Member Joined Name has joined the channel 'Drake Cutlass Black : Owner'.: ", "You have joined Leader: " (their party),
+  // "Initiated by Name Party Launching: Join Party In PU?: ", "Party Launch Initiated by party leader Name.: ".
   partyLeader: /"New Party Leader ([\w-]+) is now party leader/,
-  partyDeclined: /"Invitation Declined ([\w-]+) has declined/,
-  crewJoined: /"New Member Joined ([\w-]+) has joined (?:the )?channel '(.+?) : [^']+'/,
+  partyMembers: /"(?:New Member Joined|Member Left) ([\w-]+) has (joined|left) the party/,
+  partyLaunch: /"(?:Initiated by ([\w-]+) Party Launching|Party Launch Initiated by party leader ([\w-]+))/,
+  partyOf: /"You have joined (?!party\b|channel\b)([\w-]+): /,
+  crewJoined: /"(?:New Member Joined|Member Left) ([\w-]+) has (joined|left) (?:the )?channel '(.+?) : [^']+'/,
   friend: /"(?:Friend Added ([\w-]+)|([\w-]+) Friend Request)/,
   crimeBy: /"([\w-]+) committed (.+?) against you/,
   paidBy: /"([\w-]+) has sent you:\s*([\d.,]+)\s*aUEC/,
@@ -218,6 +226,9 @@ export function parseLine(line) {
   if (m) return { type: 'build', changelist: m[1] };
   m = PATTERNS.wreck.exec(line);
   if (m) return { type: 'wreck', ship: shipModel(m[1]), level: Number(m[3]), by: m[4] || null };
+  m = PATTERNS.destroyed.exec(line);
+  if (m) return { type: 'wreck', ship: m[3], id: m[2], owner: m[4] || null, level: Number(m[6]),
+    by: !m[7] || m[7] === m[1] || /^none$/i.test(m[7]) ? null : m[7] };
   m = PATTERNS.lift.exec(line);
   // The lift's name ends with its place: HangarMediumTop_Area18. A bare system (HangarXLTop_Nyx) says no more than the system.
   if (m) { const at = /^Hangar[A-Za-z]*?_(.+)$/.exec(m[1])?.[1] || null; return { type: 'lift', to: LIFT[m[2]] || null, place: at && !/^(Stanton|Pyro|Nyx)$/.test(at) ? at : null }; }
@@ -298,10 +309,14 @@ export function parseLine(line) {
   if (m) return { type: 'party', what: m[1] === 'Started' ? 'calibrating' : 'calibrated', who: m[2] || null };
   m = PATTERNS.partyLeader.exec(line);
   if (m) return { type: 'party', what: 'leader', who: m[1] };
-  m = PATTERNS.partyDeclined.exec(line);
-  if (m) return { type: 'party', what: 'declined', who: m[1] };
+  m = PATTERNS.partyMembers.exec(line);
+  if (m) return { type: 'party', what: m[2] === 'joined' ? 'member-joined' : 'member-left', who: m[1] };
+  m = PATTERNS.partyLaunch.exec(line);
+  if (m) return { type: 'party', what: 'launch', who: m[1] || m[2] };
+  m = PATTERNS.partyOf.exec(line);
+  if (m) return { type: 'party', what: 'joined', who: m[1] };
   m = PATTERNS.crewJoined.exec(line);
-  if (m) return { type: 'person', kind: 'crew', who: m[1], ship: shipClass(m[2]) };
+  if (m) return { type: 'person', kind: 'crew', who: m[1], ship: shipClass(m[3]), left: m[2] === 'left' };
   m = PATTERNS.friend.exec(line);
   if (m) return { type: 'person', kind: 'friend', who: m[1] || m[2], added: !!m[1] };
   m = PATTERNS.crimeBy.exec(line);
@@ -435,7 +450,9 @@ function step(state, ev) {
     case 'menu': return state.menu ? state : { ...EMPTY, ...kept(state) };
     case 'build': return { ...state, build: { ...state.build, ...(ev.branch ? { branch: ev.branch } : { changelist: ev.changelist }) } };
     case 'wreck':
-      if (!state.seated || state.ship !== ev.ship || ev.level <= state.wrecked) return state;
+      // Vehicle Destroyed names every ship near you: one another player owns is never yours.
+      if (ev.owner && ev.owner !== '0' && state.me?.geid && ev.owner !== state.me.geid) return state;
+      if (!state.seated || !(ev.owner ? ourShip(state, ev) : state.ship === ev.ship) || ev.level <= state.wrecked) return state;
       return { ...live, wrecked: ev.level, wreckedBy: ev.by };
     case 'hangar': return { ...live, hangar: { status: ev.status, area: ev.area, lift: null } };
     case 'hangar-name': {
@@ -532,27 +549,53 @@ function step(state, ev) {
 
 // ---------- session recap ----------
 /** A fresh tally, from the log time a session started (ISO string or null). */
-export const NEW_TALLY = Object.freeze({ start: null, end: null, kills: 0, injuries: 0, deaths: 0, dropped: null, ships: [], missions: 0, failed: 0, crimeMax: 0, places: [], routes: 0 });
+export const NEW_TALLY = Object.freeze({ start: null, end: null, kills: 0, injuries: 0, deaths: 0, dropped: null, ships: [], missions: 0, failed: 0, crimeMax: 0, places: [], routes: 0,
+  // For the Log page's history: ms in each ship's seat, what downed you or your ship, and each contract.
+  seatMs: {}, combat: [], contracts: [] });
+/** At most this many combat events and contracts are kept per session. */
+const KEEP = 60;
+const keep = (xs, x) => (xs.length >= KEEP ? xs : [...xs, x]);
+// Time in the seat you were in before this line.
+function seated(n, a, from, ts) {
+  if (!a.seated || !a.ship || !from || !ts) return n;
+  const ms = Date.parse(ts) - Date.parse(from);
+  return ms > 0 ? { ...n, seatMs: { ...n.seatMs, [a.ship]: (n.seatMs[a.ship] || 0) + ms } } : n;
+}
 /** The log line's timestamp, or null. */
 export const stamp = line => /^<(\d{4}-\d\d-\d\dT[\d:.]+Z)>/.exec(line)?.[1] || null;
 
 /** Adds what changed from state a to state b to the session tally t; ts is the line's time. */
 export function tally(t, a, b, ts) {
-  if (a === b) return ts && t.start ? { ...t, end: ts } : t;
+  if (a === b) return ts && t.start ? seated({ ...t, end: ts }, a, t.end, ts) : t;
   if (a.menu && !b.menu) return { ...NEW_TALLY, start: ts, end: ts };
   // Why the session ended, for the recap.
   if (b.dropped && b.dropped !== a.dropped) return { ...t, dropped: b.dropped };
   if (b.menu) return t;
-  const n = { ...t, end: ts || t.end };
+  let n = seated({ ...t, end: ts || t.end }, a, t.start ? t.end : null, ts);
+  const at = ts || t.end;
   if (!n.start) n.start = ts;
   if (b.kills > a.kills) n.kills += b.kills - a.kills;
   if (b.hurt > a.hurt) n.injuries += b.hurt - a.hurt;
-  if (b.down && !a.down) n.deaths++;
+  if (b.down && !a.down) {
+    n.deaths++;
+    n.combat = keep(n.combat, { at, what: 'down', by: b.downedBy?.by ? culprit(b.downedBy.by, b.me) : null, weapon: b.downedBy?.weapon ? weaponName(b.downedBy.weapon) : null, ship: b.seated ? b.ship : null });
+  }
+  if (b.seated && b.wrecked > a.wrecked && b.ship === a.ship) n.combat = keep(n.combat, { at, what: b.wrecked >= 2 ? 'destroyed' : 'disabled', by: culprit(b.wreckedBy, b.me), weapon: null, ship: b.ship });
   if (b.seated && b.ship && (!a.seated || a.ship !== b.ship) && !n.ships.includes(b.ship)) n.ships = [...n.ships, b.ship];
   const ma = a.mission, mb = b.mission;
   if (mb && mb.seq !== ma?.seq && mb.status !== ma?.status) {
     if (mb.status === 'complete') n.missions++;
     if (mb.status === 'failed') n.failed++;
+  }
+  // Each contract once, with how it ended: accepted, then complete, failed or withdrawn.
+  if (mb?.contract && mb.seq !== ma?.seq) {
+    const last = n.contracts[n.contracts.length - 1];
+    if (mb.status === 'active' && (ma?.contract !== mb.contract || ma?.status !== 'active')) n.contracts = keep(n.contracts, { at, title: mb.contract, status: 'active' });
+    else if (mb.status !== 'active' && mb.status !== ma?.status) {
+      n.contracts = last?.title === mb.contract && last.status === 'active'
+        ? [...n.contracts.slice(0, -1), { ...last, status: mb.status, end: at }]
+        : keep(n.contracts, { at, title: mb.contract, status: mb.status, end: at });
+    }
   }
   if (b.crime > n.crimeMax) n.crimeMax = b.crime;
   if (b.location && b.location !== a.location) { const p = placeName(b.location); if (p && !n.places.includes(p)) n.places = [...n.places, p]; }

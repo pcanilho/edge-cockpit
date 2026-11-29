@@ -502,18 +502,49 @@ struct PastLog {
     lines: Vec<String>,
 }
 
-/// The game's log backups from the last 30 days (at most 12), for the Log page's past sessions.
+/// The game's log backups, newest first, for the Log page's history: those from the last `days`
+/// (30 when not given) whose names are not in `skip` (already read), at most `max` (12).
 #[tauri::command]
-async fn past_logs(app: State<'_, App>) -> Result<Vec<PastLog>, String> {
+async fn past_logs(app: State<'_, App>, skip: Option<Vec<String>>, days: Option<u64>, max: Option<usize>) -> Result<Vec<PastLog>, String> {
     let Some(ch) = app.channel.lock().unwrap().clone() else { return Ok(vec![]) };
+    let skip: std::collections::HashSet<String> = skip.unwrap_or_default().into_iter().collect();
+    let (days, max) = (days.unwrap_or(30).min(3660), max.unwrap_or(12).clamp(1, 50));
     tauri::async_runtime::spawn_blocking(move || {
-        game::backups(&ch, 12, 30)
+        game::backups(&ch, usize::MAX, days)
             .into_iter()
-            .map(|p| PastLog { name: p.file_name().unwrap_or_default().to_string_lossy().into_owned(), lines: game::relevant_lines(&p) })
+            .map(|p| (p.file_name().unwrap_or_default().to_string_lossy().into_owned(), p))
+            .filter(|(name, _)| !skip.contains(name))
+            .take(max)
+            .map(|(name, p)| PastLog { name, lines: game::relevant_lines(&p) })
             .collect()
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// The Log page's history, kept by the app so it outlives the game's log backups: what each
+/// session's log said, and balance changes the game link sent. JSON the console writes.
+fn history_file(handle: &AppHandle) -> Option<PathBuf> {
+    Some(handle.path().app_local_data_dir().ok()?.join("history.json"))
+}
+
+#[tauri::command]
+fn history_load(handle: AppHandle) -> Option<String> {
+    std::fs::read_to_string(history_file(&handle)?).ok()
+}
+
+/// Writes the history through a temporary file, so a crash mid-write keeps the last one whole.
+#[tauri::command]
+fn history_save(handle: AppHandle, json: String) -> Result<(), String> {
+    let ok = serde_json::from_str::<serde_json::Value>(&json).is_ok_and(|v| v["logs"].is_object() && v["money"].is_array());
+    if json.len() > 16 << 20 || !ok {
+        return Err("Not a history".into());
+    }
+    let f = history_file(&handle).ok_or("No app data folder")?;
+    std::fs::create_dir_all(f.parent().unwrap_or(&f)).map_err(|e| e.to_string())?;
+    let tmp = f.with_extension("json.tmp");
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &f).map_err(|e| e.to_string())
 }
 
 /// The player's own ship roles, Documents\Edge Cockpit\ships.json, if there is one.
@@ -1388,6 +1419,8 @@ impl phone::Host for PhoneHost {
                 "game_info" => to_value(game_info(app)).map_err(|e| e.to_string()),
                 "read_binds" => to_value(read_binds(app)).map_err(|e| e.to_string()),
                 "user_ships" => to_value(user_ships(h.clone())).map_err(|e| e.to_string()),
+                // A phone shows the Log page's history; only the PC writes it.
+                "history_load" => to_value(history_load(h.clone())).map_err(|e| e.to_string()),
                 "get_prefs" => to_value(get_prefs(h.clone(), app)).map_err(|e| e.to_string()),
                 "world_prices" => to_value(world_prices(h.clone(), app).await?).map_err(|e| e.to_string()),
                 "world_status" => to_value(world_status(app).await?).map_err(|e| e.to_string()),
@@ -1472,7 +1505,7 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(App::default())
         .invoke_handler(tauri::generate_handler![
-            key, wheel, ui_ready, user_ships, past_logs, release_keys, game_info, read_binds, install_binds, run_as_admin, quit,
+            key, wheel, ui_ready, user_ships, past_logs, history_load, history_save, release_keys, game_info, read_binds, install_binds, run_as_admin, quit,
             save_profile, load_profile, save_user_ships, install_profile_binds, binds_backups, read_binds_backup, dismiss_binds_loss, save_page, page_files,
             get_prefs, set_pref, wake_screen, sleep_screen, check_update, install_update, perf,
             displays, set_display, fix_touch, refit, identify_screens, night_backlight, report_issue, report_info, save_report, world_prices, world_status, world_chart,

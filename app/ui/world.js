@@ -171,16 +171,17 @@ const seg = (items, cur, attr) => `<span class="seg">${items.map(([v, l]) => `<b
 
 function paintMarket(head, body, foot, now) {
   const w = where();
-  const sys = cm.mode === 'find' ? (cm.sys || w.sys || 'Stanton') : w.sys;
+  const sys = cm.mode === 'find' || cm.mode === 'ship' ? (cm.sys || w.sys || 'Stanton') : w.sys;
   const src = !market ? `<b>${marketErr ? tr('wd.cm.noPrices') : tr('wd.cm.fromUex')}</b>${marketErr ? tr('wd.cm.noUex') : tr('wd.cm.loading')}`
     : market.offline ? `<b>${tr('wd.cm.offline')}</b>${tr('wd.cm.savedAt', { at: K.hhmm(market.fetched), ago: W.inMinutes(now - market.fetched) })}`
       : `<b>${tr('wd.cm.fromUex')}</b>${tr('wd.cm.fetched', { at: K.hhmm(market.fetched) })}`;
-  head.innerHTML = seg([['here', tr('wd.cm.here')], ['nearby', tr('wd.cm.nearby')], ['find', tr('wd.cm.find')]], cm.mode, 'mode')
-    + (cm.mode === 'find' ? seg(W.SYSTEMS.map(s => [s, s]), sys, 'sys') : seg([['buy', tr('wd.cm.buyHere')], ['sell', tr('wd.cm.sellHere')]], cm.side, 'side'))
+  head.innerHTML = seg([['here', tr('wd.cm.here')], ['nearby', tr('wd.cm.nearby')], ['find', tr('wd.cm.find')], ['ship', tr('wd.ys.mode')]], cm.mode, 'mode')
+    + (cm.mode === 'find' || cm.mode === 'ship' ? seg(W.SYSTEMS.map(s => [s, s]), sys, 'sys') : seg([['buy', tr('wd.cm.buyHere')], ['sell', tr('wd.cm.sellHere')]], cm.side, 'side'))
     + `<div class="upd">${src}</div>`;
   foot.innerHTML = '';
   if (!market) { body.innerHTML = `<div class="cm-off"><b>${marketErr ? tr('wd.cm.noPricesYet') : tr('wd.cm.loadingPrices')}</b><p>${marketErr ? tr('wd.cm.uexDown') : tr('wd.cm.byPlayers')}</p></div>`; return; }
   if (cm.mode === 'find') return paintFind(body, foot, sys, now);
+  if (cm.mode === 'ship') return paintShip(body, foot, sys, now);
   const unknown = w.i < 0;
   if (unknown && w.loc.id) {
     body.innerHTML = `<div class="cm-off"><b>${tr('wd.cm.noTerminal', { place: esc(placeName(w.loc.id)) })}</b><p>${tr('wd.cm.noTerminalNote')}</p></div>`;
@@ -214,6 +215,31 @@ function paintMarket(head, body, foot, now) {
   foot.innerHTML = `<div class="lab">${tr('wd.cm.lab')}<br>${tr('wd.cm.labOld')} ${tr('wd.cm.labTap')}</div>${pages > 1 ? pager(pages) : ''}`;
 }
 const pager = pages => `<div class="pager wpg"><button class="pg" data-pg="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${cm.page + 1}</b> / ${pages}</span><button class="pg" data-pg="1" aria-label="${tr('wd.next')}">›</button></div>`;
+
+// Your ship: runs sized to the ship you fly, what your balance buys (from the game link) and the stock.
+function paintShip(body, foot, sys, now) {
+  const ship = K.ship?.() || null, hold = W.holdOf(market, ship), balance = K.balance?.() ?? null;
+  const off = (b, p) => { body.innerHTML = `<div class="cm-off"><b>${b}</b><p>${p}</p></div>`; };
+  if (!ship) return off(tr('wd.ys.noShip'), tr('wd.ys.noShipNote'));
+  if (hold === null) return off(tr('wd.ys.noHold', { ship: esc(ship) }), tr('wd.ys.noHoldNote'));
+  if (hold === 0) return off(tr('wd.ys.zeroHold', { ship: esc(ship) }), tr('wd.ys.zeroHoldNote'));
+  const rows = W.shipRoutes(market, sys, hold, balance);
+  const pages = Math.max(1, Math.ceil(rows.length / W.ROWS));
+  cm.page = Math.min(cm.page, pages - 1);
+  const shown = rows.slice(cm.page * W.ROWS, (cm.page + 1) * W.ROWS);
+  const cell = (x, l) => {
+    const a = W.age(x.at, now);
+    return `<td class="${a.old ? 'old' : ''}" data-l="${esc(l)}"><b>${fmt(x.price)} <span class="age">· ${a.text}</span></b><p>${esc(market.places[x.place].name)}</p></td>`;
+  };
+  const why = r => r.limit === 'hold' ? tr('wd.ys.fullHold') : r.limit === 'balance' ? tr('wd.ys.balanceBuys', { load: fmt(r.load), hold: fmt(hold) }) : tr('world.scuInStock', { n: fmt(r.load) });
+  const buyAt = tr('wd.ys.buyAt'), sellAt = tr('wd.ys.sellAt'), load = tr('wd.ys.load');
+  const row = r => `<tr data-c="${esc(r.name)}"><td class="n">${esc(r.name)}</td>${cell(r.buy, buyAt)}${cell(r.sell, sellAt)}<td class="ld" data-l="${esc(load)}"><b>${tr('wd.ys.scu', { n: fmt(r.load) })}</b><p>${why(r)}</p></td><td class="r p">+${fmt(r.run)}</td></tr>`;
+  const bal = balance == null ? tr('wd.ys.noBalance') : tr('wd.ys.balance', { n: fmt(balance) });
+  body.innerHTML = `<div class="cm-at"><b>${esc(ship)}</b><span>${tr('wd.ys.line', { hold: fmt(hold), bal, sys: esc(sys) })}</span></div>`
+    + (rows.length ? `<table class="ys"><thead><tr><th class="c1">${tr('wd.cm.commodity')}</th><th class="c2">${buyAt}</th><th class="c3">${sellAt}</th><th class="c4">${load}</th><th class="r">${tr('wd.ys.profit')}</th></tr></thead><tbody>${shown.map(row).join('')}</tbody></table>`
+      : `<div class="cm-off in"><b>${tr('wd.ys.noRun', { sys: esc(sys) })}</b><p>${balance === 0 ? tr('wd.ys.broke') : tr('wd.ys.noPays')}</p></div>`);
+  foot.innerHTML = `<div class="lab">${tr('wd.ys.lab')}<br>${tr('wd.ys.lab2')} ${tr('wd.cm.labTap')}</div>${pages > 1 ? pager(pages) : ''}`;
+}
 
 function paintFind(body, foot, sys, now) {
   if (cm.pick) {
@@ -251,7 +277,7 @@ function marketTap(e) {
   else if (d.back) { cm.pick = null; }
   else if (d.chart) { K.showOnChart?.(cm.pick); return; }
   else if (d.inv) { locate(b); return; }
-  else if (d.c) { if (cm.mode !== 'find') cm = { ...cm, mode: 'find', sys: where().sys }; cm.pick = d.c; }
+  else if (d.c) { if (cm.mode !== 'find') cm = { ...cm, mode: 'find', sys: cm.mode === 'ship' ? cm.sys || where().sys : where().sys }; cm.pick = d.c; }
   else return;
   paint();
 }

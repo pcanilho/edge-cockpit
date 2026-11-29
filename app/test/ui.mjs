@@ -188,12 +188,28 @@ for (const id of ids) {
   for (const t of await page.evaluate(() => [...document.querySelectorAll('#status, #console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`${id}: ${t}`);
   if (shots) await page.screenshot({ path: join(shots, `${id}.png`) });
 }
-// Past sessions: the backup log's one session, in a table that fits.
+// History: the backup log's one session, read once and kept; each tab in a table that fits.
 {
   await page.evaluate(() => window.xfd.show('log'));
   await page.waitForTimeout(300);
+  await page.click('#lg-hbar [data-ht="sessions"]');
+  await page.click('#lg-hbar [data-hr="year"]');
+  await page.waitForTimeout(100);
   const pastRows = await page.evaluate(() => [...document.querySelectorAll('#lg-past tr')].map(r => r.textContent));
-  if (pastRows.length !== 2 || !/8 min.*Sabre Firebird/.test(pastRows[1] || '')) problems.push(`past sessions show ${JSON.stringify(pastRows)}`);
+  if (pastRows.length !== 2 || !/8 min.*Sabre Firebird/.test(pastRows[1] || '')) problems.push(`history sessions show ${JSON.stringify(pastRows)}`);
+  if (!(await page.evaluate(() => JSON.parse(window.xfdTestHistory || '{}').logs?.['Game Build 1.log']?.length))) problems.push('history: the backup was not kept');
+  const tabRows = { combat: /Ship destroyed.*Kaboos_Raider.*Sabre Firebird/, contracts: /Eliminate All Hostiles\s*1/, ships: /Sabre Firebird\s*5 min\s*1\s*0\s*1/, money: /game link/ };
+  for (const [tab, want] of Object.entries(tabRows)) {
+    await page.click(`#lg-hbar [data-ht="${tab}"]`);
+    await page.waitForTimeout(50);
+    const text = await page.evaluate(() => document.getElementById('lg-past').textContent);
+    if (!want.test(text)) problems.push(`history ${tab} shows ${text.slice(0, 160)}`);
+    await checkLabels(`log history ${tab}`);
+    for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log history ${tab}: ${t}`);
+    if (shots) await page.screenshot({ path: join(shots, `log-history-${tab}.png`) });
+  }
+  await page.click('#lg-hbar [data-ht="sessions"]');
+  await page.waitForTimeout(50);
   await checkLabels('log with past sessions');
   for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log with past sessions: ${t}`);
   if (shots) await page.screenshot({ path: join(shots, 'log-past.png') });
@@ -1211,6 +1227,50 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   // Updates arrive ten times a second: the chip keeps the room the status screen gave it, or it blinks.
   const keeps = await pg.evaluate(u => { const c = document.getElementById('tele-chip'); c.classList.add('squeezed'); window.xfd.telemetry(u); window.xfd.telemetry(u); const kept = c.classList.contains('squeezed'); c.classList.remove('squeezed'); return kept; }, G);
   if (!keeps) problems.push('telemetry: an update undoes the chip squeeze, so it blinks');
+  await ctx.close();
+}
+
+// The game link's balance: a tile on the Log page, each change kept for the Money tab, and the
+// Verse page's runs for your ship cut to what it buys.
+{
+  const G = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry-galaxy-410.json'), 'utf8'));
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push('balance: ' + e.message));
+  await pg.addInitScript(TEXT_CHECK);
+  await pg.addInitScript(([m, c]) => { window.xfdTestWorld = { chart: c, prices: { ...m, holds: { 'RSI Galaxy': 468 } }, status: { fetched: Date.now(), summary: 'operational', services: [] } }; }, [MARKET, CHART]);
+  await pg.route(/fleetyards|fltyrd/, r => r.abort());
+  await pg.goto(base + '?demo=ship');
+  await pg.waitForSelector('body[data-ready]');
+  await pg.evaluate(() => document.fonts.ready);
+  const at = b => { const u = structuredClone(G); u.live.actor.state.uec_balance = b; return u; };
+  await pg.evaluate(() => window.xfd.feed(["CVehicleMovementBase::SetDriver: Local client node [1] granted control token for 'RSI_Galaxy_929237689784' [929237689784]"]));
+  for (const b of [650240, 650240, 695240, 692440]) await pg.evaluate(u => window.xfd.telemetry(u), at(b));
+  await pg.evaluate(() => window.xfd.show('log'));
+  await pg.waitForTimeout(300);
+  await pg.click('#lg-hbar [data-ht="money"]');
+  await pg.waitForTimeout(50);
+  const log = await pg.evaluate(() => ({ tile: document.getElementById('lg-bal').textContent, shown: !document.getElementById('lg-bal').parentElement.hidden, money: document.getElementById('lg-past').innerText.replace(/\s+/g, ' ') }));
+  if (log.tile !== '692,440' || !log.shown || !/−2,800 692,440/.test(log.money) || !/\+45,000 695,240/.test(log.money) || /650,240/.test(log.money.replace('695,240', '')))
+    problems.push(`balance on the Log page: ${JSON.stringify(log)}`);
+  await checkLabels('log money', false, pg);
+  for (const t of await pg.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log money: ${t}`);
+  if (shots) await pg.screenshot({ path: join(shots, 'log-history-money-live.png') });
+  await pg.evaluate(() => { window.xfd.show('flight'); window.xfd.show('world'); });
+  await pg.waitForTimeout(200);
+  await pg.click('#wd-cmhead [data-mode="ship"]');
+  await pg.waitForTimeout(100);
+  const ys = await pg.evaluate(() => ({ at: document.querySelector('#wd-cm .cm-at')?.innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#wd-cm table.ys tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')) }));
+  if (!/RSI Galaxy 468 SCU hold · 692,440 aUEC balance/.test(ys.at || '') || ys.rows.length < 3 || !ys.rows.some(r => /Balance buys/.test(r)))
+    problems.push(`your ship runs: ${JSON.stringify(ys)}`);
+  await checkLabels('verse your ship', false, pg);
+  for (const t of await pg.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`verse your ship: ${t}`);
+  if (shots) await pg.screenshot({ path: join(shots, 'verse-your-ship.png') });
+  // The link goes off: no balance, no tile.
+  await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'off', live: { vehicle: null, weapons: null, actor: null } }), G);
+  await pg.evaluate(() => window.xfd.show('log'));
+  await pg.waitForTimeout(100);
+  if (!(await pg.evaluate(() => document.getElementById('lg-bal').parentElement.hidden))) problems.push('balance tile stays after the game link goes off');
   await ctx.close();
 }
 

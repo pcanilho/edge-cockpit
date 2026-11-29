@@ -246,11 +246,11 @@ function logPage() {
   // Two plates, so that two-row mode can stack them.
   const list = plate(1488, 1066, tr('scenes.thisSession'), { cls: 'logp' });
   const stats = [['lg-time', tr('log.played')], ['lg-kills', tr('log.injuries')], ['lg-deaths', tr('log.downed')], ['lg-missions', tr('log.missions')], ['lg-ships-n', tr('log.shipsFlown')]]
-    .map(([id, l]) => `<div><b id="${id}">0</b><small>${esc(l)}</small></div>`).join('');
+    .map(([id, l]) => `<div><b id="${id}">0</b><small>${esc(l)}</small></div>`).join('') + `<div hidden><b id="lg-bal"></b><small>${tr('log.balance')}</small></div>`;
   return [add(p,
     card('lg-down', 24, 46, 520, 150, tr('log.lastDowned')), card('lg-where', 556, 46, 520, 150, tr('log.where')),
     card('lg-ref', 24, 204, 520, 150, tr('log.refinery')), card('lg-ships', 556, 204, 520, 150, tr('log.ships')),
-    screen(24, 362, 1052, 318, `<small>${tr('log.past')}</small><span class="note" id="lg-past-note"></span><table id="lg-past"></table>`, 'past')),
+    screen(24, 362, 1052, 318, '<div class="hbar" id="lg-hbar"></div><table id="lg-past"></table><div class="note" id="lg-past-note"></div>', 'past hist')),
   add(list, screen(24, 46, 1018, 96, stats, 'stats'), screen(24, 154, 1018, 526, `<span class="seg" id="lg-tabs"><button data-lgtab="timeline" class="cur">${tr('people.tab.timeline')}</button><button data-lgtab="people">${tr('people.tab.people')}</button></span>`
     + '<span class="note" id="lg-people-note" hidden></span><ol id="lg-list"></ol><table id="lg-people" hidden></table>', 'list'))];
 }

@@ -28,8 +28,12 @@ export async function wheel(clicks, anywhere) {
 export const releaseKeys = () => tauri?.core.invoke('release_keys');
 const demoOn = !!new URLSearchParams(location.search).get('demo');
 export const gameInfo = () => tauri ? tauri.core.invoke('game_info') : Promise.resolve({ channel: demoOn ? 'LIVE' : null, elevated: false, focused: demoOn, running: demoOn, log: demoOn, game_elevated: null });
-// The game's log backups (last 30 days), filtered to the lines the console reads.
-export const pastLogs = () => tauri ? tauri.core.invoke('past_logs') : Promise.resolve(window.xfdTestPastLogs ?? []);
+// The game's log backups (last `days`, not named in `skip`, at most `max`), filtered to the lines the console reads.
+export const pastLogs = ({ skip = [], days = 30, max = 12 } = {}) => tauri ? tauri.core.invoke('past_logs', { skip, days, max })
+  : Promise.resolve((window.xfdTestPastLogs ?? []).filter(l => !skip.includes(l.name)).slice(0, max));
+// The Log page's history, kept by the app (outside it, a page may supply its own).
+export const historyLoad = () => tauri ? tauri.core.invoke('history_load') : Promise.resolve(window.xfdTestHistory ?? null);
+export const historySave = json => tauri ? tauri.core.invoke('history_save', { json }) : Promise.resolve(void (window.xfdTestHistory = json));
 export const userShips = () => tauri ? tauri.core.invoke('user_ships') : Promise.resolve(null);
 // Outside the app (UI tests, mocks) a page may supply its own actionmaps.xml.
 export const readBinds = () => tauri ? tauri.core.invoke('read_binds') : Promise.resolve(window.xfdTestBinds ?? null);
