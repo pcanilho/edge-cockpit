@@ -7,12 +7,14 @@
 // community log readers see in 4.x builds; any line that names a player is only
 // counted when it names you.
 
+import { tr, tro } from './i18n.js';
+
 export const PATTERNS = {
   // CVehicleMovementBase::SetDriver: Local client node [204721322607] granted control token for 'DRAK_Clipper_771690342710' [771690342710]
   seat: /CVehicleMovementBase::(SetDriver|ClearDriver):.*?control token for '([^']+)'/,
   // 4.10 no longer logs SetDriver when you sit down, but the ship's crew channel says you
-  // boarded: Added notification "You have joined channel 'Aegis Sabre Firebird : Argoneth'.
-  crew: /You have (joined|left) (?:the )?channel '(.+?) : [^']+'/,
+  // boarded: Added notification "You have joined channel 'Aegis Sabre Firebird : Argoneth'. The name after the colon is the ship's owner.
+  crew: /You have (joined|left) (?:the )?channel '(.+?) : ([^']+)'/,
   // The ship's navigation, while you fly it: ... | NOT AUTH | AEGS_Sabre_Firebird_932943782879[932943782879]|CSCItemNavigation::GetStarmapRouteSegmentData|
   nav: /\| ([A-Z]{3,5}_\w+?)_\d{6,}\[\d+\]\|CSCItemNavigation::GetStarmapRouteSegmentData/,
   armistice: /\b(Entering|Leaving) Armistice Zone\b/,
@@ -47,6 +49,9 @@ export const PATTERNS = {
   kill: /<Actor Death> CActor::Kill: '([^']+)' \[\d+\] in zone '[^']*' killed by '([^']+)'(?: \[\d+\] using '([^']+)'(?: \[Class [^\]]*\])?(?: with damage type '(\w+)')?)?/,
   // <Vehicle Destruction> CVehicle::OnAdvanceDestroyLevel: Vehicle 'AEGS_Gladius_123' [123] ... driven by 'me' [1] advanced from destroy level 0 to 1 caused by 'them' ...
   wreck: /<Vehicle Destruction>.*?Vehicle '([^']+)'.*?advanced from destroy level (\d) to (\d)(?: caused by '([^']+)')?/,
+  // 4.10.200 on, for each vehicle near you: <Vehicle Destroyed> Vehicle 'ANVL_Asgard_932957595142' [932957595142] class 'ANVL_Asgard'
+  // (owner player [201990709919], driver [0]) destroyed: reason [Combat] level [0] -> [2] flags [4066] killer 'Name' [201000000002] authority [0]
+  destroyed: /<Vehicle Destroyed> Vehicle '([^']+)' \[(\d+)\] class '([\w-]+)' \(owner player \[(\d*)\].*?level \[(\d)\] -> \[(\d)\].*?killer '([^']*)'/,
   // Quantum: CSCItemNavigation::CalculateRoute|Projected Start Location is Stanton Gateway for route to destination pyro3 ...
   qtRoute: /\|CSCItemNavigation::CalculateRoute\|Projected Start Location is (.+?) for route to destination (\S+)/,
   qtArrived: /\|CSCItemNavigation::OnQuantumDriveArrived/,
@@ -93,21 +98,44 @@ export const PATTERNS = {
   partyInvite: /"([\w-]+) Party Invite Received/,
   partyQt: /"([\w-]+) has started to QT to your current location/,
   partyCalib: /"Quantum Travel Calibration (Started|Complete) By ?([\w-]*)/,
+  // Other notices that name a player, as sc-log-tracker reads them from 4.5 on.
+  // Two-line notices, joined: "New Member Joined Name has joined the party.: ", "Member Left Name has left the party.: ",
+  // "New Member Joined Name has joined the channel 'Drake Cutlass Black : Owner'.: ", "You have joined Leader: " (their party),
+  // "Initiated by Name Party Launching: Join Party In PU?: ", "Party Launch Initiated by party leader Name.: ".
+  partyLeader: /"New Party Leader ([\w-]+) is now party leader/,
+  partyMembers: /"(?:New Member Joined|Member Left) ([\w-]+) has (joined|left) the party/,
+  partyLaunch: /"(?:Initiated by ([\w-]+) Party Launching|Party Launch Initiated by party leader ([\w-]+))/,
+  partyOf: /"You have joined (?!party\b|channel\b)([\w-]+): /,
+  crewJoined: /"(?:New Member Joined|Member Left) ([\w-]+) has (joined|left) (?:the )?channel '(.+?) : [^']+'/,
+  friend: /"(?:Friend Added ([\w-]+)|([\w-]+) Friend Request)/,
+  crimeBy: /"([\w-]+) committed (.+?) against you/,
+  paidBy: /"([\w-]+) has sent you:\s*([\d.,]+)\s*aUEC/,
+  paidTo: /"You sent ([\w-]+):\s*([\d.,]+)\s*aUEC/,
+  // Shops (community parsers, 2026): a request per purchase or sale, totals in aUEC; a commodity buy counts cSCU, a sale SCU.
+  // Sending SShopCommodityBuyRequest - ... shopName[SCShop_Levski_CargoOffice_Commodities] ... price[1036801.000000] ... quantity[12000.000000 cSCU]
+  commodity: /Sending SShopCommodity(Buy|Sell)Request - .*?shopName\[([^\]]*)\].*?(?:price|amount)\[([\d.]+)\].*?quantity\[([\d.]+)\s*(cSCU)?\]/,
+  // A commodity trade the shop refused: Commodity Transaction Response Error - ... result[CargoCreationFailed] type[Buying]
+  tradeError: /Commodity Transaction Response Error.*?type\[(Buying|Selling)\]/,
+  // Sending SShopBuyRequest - ... shopName[SCShop_XS_MiningCart] ... client_price[19175.000000] ... itemName[grin_tractor_01] quantity[1]
+  shop: /Sending SShop(Buy|Sell)Request - .*?shopName\[([^\]]*)\].*?client_price\[([\d.]+)\].*?itemName\[([^\]]*)\].*?quantity\[(\d+)/,
+  // What kind of contract: Creating objective marker: ... contract [Covalex_Stanton_VeryHard_RecoverCargo][...]
+  contractKind: /CreateMissionObjectiveMarker>.*?contract \[([^\]]+)\]/,
   partyIn: /"(You have joined party|You have created party|You have left the party|You have been kicked from the party|Party Disbanded)/,
 };
 
 // What the game's network and crash codes mean, from community log readers (sc-log-tracker).
-export const DROP_CODES = {
-  30000: 'connection timed out', 30013: 'the server crashed', 30015: 'signed in somewhere else', 30024: 'game services stopped answering',
-  30028: 'idle too long', 41045: 'timed out joining', 41058: 'player lookup failed', 41070: 'timed out loading your character',
-  64004: 'server could not place you', 64008: 'server could not place you', 64010: 'location lookup timed out',
-  67001: 'server database unreachable', 70003: 'sign-in timed out', 70006: 'game files failed the check',
-};
-export const CRASH_KINDS = {
-  STATUS_CRYENGINE_GPU_CRASH: 'graphics driver crash', STATUS_CRYENGINE_OUT_OF_SYSMEM: 'out of memory',
-  STATUS_CRYENGINE_WATCH_DOG: 'the game hung', EXCEPTION_ACCESS_VIOLATION: 'game bug', EXCEPTION_BREAKPOINT: 'game bug',
-  STATUS_CRYENGINE_FATAL_ERROR: 'fatal engine error',
-};
+const textsOf = (o, ns) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tr(`${ns}.${v}`)]));
+export const DROP_CODES = textsOf({
+  30000: 'timedOut', 30013: 'serverCrashed', 30015: 'signedInElsewhere', 30024: 'servicesStopped',
+  30028: 'idle', 41045: 'joinTimedOut', 41058: 'lookupFailed', 41070: 'characterTimedOut',
+  64004: 'cantPlace', 64008: 'cantPlace', 64010: 'locationTimedOut',
+  67001: 'database', 70003: 'signInTimedOut', 70006: 'filesFailed',
+}, 'drop.code');
+export const CRASH_KINDS = textsOf({
+  STATUS_CRYENGINE_GPU_CRASH: 'gpu', STATUS_CRYENGINE_OUT_OF_SYSMEM: 'memory',
+  STATUS_CRYENGINE_WATCH_DOG: 'hung', EXCEPTION_ACCESS_VIOLATION: 'bug', EXCEPTION_BREAKPOINT: 'bug',
+  STATUS_CRYENGINE_FATAL_ERROR: 'fatal',
+}, 'drop.crash');
 
 /** Game builds this panel was tested on. A different major version shows an "untested" badge. */
 export const TESTED_MAJOR = 4;
@@ -179,6 +207,25 @@ export function contractText(raw) {
   return { text, tags, runs: runs.filter(r => r.text) };
 }
 
+const words = t => t.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+/** 'SCShop_Levski_CargoOffice_Commodities' -> 'Levski Cargo Office Commodities' */
+export const shopName = id => words(id.replace(/^SCShop_/i, '')) || null;
+/** 'grin_tractor_01' -> 'Grin tractor' (the item's class name; the log has no display name). */
+export function itemName(id) {
+  const t = words(id.replace(/(_\d+)+$/, ''));
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : null;
+}
+const DIFFICULTY = { VeryEasy: 'Very easy', Easy: 'Easy', Medium: 'Medium', Hard: 'Hard', VeryHard: 'Very hard', Super: 'Super', Extreme: 'Extreme' };
+/** 'Covalex_Stanton_VeryHard_RecoverCargo' -> { org: 'Covalex', system: 'Stanton', difficulty: 'Very hard', kind: 'Recover cargo' }. */
+export function contractKind(id) {
+  const parts = id.split('_').filter(Boolean);
+  const org = parts.length > 1 ? words(parts.shift()) : null;
+  const system = parts.length > 1 && /^(Stanton|Pyro|Nyx)$/i.test(parts[0]) ? parts.shift() : null;
+  const difficulty = parts.length > 1 && DIFFICULTY[parts[0]] ? DIFFICULTY[parts.shift()] : null;
+  const kind = words(parts.join(' ')).toLowerCase();
+  return { org, system, difficulty, kind: kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : null };
+}
+
 const LIFT = { OpeningLoadingGate: 'rising', RaisingPlatform: 'rising', OpenIdle: 'up', LoweringPlatform: 'lowering', ClosingLoadingGate: 'lowering', ClosedIdle: 'down' };
 
 export function parseLine(line) {
@@ -190,7 +237,7 @@ export function parseLine(line) {
   m = PATTERNS.nav.exec(line);
   if (m) return { type: 'seat', seated: true, ship: m[1], id: /\[(\d+)\]\|CSCItemNavigation/.exec(line)?.[1] || null };
   m = PATTERNS.crew.exec(line);
-  if (m) return { type: 'seat', seated: m[1] === 'joined', ship: shipClass(m[2]), board: true };
+  if (m) return { type: 'seat', seated: m[1] === 'joined', ship: shipClass(m[2]), board: true, owner: m[3] };
   m = PATTERNS.armistice.exec(line);
   if (m) return { type: 'armistice', inside: m[1] === 'Entering' };
   m = PATTERNS.qtTarget.exec(line);
@@ -207,6 +254,9 @@ export function parseLine(line) {
   if (m) return { type: 'build', changelist: m[1] };
   m = PATTERNS.wreck.exec(line);
   if (m) return { type: 'wreck', ship: shipModel(m[1]), level: Number(m[3]), by: m[4] || null };
+  m = PATTERNS.destroyed.exec(line);
+  if (m) return { type: 'wreck', ship: m[3], id: m[2], owner: m[4] || null, level: Number(m[6]),
+    by: !m[7] || m[7] === m[1] || /^none$/i.test(m[7]) ? null : m[7] };
   m = PATTERNS.lift.exec(line);
   // The lift's name ends with its place: HangarMediumTop_Area18. A bare system (HangarXLTop_Nyx) says no more than the system.
   if (m) { const at = /^Hangar[A-Za-z]*?_(.+)$/.exec(m[1])?.[1] || null; return { type: 'lift', to: LIFT[m[2]] || null, place: at && !/^(Stanton|Pyro|Nyx)$/.test(at) ? at : null }; }
@@ -285,6 +335,32 @@ export function parseLine(line) {
   if (m) return { type: 'party', what: 'qt', who: m[1] };
   m = PATTERNS.partyCalib.exec(line);
   if (m) return { type: 'party', what: m[1] === 'Started' ? 'calibrating' : 'calibrated', who: m[2] || null };
+  m = PATTERNS.partyLeader.exec(line);
+  if (m) return { type: 'party', what: 'leader', who: m[1] };
+  m = PATTERNS.partyMembers.exec(line);
+  if (m) return { type: 'party', what: m[2] === 'joined' ? 'member-joined' : 'member-left', who: m[1] };
+  m = PATTERNS.partyLaunch.exec(line);
+  if (m) return { type: 'party', what: 'launch', who: m[1] || m[2] };
+  m = PATTERNS.partyOf.exec(line);
+  if (m) return { type: 'party', what: 'joined', who: m[1] };
+  m = PATTERNS.crewJoined.exec(line);
+  if (m) return { type: 'person', kind: 'crew', who: m[1], ship: shipClass(m[3]), left: m[2] === 'left' };
+  m = PATTERNS.friend.exec(line);
+  if (m) return { type: 'person', kind: 'friend', who: m[1] || m[2], added: !!m[1] };
+  m = PATTERNS.crimeBy.exec(line);
+  if (m) return { type: 'person', kind: 'crime', who: m[1], crime: m[2].trim() };
+  m = PATTERNS.paidBy.exec(line);
+  if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: false };
+  m = PATTERNS.paidTo.exec(line);
+  if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: true };
+  m = PATTERNS.commodity.exec(line);
+  if (m) return { type: 'trade', what: m[1] === 'Buy' ? 'buy' : 'sell', item: null, qty: Number(m[4]) / (m[5] ? 100 : 1), scu: true, amount: Math.round(Number(m[3])), shop: shopName(m[2]) };
+  m = PATTERNS.tradeError.exec(line);
+  if (m) return { type: 'trade-failed', what: m[1] === 'Buying' ? 'buy' : 'sell' };
+  m = PATTERNS.shop.exec(line);
+  if (m) return { type: 'trade', what: m[1] === 'Buy' ? 'buy' : 'sell', item: itemName(m[4]), qty: Number(m[5]), scu: false, amount: Math.round(Number(m[3])), shop: shopName(m[2]) };
+  m = PATTERNS.contractKind.exec(line);
+  if (m) return { type: 'contract-kind', ...contractKind(m[1]) };
   m = PATTERNS.partyIn.exec(line);
   if (m) return { type: 'party', what: /joined|created/.test(m[1]) ? 'joined' : 'left', who: null };
   m = PATTERNS.crime.exec(line);
@@ -311,7 +387,7 @@ export const lawless = state => state.monitored === 'down' || state.monitored ==
 export const EMPTY = Object.freeze({ injuries: [], hurt: 0, healed: 0, restricted: false, private: false, impounded: 0, lowFuel: false,
   dropped: null, party: null, partyEv: null, seated: false, ship: null, armistice: false, qtTarget: null, down: false, menu: true, me: null,
   mission: null, jurisdiction: null, monitored: null, crime: 0, build: null, wrecked: 0, wreckedBy: null, kills: 0, location: null, hangar: null,
-  shipId: null, lastShip: null, shard: null, system: null, qtArrived: null, lag: null, downedBy: null, refinery: null, stored: null, jumps: 0, qtRoute: null, jump: null });
+  shipId: null, lastShip: null, shard: null, system: null, qtArrived: null, lag: null, downedBy: null, refinery: null, stored: null, jumps: 0, qtRoute: null, jump: null, trade: null });
 
 /** 'sc-alpha-4.3.2' -> '4.3.2' */
 export const version = branch => (branch || '').replace(/^sc-alpha-/i, '');
@@ -320,8 +396,8 @@ export const untested = state => !!state.build?.branch && Number(version(state.b
 /** 'Stanton1_Lorville' -> 'Lorville', 'RR_HUR_LEO' -> 'RR HUR LEO' */
 // Location ids are internal names: Stanton1_Lorville, AsteroidClusterBase_Nyx_Social_Keeger_001.
 const SYSTEMS = /^(Stanton|Pyro|Nyx)\d*[a-z]?$/i;
-const KINDS = { AsteroidClusterBase: 'Asteroid base', AsteroidBase: 'Asteroid base', RestStop: 'Rest stop', RR: 'Rest stop', Outpost: 'Outpost',
-  Station: 'Station', LandingZone: '', LZ: '', Social: '', Hangar: '', Habs: '', Shop: '' };
+const KINDS = { AsteroidClusterBase: tr('place.asteroidBase'), AsteroidBase: tr('place.asteroidBase'), RestStop: tr('place.restStop'), RR: tr('place.restStop'), Outpost: tr('place.outpost'),
+  Station: tr('place.station'), LandingZone: '', LZ: '', Social: '', Hangar: '', Habs: '', Shop: '' };
 /** { name, kind, system, body } of a location id, for people: Keeger, Asteroid base, Nyx.
  *  body is the planet's number in its system when the id says (Stanton1_Lorville: 1). */
 export function place(id) {
@@ -410,7 +486,9 @@ function step(state, ev) {
     case 'menu': return state.menu ? state : { ...EMPTY, ...kept(state) };
     case 'build': return { ...state, build: { ...state.build, ...(ev.branch ? { branch: ev.branch } : { changelist: ev.changelist }) } };
     case 'wreck':
-      if (!state.seated || state.ship !== ev.ship || ev.level <= state.wrecked) return state;
+      // Vehicle Destroyed names every ship near you: one another player owns is never yours.
+      if (ev.owner && ev.owner !== '0' && state.me?.geid && ev.owner !== state.me.geid) return state;
+      if (!state.seated || !(ev.owner ? ourShip(state, ev) : state.ship === ev.ship) || ev.level <= state.wrecked) return state;
       return { ...live, wrecked: ev.level, wreckedBy: ev.by };
     case 'hangar': return { ...live, hangar: { status: ev.status, area: ev.area, lift: null } };
     case 'hangar-name': {
@@ -485,6 +563,14 @@ function step(state, ev) {
       if (!m || m.status !== 'active') return live;
       return { ...live, mission: { ...m, status: ev.kind, seq: m.seq + 1 } };
     }
+    case 'contract-kind': {
+      // The first marker of an accepted contract names its kind.
+      const m = state.mission;
+      return !m || m.status !== 'active' || m.kind ? live : { ...live, mission: { ...m, kind: { org: ev.org, system: ev.system, difficulty: ev.difficulty, kind: ev.kind } } };
+    }
+    case 'trade': return { ...live, trade: { what: ev.what, item: ev.item, qty: ev.qty, scu: ev.scu, amount: ev.amount, shop: ev.shop } };
+    case 'trade-failed':
+      return state.trade && state.trade.scu && !state.trade.failed && state.trade.what === ev.what ? { ...live, trade: { ...state.trade, failed: true } } : live;
     case 'objective': {
       const m = state.mission || { contract: null, objective: null, status: 'active', seq: 0 };
       if (ev.kind === 'new') return m.objective === ev.text && m.status === 'active' ? live : { ...live, mission: { ...m, objective: ev.text, target: null, status: 'active', seq: m.seq + 1 } };
@@ -507,27 +593,64 @@ function step(state, ev) {
 
 // ---------- session recap ----------
 /** A fresh tally, from the log time a session started (ISO string or null). */
-export const NEW_TALLY = Object.freeze({ start: null, end: null, kills: 0, injuries: 0, deaths: 0, dropped: null, ships: [], missions: 0, failed: 0, crimeMax: 0, places: [], routes: 0 });
+export const NEW_TALLY = Object.freeze({ start: null, end: null, kills: 0, injuries: 0, deaths: 0, dropped: null, ships: [], missions: 0, failed: 0, crimeMax: 0, places: [], routes: 0,
+  // For the Log page's history: ms in each ship's seat, what downed you or your ship, and each contract.
+  seatMs: {}, combat: [], contracts: [], trades: [] });
+/** At most this many combat events and contracts are kept per session. */
+const KEEP = 60;
+const keep = (xs, x) => (xs.length >= KEEP ? xs : [...xs, x]);
+// Time in the seat you were in before this line.
+function seated(n, a, from, ts) {
+  if (!a.seated || !a.ship || !from || !ts) return n;
+  const ms = Date.parse(ts) - Date.parse(from);
+  return ms > 0 ? { ...n, seatMs: { ...n.seatMs, [a.ship]: (n.seatMs[a.ship] || 0) + ms } } : n;
+}
 /** The log line's timestamp, or null. */
 export const stamp = line => /^<(\d{4}-\d\d-\d\dT[\d:.]+Z)>/.exec(line)?.[1] || null;
 
 /** Adds what changed from state a to state b to the session tally t; ts is the line's time. */
 export function tally(t, a, b, ts) {
-  if (a === b) return ts && t.start ? { ...t, end: ts } : t;
+  if (a === b) return ts && t.start ? seated({ ...t, end: ts }, a, t.end, ts) : t;
   if (a.menu && !b.menu) return { ...NEW_TALLY, start: ts, end: ts };
   // Why the session ended, for the recap.
   if (b.dropped && b.dropped !== a.dropped) return { ...t, dropped: b.dropped };
   if (b.menu) return t;
-  const n = { ...t, end: ts || t.end };
+  let n = seated({ ...t, end: ts || t.end }, a, t.start ? t.end : null, ts);
+  const at = ts || t.end;
   if (!n.start) n.start = ts;
   if (b.kills > a.kills) n.kills += b.kills - a.kills;
   if (b.hurt > a.hurt) n.injuries += b.hurt - a.hurt;
-  if (b.down && !a.down) n.deaths++;
+  if (b.down && !a.down) {
+    n.deaths++;
+    n.combat = keep(n.combat, { at, what: 'down', by: b.downedBy?.by ? culprit(b.downedBy.by, b.me) : null, weapon: b.downedBy?.weapon ? weaponName(b.downedBy.weapon) : null, ship: b.seated ? b.ship : null });
+  }
+  if (b.seated && b.wrecked > a.wrecked && b.ship === a.ship) n.combat = keep(n.combat, { at, what: b.wrecked >= 2 ? 'destroyed' : 'disabled', by: culprit(b.wreckedBy, b.me), weapon: null, ship: b.ship });
   if (b.seated && b.ship && (!a.seated || a.ship !== b.ship) && !n.ships.includes(b.ship)) n.ships = [...n.ships, b.ship];
   const ma = a.mission, mb = b.mission;
   if (mb && mb.seq !== ma?.seq && mb.status !== ma?.status) {
     if (mb.status === 'complete') n.missions++;
     if (mb.status === 'failed') n.failed++;
+  }
+  // Each contract once, with how it ended: accepted, then complete, failed or withdrawn.
+  if (mb?.contract && mb.seq !== ma?.seq) {
+    const last = n.contracts[n.contracts.length - 1];
+    if (mb.status === 'active' && (ma?.contract !== mb.contract || ma?.status !== 'active')) n.contracts = keep(n.contracts, { at, title: mb.contract, status: 'active', ...mb.kind });
+    else if (mb.status !== 'active' && mb.status !== ma?.status) {
+      n.contracts = last?.title === mb.contract && last.status === 'active'
+        ? [...n.contracts.slice(0, -1), { ...last, status: mb.status, end: at }]
+        : keep(n.contracts, { at, title: mb.contract, status: mb.status, end: at, ...mb.kind });
+    }
+  }
+  // Contract kind, from the marker that follows its acceptance.
+  if (mb?.kind && !ma?.kind && mb.seq === ma?.seq) {
+    const last = n.contracts[n.contracts.length - 1];
+    if (last?.title === mb.contract && !last.kind) n.contracts = [...n.contracts.slice(0, -1), { ...last, ...mb.kind }];
+  }
+  // Purchases and sales; a commodity trade the shop refused is taken back.
+  if (b.trade && b.trade !== a.trade) {
+    const last = n.trades[n.trades.length - 1];
+    if (b.trade.failed) { if (last?.scu && last.what === b.trade.what && !last.item) n.trades = n.trades.slice(0, -1); }
+    else n.trades = [...n.trades, { at, ...b.trade }].slice(-200);
   }
   if (b.crime > n.crimeMax) n.crimeMax = b.crime;
   if (b.location && b.location !== a.location) { const p = placeName(b.location); if (p && !n.places.includes(p)) n.places = [...n.places, p]; }
@@ -559,8 +682,8 @@ export const minutes = t => (t.start && t.end ? Math.max(0, Math.round((Date.par
 /** Who a log names as the cause, for people: a player's handle, "an NPC" for spawned AI, null when unknown. */
 export function culprit(name, me) {
   if (!name || /^unknown$/i.test(name)) return null;
-  if (me && name === me.name) return 'yourself';
-  if (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(name)) return 'an NPC';
+  if (me && name === me.name) return tr('log.yourself');
+  if (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(name)) return tr('log.npc');
   return name;
 }
 
@@ -568,61 +691,68 @@ export function culprit(name, me) {
 export function alertsFor(a, b) {
   if (b.menu || a.menu) return [];
   const out = [];
-  if (b.crime > a.crime) out.push({ kind: 'crime', text: `CrimeStat ${b.crime}`, tone: 'bad' });
-  else if (a.crime > 0 && b.crime === 0) out.push({ kind: 'crime', text: 'CrimeStat cleared', tone: 'good' });
-  if (b.armistice && !a.armistice) out.push({ kind: 'armistice', text: 'Armistice zone · weapons safe', tone: 'good' });
-  else if (a.armistice && !b.armistice) out.push({ kind: 'armistice', text: 'Leaving armistice', tone: 'warn' });
+  if (b.crime > a.crime) out.push({ kind: 'crime', text: tr('law.crime', { level: b.crime }), tone: 'bad' });
+  else if (a.crime > 0 && b.crime === 0) out.push({ kind: 'crime', text: tr('alerts.crimeCleared'), tone: 'good' });
+  if (b.armistice && !a.armistice) out.push({ kind: 'armistice', text: tr('alerts.armistice'), tone: 'good' });
+  else if (a.armistice && !b.armistice) out.push({ kind: 'armistice', text: tr('alerts.leavingArmistice'), tone: 'warn' });
   if (b.seated && b.wrecked > a.wrecked && b.ship === a.ship) {
     const who = culprit(b.wreckedBy, b.me);
-    out.push({ kind: 'wreck', text: `${b.wrecked >= 2 ? 'Ship destroyed' : 'Ship disabled'}${who ? ` by ${who}` : ''}`, tone: 'bad' });
+    out.push({ kind: 'wreck', text: who ? tr(b.wrecked >= 2 ? 'alerts.destroyedBy' : 'alerts.disabledBy', { who }) : tr(b.wrecked >= 2 ? 'chips.destroyed' : 'chips.disabled'), tone: 'bad' });
   }
-  if (b.hurt > a.hurt) { const i = b.injuries[b.injuries.length - 1]; if (i) out.push({ kind: 'injury', text: `${cap(i.limb)} injured · tier ${i.tier}`, tone: 'warn' }); }
-  if (b.restricted && !a.restricted) out.push({ kind: 'restricted', text: 'Restricted area · leave or the ship is impounded', tone: 'warn' });
-  if (b.impounded > a.impounded) out.push({ kind: 'impounded', text: 'Ship impounded', tone: 'warn' });
-  if (b.lowFuel && !a.lowFuel) out.push({ kind: 'fuel', text: 'Low fuel', tone: 'warn' });
+  if (b.hurt > a.hurt) { const i = b.injuries[b.injuries.length - 1]; if (i) out.push({ kind: 'injury', text: tr('alerts.injured', { limb: cap(i.limb), tier: i.tier }), tone: 'warn' }); }
+  if (b.restricted && !a.restricted) out.push({ kind: 'restricted', text: tr('alerts.restricted'), tone: 'warn' });
+  if (b.impounded > a.impounded) out.push({ kind: 'impounded', text: tr('alerts.impounded'), tone: 'warn' });
+  if (b.lowFuel && !a.lowFuel) out.push({ kind: 'fuel', text: tr('chips.lowFuel'), tone: 'warn' });
   const p = b.partyEv;
   if (p && p.n !== a.partyEv?.n) {
-    if (p.what === 'invite') out.push({ kind: 'party', text: `Party invite from ${p.who}`, tone: 'good' });
-    if (p.what === 'qt') out.push({ kind: 'party', text: `${p.who} is jumping to you`, tone: 'good' });
-    if (p.what === 'calibrated') out.push({ kind: 'party', text: 'Party jump calibrated', tone: 'good' });
+    if (p.what === 'invite') out.push({ kind: 'party', text: tr('alerts.partyInvite', { who: p.who }), tone: 'good' });
+    if (p.what === 'qt') out.push({ kind: 'party', text: tr('alerts.partyJumping', { who: p.who }), tone: 'good' });
+    if (p.what === 'calibrated') out.push({ kind: 'party', text: tr('alerts.partyCalibrated'), tone: 'good' });
   }
-  if (b.refinery && b.refinery.n !== a.refinery?.n) out.push({ kind: 'refinery', text: `Refinery job done · ${b.refinery.place}`, tone: 'good' });
-  if (b.jump && b.jumps > a.jumps) out.push({ kind: 'jump', text: `Entered ${b.jump.to}`, tone: 'good' });
+  if (b.refinery && b.refinery.n !== a.refinery?.n) out.push({ kind: 'refinery', text: tr('alerts.refinery', { place: b.refinery.place }), tone: 'good' });
+  if (b.jump && b.jumps > a.jumps) out.push({ kind: 'jump', text: tr('alerts.entered', { system: b.jump.to }), tone: 'good' });
   const ha = a.hangar, hb = b.hangar;
-  if (hb?.status === 'granted' && ha?.status !== 'granted') out.push({ kind: 'hangar', text: 'Hangar assigned', tone: 'good' });
-  if (hb?.status === 'called' && hb.lift === 'up' && ha?.lift !== 'up') out.push({ kind: 'hangar', text: `Ship ready · ${hangarName(hb, b.me)}`, tone: 'good' });
+  if (hb?.status === 'granted' && ha?.status !== 'granted') out.push({ kind: 'hangar', text: tr('hangar.assigned'), tone: 'good' });
+  if (hb?.status === 'called' && hb.lift === 'up' && ha?.lift !== 'up') out.push({ kind: 'hangar', text: tr('alerts.shipReady', { hangar: hangarName(hb, b.me) }), tone: 'good' });
   return out;
 }
 
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-const ordinal = n => `${n}${[, 'st', 'nd', 'rd'][(n % 100 >> 3 ^ 1) && n % 10] || 'th'}`;
 
 /** Why the game threw you out, for people: "Disconnected · connection timed out", or null. */
 export function droppedText(d) {
   if (!d) return null;
-  if (d.crash) return `Game crashed${CRASH_KINDS[d.kind] ? ` · ${CRASH_KINDS[d.kind]}` : ''}`;
-  return `Disconnected · ${DROP_CODES[d.code] || `error ${d.code}`}`;
+  if (d.crash) return CRASH_KINDS[d.kind] ? tr('drop.crashedWhy', { why: CRASH_KINDS[d.kind] }) : tr('drop.crashed');
+  return tr('drop.disconnected', { why: DROP_CODES[d.code] || tr('drop.error', { code: d.code }) });
 }
 
 /** A hangar's name for people: "XL Hangar" for your own (the game says "Name's XL Hangar"), else as logged. */
 export function hangarName(h, me) {
   const a = (h?.area || '').trim();
-  if (!a) return 'Hangar';
+  if (!a) return tr('hangar.hangar');
   const own = me && a.startsWith(`${me.name}'s`) ? a.slice(me.name.length + 2).trim() : a.replace(/^\S+'s\s+/, '');
-  return own || 'Hangar';
+  return own || tr('hangar.hangar');
 }
 
 /** The hangar chip's text, or null: what the log says about the ship you called or the hangar you were given. */
 export function hangarText(state) {
   const h = state.hangar;
   if (!h) return null;
-  if (h.status === 'queued') return `Queue ${ordinal(h.place)}${h.wait ? ` · ≤ ${h.wait >= 90 ? `${Math.round(h.wait / 60)} min` : `${Math.round(h.wait)} s`}` : ''}`;
-  if (h.status === 'granted') return h.lift === 'lowering' ? 'Landed · lift going down' : 'Hangar assigned';
+  if (h.status === 'queued') {
+    const place = tro('hangar.place', h.place);
+    return h.wait ? tr('hangar.queueWait', { place, wait: h.wait >= 90 ? tr('hangar.mins', { n: Math.round(h.wait / 60) }) : tr('hangar.secs', { n: Math.round(h.wait) }) }) : tr('hangar.queue', { place });
+  }
+  if (h.status === 'granted') return h.lift === 'lowering' ? tr('hangar.landed') : tr('hangar.assigned');
   const name = hangarName(h, state.me);
-  return { rising: `${name} · lift rising`, up: `${name} · ship ready`, lowering: `${name} · lift going down` }[h.lift] || `${name} · ship called`;
+  return tr(`hangar.lift.${{ rising: 'rising', up: 'up', lowering: 'lowering' }[h.lift] || 'called'}`, { name });
+}
+/** Whether the hangar chip says your hangar or ship is ready (green) rather than on its way. */
+export function hangarReady(state) {
+  const h = state.hangar;
+  return !!h && (h.status === 'granted' ? h.lift !== 'lowering' : h.status !== 'queued' && h.lift === 'up');
 }
 
-const REGIONS = { use: 'US East', usw: 'US West', euw: 'EU West', euc: 'EU Central', eun: 'EU North', apse: 'Asia Pacific', aps: 'Asia Pacific', apne: 'Asia', aus: 'Australia', sa: 'South America' };
+const REGIONS = textsOf({ use: 'use', usw: 'usw', euw: 'euw', euc: 'euc', eun: 'eun', apse: 'apac', aps: 'apac', apne: 'asia', aus: 'aus', sa: 'sa' }, 'region');
 /** A shard id as people say it: pub_euw1b_13165946_150 is { region: 'EU West', n: '150' }. */
 export function shardName(id) {
   const m = /^[a-z]+_([a-z]+)\d*[a-z]?_\d+_(\d+)$/.exec(id || '');
@@ -630,33 +760,35 @@ export function shardName(id) {
   return { region: REGIONS[m[1]] || m[1].toUpperCase(), n: m[2] };
 }
 
-const downText = d => [d.by ? `by ${culpritOrNull(d.by)}` : null, d.weapon ? weaponName(d.weapon) : null].filter(Boolean).join(' · ');
-const culpritOrNull = by => (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(by) ? 'an NPC' : by);
+const downText = d => [d.by ? tr('log.byWho', { who: culpritOrNull(d.by) }) : null, d.weapon ? weaponName(d.weapon) : null].filter(Boolean).join(' · ');
+const culpritOrNull = by => (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(by) ? tr('log.npc') : by);
 /** A weapon or ship entity name for people: KLWE_LaserRepeater_S3_1234 is "Laser Repeater S3". */
 export const weaponName = w => w.replace(/_\d+$/, '').replace(/^[A-Z]{3,5}_/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
 
+// A queue line names the queue once: "Hangar queue · Queue 3rd" reads "Hangar queue 3rd".
+const QUEUE_TWICE = `${tr('log.hangarQueueOnce')} · ${tr('hangar.queue', { place: '' }).trim()}`;
 /** What changed from state a to b that belongs on the Log page: [{ kind, text, tone }]. */
 export function logFor(a, b) {
   const out = alertsFor(a, b).filter(e => e.kind !== 'armistice' && e.kind !== 'injury');
-  if (b.shard && b.shard !== a.shard) { const s = shardName(b.shard); out.push({ kind: 'shard', text: `Joined ${[s.region, s.n && `shard ${s.n}`].filter(Boolean).join(' · ')}`, tone: 'info' }); }
+  if (b.shard && b.shard !== a.shard) { const s = shardName(b.shard); out.push({ kind: 'shard', text: tr('log.joined', { shard: [s.region, s.n && tr('log.shardN', { n: s.n })].filter(Boolean).join(' · ') }), tone: 'info' }); }
   if (b.dropped && (b.dropped.n !== a.dropped?.n || b.dropped.kind !== a.dropped?.kind)) out.push({ kind: 'dropped', text: droppedText(b.dropped), tone: 'warn' });
   if (b.menu) return out;
-  if (b.down && !a.down) { const t = b.downedBy ? downText(b.downedBy) : ''; out.push({ kind: 'down', text: `Downed${t ? ` ${t}` : ''}`, tone: 'bad' }); }
-  if (b.downedBy?.hospital && b.downedBy.hospital !== a.downedBy?.hospital) out.push({ kind: 'respawn', text: `Respawn at ${placeName(b.downedBy.hospital) || b.downedBy.hospital}`, tone: 'info' });
-  if (b.downedBy?.ejected && b.downedBy.ejected !== a.downedBy?.ejected) out.push({ kind: 'eject', text: `Thrown clear of the wreck of ${shipName(shipModel(b.downedBy.ejected))}`, tone: 'warn' });
-  if (b.qtArrived && b.qtArrived !== a.qtArrived) out.push({ kind: 'qt', text: `Quantum arrived · ${b.qtArrived.replace(/_/g, ' ')}`, tone: 'info' });
-  if (b.stored && b.stored.n !== a.stored?.n) out.push({ kind: 'stored', text: `${shipName(b.stored.ship)} stored`, tone: 'good' });
-  for (const i of b.hurt > a.hurt ? b.injuries.filter(x => !a.injuries.includes(x)) : []) out.push({ kind: 'injury', text: `${cap(i.severity)} injury · ${i.limb} · tier ${i.tier}`, tone: 'warn' });
-  if (b.healed > a.healed) out.push({ kind: 'medbed', text: 'Treated in a med bed', tone: 'good' });
-  if (b.private !== a.private) out.push({ kind: 'private', text: b.private ? 'Entered private property' : 'Left private property', tone: 'info' });
-  if (a.restricted && !b.restricted) out.push({ kind: 'restricted', text: 'Left the restricted area', tone: 'info' });
-  if (b.hangar?.status === 'queued' && (a.hangar?.status !== 'queued' || a.hangar.place !== b.hangar.place)) out.push({ kind: 'hangar', text: `Hangar queue · ${hangarText(b)}`.replace('Hangar queue · Queue', 'Hangar queue'), tone: 'info' });
+  if (b.down && !a.down) { const t = b.downedBy ? downText(b.downedBy) : ''; out.push({ kind: 'down', text: t ? tr('log.downedHow', { how: t }) : tr('log.downedBy'), tone: 'bad' }); }
+  if (b.downedBy?.hospital && b.downedBy.hospital !== a.downedBy?.hospital) out.push({ kind: 'respawn', text: tr('log.respawnAt', { place: placeName(b.downedBy.hospital) || b.downedBy.hospital }), tone: 'info' });
+  if (b.downedBy?.ejected && b.downedBy.ejected !== a.downedBy?.ejected) out.push({ kind: 'eject', text: tr('log.thrownClearWreck', { ship: shipName(shipModel(b.downedBy.ejected)) }), tone: 'warn' });
+  if (b.qtArrived && b.qtArrived !== a.qtArrived) out.push({ kind: 'qt', text: tr('log.qtArrived', { place: b.qtArrived.replace(/_/g, ' ') }), tone: 'info' });
+  if (b.stored && b.stored.n !== a.stored?.n) out.push({ kind: 'stored', text: tr('log.shipStored', { ship: shipName(b.stored.ship) }), tone: 'good' });
+  for (const i of b.hurt > a.hurt ? b.injuries.filter(x => !a.injuries.includes(x)) : []) out.push({ kind: 'injury', text: tr('log.injury', { severity: cap(i.severity), limb: i.limb, tier: i.tier }), tone: 'warn' });
+  if (b.healed > a.healed) out.push({ kind: 'medbed', text: tr('log.medBed'), tone: 'good' });
+  if (b.private !== a.private) out.push({ kind: 'private', text: b.private ? tr('log.enteredPrivate') : tr('log.leftPrivate'), tone: 'info' });
+  if (a.restricted && !b.restricted) out.push({ kind: 'restricted', text: tr('log.leftRestricted'), tone: 'info' });
+  if (b.hangar?.status === 'queued' && (a.hangar?.status !== 'queued' || a.hangar.place !== b.hangar.place)) out.push({ kind: 'hangar', text: tr('log.hangarQueue', { queue: hangarText(b) }).replace(QUEUE_TWICE, tr('log.hangarQueueOnce')), tone: 'info' });
   const p = b.partyEv;
   if (p && p.n !== a.partyEv?.n) {
-    const t = { online: `${p.who} online`, offline: `${p.who} offline`, calibrating: `Party jump calibrating${p.who ? ` · ${p.who}` : ''}`, joined: 'Joined a party', left: 'Left the party' }[p.what];
-    if (t) out.push({ kind: 'party', text: p.what === 'online' || p.what === 'offline' ? `Party · ${t}` : t, tone: 'info' });
+    const t = { online: () => tr('log.partyOnline', { who: p.who }), offline: () => tr('log.partyOffline', { who: p.who }), calibrating: () => (p.who ? tr('chips.partyOf', { n: p.who }) : tr('chips.party')), joined: () => tr('log.partyJoined'), left: () => tr('log.partyLeft') }[p.what];
+    if (t) out.push({ kind: 'party', text: t(), tone: 'info' });
   }
-  if (b.seated && b.ship && (!a.seated || a.ship !== b.ship)) out.push({ kind: 'seat', text: `Took the seat of ${shipName(b.ship)}`, tone: 'info' });
+  if (b.seated && b.ship && (!a.seated || a.ship !== b.ship)) out.push({ kind: 'seat', text: tr('log.tookSeat', { ship: shipName(b.ship) }), tone: 'info' });
   return out;
 }
 
@@ -668,9 +800,9 @@ export const WATCH_MS = 3 * 60_000, WATCH_KEYS = 10;
 export function missingLines({ kinds, loadedAt, shipKeys }, now) {
   const miss = [];
   if (loadedAt && now - loadedAt > WATCH_MS) {
-    if (!kinds.has('me')) miss.push('your character');
-    if (!kinds.has('session')) miss.push('joining a server');
+    if (!kinds.has('me')) miss.push(tr('patch.character'));
+    if (!kinds.has('session')) miss.push(tr('patch.joining'));
   }
-  if (shipKeys >= WATCH_KEYS && !kinds.has('seat')) miss.push('boarding a ship');
+  if (shipKeys >= WATCH_KEYS && !kinds.has('seat')) miss.push(tr('patch.boarding'));
   return miss;
 }

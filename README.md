@@ -30,12 +30,13 @@ It starts with Windows, wakes when Star Citizen starts and goes dark when you qu
 
 - **Ship**: power plate with **Flight Ready**, a role module (target dial, mining laser, salvage beam, tractor beam...), flight and gear plates. Long-press a plate's title to rearrange or swap the role module, long-press a key to swap it; both saved. On another screen, pick which plates it shows.
 - **Build your own pages**: long-press a ship page's title, then **New blank page** or **Duplicate & edit**. Drag controls from the palette onto a plate (16 px grid), tap one to pick its key, label and size. Switches take only actions with set-on and set-off binds, eject-type keys only a cover or slide. A **Sequence** key sends up to six keys in turn (for example limiter on, gear down, lights on, ATC). Undo, Try it (no keys sent), phone preview, Fit or Actual size. **Use for** picks the ships it replaces the ship page of. **Share** saves it to `Documents\Edge Cockpit\Pages`; **Import** adds one from there. A tablet or PC showing the whole console can edit it too, live on the Edge.
+- **Decode signature** (Mining and Salvage pages, or a phone set to **Signature**): scan a rock, tap, and the console reads the scan number once from the game window and says what it is, for example `12,810 = 4,270 × 3 Iron`. Only exact fits from the community table show; when two fit, both show; when the number can't be read, nothing does. A mining ship gets ship minerals, on foot or in a ground vehicle deposits, a salvage ship debris. Ship minerals show the best refined price in your system from UEX. The Log page's **Finds** tab keeps what you decoded and where, over a week, a month or a year. Nothing runs between taps.
 - **On foot**: weapon wheel, suit, comms, emotes.
 - **Downed**: revive request.
 - **MFD & assists**: MFD screens, light amplification, auto precision, wind compensation, Self repair all.
 - **Map**: Starmap and route keys. Tap **Map** again for a 3D chart of your system: planets, moons, Lagrange points and gateways from UEX's list of places, not to scale. The game sends no coordinates, so the marker sits on the place `Game.log` last named. Tap a place for its stations and best trades; **Verse > Find > a commodity > Show on chart** lights where it sells best.
-- **Log**: this session's stats, who downed you, region and shard, last jump, refinery jobs, a timeline, and past sessions from the game's log backups.
-- **Verse**: executive hangar cycle (you sync it; hidden after a patch until you sync again), keycard printer and Ruin vault door timers, RSI server status, and the market where you are: buy and sell here, nearby, or find any commodity. Prices and stock are player reports from [UEX](https://uexcorp.space), each with its age. If the page doesn't know where you are, **Locate** (on foot) opens your inventory for a moment so `Game.log` names the place.
+- **Log**: this session's stats (and your aUEC balance with the game link on), who downed you, region and shard, last jump, refinery jobs, a timeline, and History: sessions, combat, contracts (by name, kind or organisation), money (purchases and sales from the log, balance changes from the link) and ships over a week, a month or a year, read from the game's log backups and kept by the app, so it outlives them. **People** lists the players the log names (party, friends, crew, ships you board, money sent, crimes against you, and who downed you or your ship when the log says); tap **Mark** to set Hostile or Friendly, and a banner tells you when a hostile is named again.
+- **Verse**: executive hangar cycle (you sync it; hidden after a patch until you sync again), keycard printer and Ruin vault door timers, RSI server status, and the market where you are: buy and sell here, nearby, find any commodity, or **Your ship**: runs sized to your hold, your balance and the stock. Prices and stock are player reports from [UEX](https://uexcorp.space), each with its age. If the page doesn't know where you are, **Locate** (on foot) opens your inventory for a moment so `Game.log` names the place.
 
 | | |
 | --- | --- |
@@ -43,7 +44,7 @@ It starts with Windows, wakes when Star Citizen starts and goes dark when you qu
 | ![Armistice](docs/panel-armistice.png) | ![Red alert](docs/panel-alert.png) |
 | ![Log](docs/panel-log.png) | ![Verse](docs/panel-world.png) |
 | ![Page editor](docs/panel-editor.png) | ![Telemetry pages](docs/panel-gauges.png) |
-| ![System chart](docs/panel-chart.png) | |
+| ![System chart](docs/panel-chart.png) | ![Decode signature](docs/panel-signature.png) |
 
 | Control | How it works |
 | --- | --- |
@@ -64,6 +65,8 @@ From `Game.log` it opens the right page and shows your ship, mission, location, 
 
 It reads your `actionmaps.xml`, so rebound keys just work. **Settings > Keybinds** lists any it can't press. It keeps the last 5 versions in `Documents\Edge Cockpit\Binds`: when a game update wipes your binds, **Restore** puts them back as a Control Profile.
 
+The scan number is only drawn on the HUD: the game doesn't send or log it. So each **Decode signature** tap copies the part of the game window around the crosshair and reads the number on your PC, with the text recognition built into Windows; nothing is saved or sent. It sends no keys and changes nothing in the game, but Cloud Imperium hasn't said whether reading the screen is allowed. Use it knowing that, or leave the key alone.
+
 The game doesn't report most switch states, so nothing is guessed: ON/OFF switches stay unlit and the gear lever stays centred until you set them. **All systems on** sets them all. Toggle-only actions are push-buttons.
 
 ## Game telemetry
@@ -81,7 +84,7 @@ What the game doesn't send (door state, port locks, flashlight, the gun group) s
 
 If a patch changes the log lines it reads, an amber **Log lines missing** chip says so, with a button to report it.
 
-Nothing is sent about you. Network calls: FleetYards for ship images (once per ship) and, on the Telemetry Ship page, its 3D model and paints (kept in the app's cache), the Star Citizen Wiki for the stats of guns the game names (every 12 h), GitHub for updates, and while the Verse page is open, UEX for prices (every 30 min) and RSI's status page (every 5 min), and on the system chart, UEX's list of places (once a week).
+Nothing is sent about you. Network calls: FleetYards for ship images (once per ship) and, on the Telemetry Ship page, its 3D model and paints (kept in the app's cache), the Star Citizen Wiki for the stats of guns the game names (every 12 h), GitHub for updates, and while the Verse page is open, UEX for prices (every 30 min) and its list of places and ship holds (every 12 h) and RSI's status page (every 5 min), and on the system chart, UEX's list of places (once a week).
 
 ## If keys do nothing
 
@@ -142,8 +145,8 @@ Release: add the version to [CHANGELOG.md](CHANGELOG.md) and `tauri.conf.json`, 
 
 ## Credits
 
-Ship roles: [Star Citizen Wiki API](https://api.star-citizen.wiki). Commodity prices: [UEX](https://uexcorp.space), reported by players. Ship outlines and renders: [FleetYards.net](https://fleetyards.net), fetched at runtime, not in this repository. Star Citizen, its ships and logos belong to Cloud Imperium Games.
+Ship roles: [Star Citizen Wiki API](https://api.star-citizen.wiki). Commodity prices: [UEX](https://uexcorp.space), reported by players. Ship outlines and renders: [FleetYards.net](https://fleetyards.net), fetched at runtime, not in this repository. Signature table: [SC Signature](https://github.com/loggood22/sc-signature), MIT ([notice](app/src-tauri/data/README.md)). Star Citizen, its ships and logos belong to Cloud Imperium Games.
 
 ## License
 
-[MIT](LICENSE)
+Copyright (c) 2026 pcanilho. [GPL-3.0-or-later](LICENSE). Releases up to 0.11.6 were MIT.

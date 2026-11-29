@@ -11,6 +11,7 @@ mod game;
 mod keys;
 mod phone;
 mod tailor;
+mod scan;
 mod telemetry;
 mod world;
 #[cfg(windows)]
@@ -185,6 +186,46 @@ async fn send_key(app: &App, spec: String, mode: String, ms: Option<u64>, anywhe
     }
 }
 
+/// The one-tap signature read: what the tap found, every exact fit, when, and how long the
+/// grab of the screen strip took.
+#[derive(Serialize, Clone, Debug)]
+struct ScanResult {
+    outcome: scan::Outcome,
+    fits: Vec<scan::Fit>,
+    at: u64,
+    grab_ms: u32,
+}
+
+fn decode_now() -> ScanResult {
+    let at = world::now_ms();
+    #[cfg(windows)]
+    {
+        let t = std::time::Instant::now();
+        if let Some((img, cw, ch)) = win::grab_scan_strip() {
+            let grab_ms = t.elapsed().as_millis() as u32;
+            let outcome = scan::read_band(&img, cw, ch, &win::read_text, |v| !scan::fits(v).is_empty());
+            let fits = match outcome {
+                scan::Outcome::Value { value, .. } => scan::fits(value),
+                _ => Vec::new(),
+            };
+            return ScanResult { outcome, fits, at, grab_ms };
+        }
+    }
+    ScanResult { outcome: scan::Outcome::NoGame, fits: Vec::new(), at, grab_ms: 0 }
+}
+
+/// Decode signature: one grab of the scan strip on the player's tap, read on a worker thread.
+/// Every screen (this PC's and the devices') gets the result.
+#[tauri::command]
+async fn scan_decode(handle: AppHandle) -> Result<ScanResult, String> {
+    let r = tauri::async_runtime::spawn_blocking(decode_now).await.map_err(|e| e.to_string())?;
+    let _ = handle.emit("scan", &r);
+    if let Ok(v) = serde_json::to_value(&r) {
+        handle.state::<App>().phones.broadcast("scan", v);
+    }
+    Ok(r)
+}
+
 /// The game link's last update, for a UI that just started listening.
 #[tauri::command]
 fn telemetry_now(app: State<'_, App>) -> Option<telemetry::Update> {
@@ -293,8 +334,13 @@ fn watch_link(handle: AppHandle) {
 }
 
 /// Turns the mouse wheel in the game, for controls the game only reads from the wheel.
+/// mods: keys held around the wheel ("lalt" for the speed limiter, whose bind is LAlt + wheel).
 #[tauri::command]
-fn wheel(clicks: i32, anywhere: bool) -> Result<(), String> {
+async fn wheel(clicks: i32, mods: Option<String>, anywhere: bool) -> Result<(), String> {
+    let held = match mods.as_deref().map(str::trim) {
+        Some(m) if !m.is_empty() => keys::chord(m)?,
+        _ => Vec::new(),
+    };
     #[cfg(windows)]
     win::restore_game_focus();
     if !anywhere && !game_focused() {
@@ -305,11 +351,21 @@ fn wheel(clicks: i32, anywhere: bool) -> Result<(), String> {
         if !win::is_elevated() && win::foreground_elevated() {
             return Err("blocked".into());
         }
-        win::wheel(clicks)
+        if held.is_empty() {
+            return win::wheel(clicks);
+        }
+        // Like a chord: the modifier lands a frame before the wheel and leaves a frame after.
+        const GAP_MS: u64 = 25;
+        win::send(&held, false)?;
+        tokio_sleep(GAP_MS).await;
+        let r = win::wheel(clicks);
+        tokio_sleep(GAP_MS).await;
+        let up = win::send(&held, true);
+        r.and(up)
     }
     #[cfg(not(windows))]
     {
-        let _ = clicks;
+        let _ = (clicks, held);
         Err("not-windows".into())
     }
 }
@@ -502,18 +558,49 @@ struct PastLog {
     lines: Vec<String>,
 }
 
-/// The game's log backups from the last 30 days (at most 12), for the Log page's past sessions.
+/// The game's log backups, newest first, for the Log page's history: those from the last `days`
+/// (30 when not given) whose names are not in `skip` (already read), at most `max` (12).
 #[tauri::command]
-async fn past_logs(app: State<'_, App>) -> Result<Vec<PastLog>, String> {
+async fn past_logs(app: State<'_, App>, skip: Option<Vec<String>>, days: Option<u64>, max: Option<usize>) -> Result<Vec<PastLog>, String> {
     let Some(ch) = app.channel.lock().unwrap().clone() else { return Ok(vec![]) };
+    let skip: std::collections::HashSet<String> = skip.unwrap_or_default().into_iter().collect();
+    let (days, max) = (days.unwrap_or(30).min(3660), max.unwrap_or(12).clamp(1, 50));
     tauri::async_runtime::spawn_blocking(move || {
-        game::backups(&ch, 12, 30)
+        game::backups(&ch, usize::MAX, days)
             .into_iter()
-            .map(|p| PastLog { name: p.file_name().unwrap_or_default().to_string_lossy().into_owned(), lines: game::relevant_lines(&p) })
+            .map(|p| (p.file_name().unwrap_or_default().to_string_lossy().into_owned(), p))
+            .filter(|(name, _)| !skip.contains(name))
+            .take(max)
+            .map(|(name, p)| PastLog { name, lines: game::relevant_lines(&p) })
             .collect()
     })
     .await
     .map_err(|e| e.to_string())
+}
+
+/// The Log page's history, kept by the app so it outlives the game's log backups: what each
+/// session's log said, and balance changes the game link sent. JSON the console writes.
+fn history_file(handle: &AppHandle) -> Option<PathBuf> {
+    Some(handle.path().app_local_data_dir().ok()?.join("history.json"))
+}
+
+#[tauri::command]
+fn history_load(handle: AppHandle) -> Option<String> {
+    std::fs::read_to_string(history_file(&handle)?).ok()
+}
+
+/// Writes the history through a temporary file, so a crash mid-write keeps the last one whole.
+#[tauri::command]
+fn history_save(handle: AppHandle, json: String) -> Result<(), String> {
+    let ok = serde_json::from_str::<serde_json::Value>(&json).is_ok_and(|v| v["logs"].is_object() && v["money"].is_array());
+    if json.len() > 16 << 20 || !ok {
+        return Err("Not a history".into());
+    }
+    let f = history_file(&handle).ok_or("No app data folder")?;
+    std::fs::create_dir_all(f.parent().unwrap_or(&f)).map_err(|e| e.to_string())?;
+    let tmp = f.with_extension("json.tmp");
+    std::fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    std::fs::rename(&tmp, &f).map_err(|e| e.to_string())
 }
 
 /// The player's own ship roles, Documents\Edge Cockpit\ships.json, if there is one.
@@ -1380,7 +1467,7 @@ impl phone::Host for PhoneHost {
                     let action = args["action"].as_str().ok_or("no action")?.to_string();
                     link.trigger(&action, None).await.map(Value::from)
                 }
-                "wheel" => wheel(args["clicks"].as_i64().unwrap_or(0).clamp(-50, 50) as i32, anywhere).map(|_| Value::Null),
+                "wheel" => wheel(args["clicks"].as_i64().unwrap_or(0).clamp(-50, 50) as i32, args["mods"].as_str().map(String::from), anywhere).await.map(|_| Value::Null),
                 "release_keys" => {
                     self.release(mine.into_iter().collect());
                     Ok(Value::Null)
@@ -1388,8 +1475,11 @@ impl phone::Host for PhoneHost {
                 "game_info" => to_value(game_info(app)).map_err(|e| e.to_string()),
                 "read_binds" => to_value(read_binds(app)).map_err(|e| e.to_string()),
                 "user_ships" => to_value(user_ships(h.clone())).map_err(|e| e.to_string()),
+                // A phone shows the Log page's history; only the PC writes it.
+                "history_load" => to_value(history_load(h.clone())).map_err(|e| e.to_string()),
                 "get_prefs" => to_value(get_prefs(h.clone(), app)).map_err(|e| e.to_string()),
                 "world_prices" => to_value(world_prices(h.clone(), app).await?).map_err(|e| e.to_string()),
+                "scan_decode" => to_value(scan_decode(h.clone()).await?).map_err(|e| e.to_string()),
                 "world_status" => to_value(world_status(app).await?).map_err(|e| e.to_string()),
                 "world_chart" => to_value(world_chart(h.clone(), app).await?).map_err(|e| e.to_string()),
                 "wake_screen" => {
@@ -1472,12 +1562,12 @@ fn main() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(App::default())
         .invoke_handler(tauri::generate_handler![
-            key, wheel, ui_ready, user_ships, past_logs, release_keys, game_info, read_binds, install_binds, run_as_admin, quit,
+            key, wheel, ui_ready, user_ships, past_logs, history_load, history_save, release_keys, game_info, read_binds, install_binds, run_as_admin, quit,
             save_profile, load_profile, save_user_ships, install_profile_binds, binds_backups, read_binds_backup, dismiss_binds_loss, save_page, page_files,
             get_prefs, set_pref, wake_screen, sleep_screen, check_update, install_update, perf,
             displays, set_display, fix_touch, refit, identify_screens, night_backlight, report_issue, report_info, save_report, world_prices, world_status, world_chart,
             phones_view, phones_enable, phones_set, phones_forget, share,
-            telemetry_now, game_action, telemetry_setup, telemetry_enable, telemetry_record
+            telemetry_now, game_action, telemetry_setup, telemetry_enable, telemetry_record, scan_decode
         ])
         .setup(|app| {
             let handle = app.handle().clone();

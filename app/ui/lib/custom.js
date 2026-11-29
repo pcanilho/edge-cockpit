@@ -3,6 +3,8 @@
 // the same code as the curated pages) with your edits on top, or a blank plate of your own.
 // Stock pages are never changed: a page of yours only references them.
 
+import { tr } from './i18n.js';
+
 export const FORMAT = 1;
 export const GRID = 16;
 /** Plate widths that fill the 2560 x 720 Edge next to the status display, as on the stock pages. */
@@ -15,29 +17,29 @@ export const GAP = 6;
 
 /** The controls you can place, their smallest size, and what they take. */
 export const TYPES = {
-  key: { name: 'Keycap', min: [56, 56], takes: 'tap' },
-  seq: { name: 'Sequence', min: [96, 80], takes: 'steps' },
-  rocker: { name: 'Rocker', min: [56, 72], takes: 'pair' },
-  round: { name: 'Round button', min: [80, 80], takes: 'tap' },
-  switch: { name: 'On / off switch', min: [84, 196], fixed: true, takes: 'set' },
-  onoffkey: { name: 'On / off key', min: [96, 80], takes: 'set' },
-  rotary: { name: 'Rotary', min: [120, 120], takes: 'positions' },
-  slider: { name: 'Slider', min: [96, 240], takes: 'pair' },
-  guard: { name: 'Guarded cover', min: [140, 72], takes: 'danger' },
-  slide: { name: 'Slide to confirm', min: [200, 72], takes: 'danger' },
-  label: { name: 'Label', min: [48, 20], takes: 'text' },
-  placard: { name: 'Placard', min: [48, 20], takes: 'text' },
-  screen: { name: 'Status screen', min: [160, 72], takes: 'field' },
+  key: { name: tr('custom.type.key'), min: [56, 56], takes: 'tap' },
+  seq: { name: tr('custom.type.seq'), min: [96, 80], takes: 'steps' },
+  rocker: { name: tr('custom.type.rocker'), min: [56, 72], takes: 'pair' },
+  round: { name: tr('custom.type.round'), min: [80, 80], takes: 'tap' },
+  switch: { name: tr('custom.type.switch'), min: [84, 196], fixed: true, takes: 'set' },
+  onoffkey: { name: tr('custom.type.onoffkey'), min: [96, 80], takes: 'set' },
+  rotary: { name: tr('custom.type.rotary'), min: [120, 120], takes: 'positions' },
+  slider: { name: tr('custom.type.slider'), min: [96, 240], takes: 'pair' },
+  guard: { name: tr('custom.type.guard'), min: [140, 72], takes: 'danger' },
+  slide: { name: tr('custom.type.slide'), min: [200, 72], takes: 'danger' },
+  label: { name: tr('custom.type.label'), min: [48, 20], takes: 'text' },
+  placard: { name: tr('custom.type.placard'), min: [48, 20], takes: 'text' },
+  screen: { name: tr('custom.type.screen'), min: [160, 72], takes: 'field' },
 };
 
 /** Live values a status screen can show: only what Game.log tells us. */
 export const FIELDS = {
-  ship: 'Ship', location: 'Location', system: 'System', mission: 'Mission', qtTarget: 'Quantum target',
-  armistice: 'Armistice', jurisdiction: 'Jurisdiction', kills: 'Kills this session', shard: 'Server',
+  ship: tr('custom.field.ship'), location: tr('custom.field.location'), system: tr('custom.field.system'), mission: tr('custom.field.mission'), qtTarget: tr('custom.field.qtTarget'),
+  armistice: tr('custom.field.armistice'), jurisdiction: tr('custom.field.jurisdiction'), kills: tr('custom.field.kills'), shard: tr('custom.field.shard'),
   // From the game link (Telemetry layout): '–' while the game isn't sending them.
-  speed: 'Speed', radarAlt: 'Radar altitude', vsi: 'Vertical speed', heading: 'Heading', shields: 'Shields', hull: 'Hull',
-  hydrogen: 'Hydrogen fuel', boost: 'Boost reserve', gforce: 'G force', mode: 'Master mode', gunsReady: 'Guns ready',
-  decoys: 'Decoys', noise: 'Noise', health: 'Health', oxygen: 'Oxygen', balance: 'Balance',
+  speed: tr('custom.field.speed'), radarAlt: tr('custom.field.radarAlt'), vsi: tr('custom.field.vsi'), heading: tr('custom.field.heading'), shields: tr('custom.field.shields'), hull: tr('custom.field.hull'),
+  hydrogen: tr('custom.field.hydrogen'), boost: tr('custom.field.boost'), gforce: tr('custom.field.gforce'), mode: tr('custom.field.mode'), gunsReady: tr('custom.field.gunsReady'),
+  decoys: tr('custom.field.decoys'), noise: tr('custom.field.noise'), health: tr('custom.field.health'), oxygen: tr('custom.field.oxygen'), balance: tr('custom.field.balance'),
 };
 /** The fields that come from the game link rather than Game.log. */
 export const LIVE_FIELDS = new Set(['speed', 'radarAlt', 'vsi', 'heading', 'shields', 'hull', 'hydrogen', 'boost', 'gforce', 'mode', 'gunsReady', 'decoys', 'noise', 'health', 'oxygen', 'balance']);
@@ -54,46 +56,46 @@ export const GAPS = [250, 1000, 3000];
 /** Why a key can't be a step of a sequence, or '' when it can. */
 function refuseStep(key, keys) {
   const k = keys.get(key);
-  if (!k) return 'Not a known key';
-  if (k.role === 'macro' || k.steps) return 'A sequence can\'t run another sequence';
-  if (isDanger(k)) return 'Keys that end a flight or dump cargo need their own guarded cover';
-  if (k.role === 'hold') return 'Hold keys can\'t be a step';
+  if (!k) return tr('custom.why.unknownKey');
+  if (k.role === 'macro' || k.steps) return tr('custom.why.seqInSeq');
+  if (isDanger(k)) return tr('custom.why.dangerStep');
+  if (k.role === 'hold') return tr('custom.why.holdStep');
   // A toggle with set-on / set-off binds: the step must say which, so switches know the state.
-  if (keys.has(`${key} on`) && keys.has(`${key} off`)) return `Pick ${key} on or ${key} off, so switches show the state the sequence set`;
+  if (keys.has(`${key} on`) && keys.has(`${key} off`)) return tr('custom.why.pickOnOff', { key });
   return '';
 }
 
 /** Why a key can't go on this control, or '' when it can. `keys` is the label -> key map. */
 export function refuse(type, key, keys) {
   const t = TYPES[type];
-  if (!t) return 'Unknown control';
+  if (!t) return tr('custom.why.unknownControl');
   if (t.takes === 'text' || t.takes === 'field') return '';
   if (t.takes === 'steps') return refuseStep(key, keys);
   if (t.takes === 'set') {
     const on = keys.get(`${key} on`), off = keys.get(`${key} off`);
-    return on && off ? '' : 'No set-on / set-off bind, so a switch could show the wrong state. Use a keycap';
+    return on && off ? '' : tr('custom.why.noSet');
   }
   const k = keys.get(key);
-  if (!k) return 'Not a known key';
-  if (t.takes === 'danger') return isDanger(k) ? '' : 'A guarded cover is for keys that end a flight or dump cargo';
-  if (isDanger(k)) return 'Needs a guarded cover or a slide to confirm';
-  if (k.role === 'hold' && type !== 'key' && type !== 'round') return 'Hold keys go on a keycap or round button';
-  if (t.takes === 'tap' && !tap(k) && k.role !== 'hold') return 'Has a long-press action of its own; use the stock control';
+  if (!k) return tr('custom.why.unknownKey');
+  if (t.takes === 'danger') return isDanger(k) ? '' : tr('custom.why.guardOnly');
+  if (isDanger(k)) return tr('custom.why.needsGuard');
+  if (k.role === 'hold' && type !== 'key' && type !== 'round') return tr('custom.why.holdWhere');
+  if (t.takes === 'tap' && !tap(k) && k.role !== 'hold') return tr('custom.why.longPress');
   return '';
 }
 
 /** Why an item can't stay on a page, or '' when it can: every key it sends must pass `refuse`. */
 export function refuseItem(it, keys) {
   const t = TYPES[it?.t];
-  if (!t) return 'Unknown control';
+  if (!t) return tr('custom.why.unknownControl');
   if (t.takes === 'pair') return refuse(it.t, it.a, keys) || refuse(it.t, it.b, keys);
   if (t.takes === 'positions') {
     const pos = (it.positions || []).filter(p => p.key);
-    return pos.length < 2 ? 'Needs two positions or more' : pos.map(p => refuse(it.t, p.key, keys)).find(Boolean) || '';
+    return pos.length < 2 ? tr('custom.why.twoPositions') : pos.map(p => refuse(it.t, p.key, keys)).find(Boolean) || '';
   }
   if (t.takes === 'steps') {
     const steps = (it.steps || []).filter(st => st.key);
-    return steps.length < 2 ? 'Needs two steps or more' : steps.map(st => refuse(it.t, st.key, keys)).find(Boolean) || '';
+    return steps.length < 2 ? tr('custom.why.twoSteps') : steps.map(st => refuse(it.t, st.key, keys)).find(Boolean) || '';
   }
   return refuse(it.t, it.key, keys);
 }
@@ -106,16 +108,6 @@ export function unset(it) {
   if (t.takes === 'positions') return (it.positions || []).filter(p => p.key).length < 2;
   if (t.takes === 'steps') return (it.steps || []).filter(st => st.key).length < 2;
   return !it.key;
-}
-
-/** Keys a switch can take: the bases with both a set-on and a set-off key. */
-export function switchable(keys) {
-  const out = [];
-  for (const label of keys.keys()) {
-    const m = /^(.*) on$/i.exec(label);
-    if (m && keys.has(`${m[1]} off`)) out.push(m[1]);
-  }
-  return out.sort();
 }
 
 const snap = v => Math.round(v / GRID) * GRID;
@@ -163,7 +155,7 @@ export function cleanPage(p) {
   }
   if (!plates.length) return null;
   return {
-    format: FORMAT, id, name: str(p.name, 24) || 'My page', from: str(p.from, 40) || null, module: str(p.module, 16) || null,
+    format: FORMAT, id, name: str(p.name, 24) || tr('custom.myPage'), from: str(p.from, 40) || null, module: str(p.module, 16) || null,
     ships: Array.isArray(p.ships) ? p.ships.filter(s => typeof s === 'string').slice(0, 12) : [], plates,
     // Fit grows the page to fill a bigger screen; Actual size keeps it as designed. Unset follows Settings.
     size: p.size === 'fit' || p.size === 'actual' ? p.size : null,

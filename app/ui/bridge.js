@@ -1,6 +1,8 @@
 // The link to the Rust side. Outside the app (a browser preview) it falls back to a
 // stand-in that logs keys and can play a short demo of Game.log lines.
 
+import { tr } from './lib/i18n.js';
+
 const tauri = window.__TAURI__;
 
 export const inApp = !!tauri;
@@ -16,23 +18,27 @@ export async function sendKey(spec, mode, ms, anywhere) {
   sent?.(performance.now() - (mode === 'tap' ? Math.min(5000, Math.max(30, ms ?? 60)) : 0));
 }
 // Outside the app (UI tests, mocks) a page may supply its own readings.
-export const perf = () => tauri ? tauri.core.invoke('perf') : window.xfdTestPerf ? Promise.resolve(window.xfdTestPerf) : Promise.reject(new Error('Only in the app'));
+export const perf = () => tauri ? tauri.core.invoke('perf') : window.xfdTestPerf ? Promise.resolve(window.xfdTestPerf) : Promise.reject(new Error(tr('common.onlyInApp')));
 
-export async function wheel(clicks, anywhere) {
-  if (!tauri) { (window.__keys ||= []).push({ wheel: clicks, t: performance.now() }); return; }
-  return tauri.core.invoke('wheel', { clicks, anywhere });
+export async function wheel(clicks, anywhere, mods = null) {
+  if (!tauri) { (window.__keys ||= []).push({ wheel: clicks, mods, t: performance.now() }); return; }
+  return tauri.core.invoke('wheel', { clicks, mods, anywhere });
 }
 
 export const releaseKeys = () => tauri?.core.invoke('release_keys');
 const demoOn = !!new URLSearchParams(location.search).get('demo');
 export const gameInfo = () => tauri ? tauri.core.invoke('game_info') : Promise.resolve({ channel: demoOn ? 'LIVE' : null, elevated: false, focused: demoOn, running: demoOn, log: demoOn, game_elevated: null });
-// The game's log backups (last 30 days), filtered to the lines the console reads.
-export const pastLogs = () => tauri ? tauri.core.invoke('past_logs') : Promise.resolve(window.xfdTestPastLogs ?? []);
+// The game's log backups (last `days`, not named in `skip`, at most `max`), filtered to the lines the console reads.
+export const pastLogs = ({ skip = [], days = 30, max = 12 } = {}) => tauri ? tauri.core.invoke('past_logs', { skip, days, max })
+  : Promise.resolve((window.xfdTestPastLogs ?? []).filter(l => !skip.includes(l.name)).slice(0, max));
+// The Log page's history, kept by the app (outside it, a page may supply its own).
+export const historyLoad = () => tauri ? tauri.core.invoke('history_load') : Promise.resolve(window.xfdTestHistory ?? null);
+export const historySave = json => tauri ? tauri.core.invoke('history_save', { json }) : Promise.resolve(void (window.xfdTestHistory = json));
 export const userShips = () => tauri ? tauri.core.invoke('user_ships') : Promise.resolve(null);
 // Outside the app (UI tests, mocks) a page may supply its own actionmaps.xml.
 export const readBinds = () => tauri ? tauri.core.invoke('read_binds') : Promise.resolve(window.xfdTestBinds ?? null);
-export const installBinds = () => tauri ? tauri.core.invoke('install_binds') : Promise.reject(new Error('Only in the app'));
-const onlyInApp = () => Promise.reject(new Error('Only in the app'));
+export const installBinds = () => tauri ? tauri.core.invoke('install_binds') : Promise.reject(new Error(tr('common.onlyInApp')));
+const onlyInApp = () => Promise.reject(new Error(tr('common.onlyInApp')));
 export const saveProfile = json => tauri ? tauri.core.invoke('save_profile', { json }) : onlyInApp();
 export const loadProfile = () => tauri ? tauri.core.invoke('load_profile') : Promise.resolve(null);
 export const savePageFile = (name, json) => tauri ? tauri.core.invoke('save_page', { name, json }) : onlyInApp();

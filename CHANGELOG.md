@@ -1,5 +1,44 @@
 # Changelog
 
+## Unreleased
+
+- **The speed limit slider works again.** It turned the bare mouse wheel, which in 4.x picks weapon presets; the speed limiter steps with LAlt + wheel. The slider now sends your own bind for speed limiter increase and decrease, or LAlt + wheel when you kept the default.
+- **Power throttle maximum and minimum** (hold Power throttle + or −) now go all the way. The game reads them as a double tap of F10 or F9, and the console sent one tap, which moved one step.
+- **Laser power and beam spacing** send your own bind for raising and lowering them when you moved them to keys; otherwise the wheel, as before.
+- **Cruise control shows its state.** The key (was Cruise throttle) lights ON or OFF from the game link: 4.10 sends it. On the Telemetry Systems page, cruise off read Unavailable; it now reads Off.
+- **Light amplification on the Flight page**, as an ON and OFF switch with the game's state, in Chat window's place (Chat stays on Map and On foot).
+- **The missile rack stays, without a count.** The count started at 2 and counted your presses, but the game never says how many missiles are armed. The rack's six tubes now never fill; they sweep once when a missile key goes out. **Arm fewer** joins Arm more and Reset armed on Combat and Multi-crew (the game's decrease action, which has no default key: the edge-cockpit control profile binds it to RCtrl ]; reload it in game).
+- **Key caps show punctuation as itself**: RCtrl ] instead of RCtrl RBRACKET, and , . / [ ] for the other punctuation keys.
+- **Operator mode keys on Multi-crew.** Flight, Guns, Scan and Quantum set the mode straight instead of one key that cycles through them unseen. The edge-cockpit control profile binds them; reload it in game. If a game build sends the operator mode, these keys, Scan mode and Missile mode light to follow it. No build does yet.
+- **On foot, Consume and Heal target warn you.** They turn amber, or red, with the reading when thirst, hunger or health runs low, at the same steps as the status card.
+- **Words in full**: Gravity compensation, Wind compensation, Light amplification, Missile mode, Weapons, Shields and Engines to maximum, Quantum actions. Power throttle (was Throttle) says it is the power plant's, not the flight throttle. Lock pin 1 to 3 (was Lock 1 to 3) are the game's own names. Pages, slots and key swaps saved under the old names keep working.
+- **Decode signature.** Scan a rock and tap Decode signature on the Mining page: the console reads the scan number once from the game window and shows what it is, such as 12,810 = 4,270 × 3 Iron, with one rock drawn for each rock. Only exact fits from the community table show (from SC Signature); when two minerals fit, both show, and when the number can't be read, nothing is guessed. A mining ship gets ship minerals, on foot or in a ground vehicle deposits, a salvage ship debris. It reads with the text recognition built into Windows, on your PC; nothing runs between taps, and nothing is saved or sent. The game neither sends nor logs the number, so this is the one place the console reads the screen: see the note in the README.
+- **What it sells for.** A ship mineral shows the best refined price per SCU in your system, from the UEX prices the Verse page uses.
+- **Signature on a phone.** Set a device to Signature for its own screen: a big Decode key, the readout and your recent decodes.
+- **Finds on the Log page.** A Finds tab keeps each mineral or deposit you decoded with where the game log put you, over a week, a month or a year. Readings with two answers aren't counted.
+- **Salvage page.** Decode signature sits under a shorter beam slider, with the answer on the key. The beam wheel says Fire fracture, Fire disintegrate, Left head and Right head, and Head gimbal is Gimbal mode.
+- **Mining page.** Laser type is now Fracture or extract, which is what it switches.
+- **Operator mode, when the game sends it.** 5.0's telemetry schema says when you are scanning, mining or salvaging. The console reads it to light Scan mode and, in a mining ship, open its page, but no build sends it yet.
+
+## 0.12.0
+
+- **Now GPL-3.0-or-later.** Copies you pass on, changed or not, must come with their source under the same licence. 0.11.6 and earlier stay MIT.
+- **People on the Log page.** A People tab next to Timeline lists the players Game.log names around you: party members and leaders, friends and friend requests, players joining your ship's crew channel, the owner of a ship you board, money sent either way, crimes committed against you, and, where the log still says, who downed you or your ship. Each row says how you met, when you last saw them and in how many sessions, from this log and the game's log backups. NPCs are left out. Recent builds log fewer kills and ship losses, so those rows are rarer.
+- **People checked against real 4.10 logs.** Players joining or leaving your party or your ship's crew channel, the leader whose party you join, and party launches into the verse now show; the wording follows log lines other community tools have collected from live play.
+- **Ship losses on 4.10.200 and later.** The game now writes who disabled or destroyed each ship near you. When it is your ship, the wreck warning shows and the People tab names who did it. Other players' ships are left alone.
+- **Mark a player Hostile or Friendly** with a tap (tap again to change or clear), kept on this PC. When the log names a hostile player again, for example a party invite or a hit on your ship, a red banner says so. The game doesn't log who is nearby, so it can only tell you once they act.
+- **History on the Log page.** Past sessions become a History card with Sessions, Combat, Contracts, Money and Ships, over a week, a month or a year. Edge Cockpit reads each of the game's log backups once (a year back on first start) and keeps what it said, so your history outlives the backups.
+- **Combat**: each time you were downed and each time your ship was disabled or destroyed, with who did it and the weapon when the log names them. The game stopped logging kills in 2026.
+- **Contracts**: every contract with how often you took, completed, failed and withdrew it, by its name, its kind (such as Recover cargo) or the organisation that offers it. Kind and organisation come from the contract's first marker; older contracts show as not logged.
+- **Ships**: every ship you took a seat in, time in the seat, sessions, times disabled and destroyed, and when you last flew it. Loadouts aren't in the log.
+- **Money and your balance.** With the game link live, the Log page shows your aUEC balance and the Money tab keeps each change to it, with where you were. The game took the balance out of Game.log in 2025, so with the link off there is no balance: nothing is estimated. Purchases and sales come from Game.log, link or not: what you bought or sold, how much, the total and the shop, each on one row with the balance change it made. Cargo shows as cargo: the log names a commodity only by an id.
+- **Verse > Your ship.** Runs for the ship you fly: for each commodity, where to buy and sell for the most profit per run, with the load cut to your hold, to what your balance buys and to the stock reported. Hold sizes come from UEX's list of ships, fetched with the places every 12 h. Distance and fuel are not counted.
+- **People over a week, a month or a year.** Players are kept with each session in the app's history, so the People tab reads them once instead of re-reading the log backups at every start, and pages through everyone you met.
+- **3D Ship comes back whole.** Leaving the Ship page and coming back painted only the softkey; the gauges and log now repaint too, and telemetry switches on that page reach your phones again.
+- **Lighter in a fight.** The 3D Ship redraws at most four times a second while shields change, and the hull tint moves in 5 % steps. Live instruments on the Telemetry pages sit on their own layers, and ring gauges glow once per gauge instead of once per segment: Instruments, Quantum and Combat paint in a fraction of the time.
+- **Log backups read twice as fast**, and notices the game writes over several lines in a backup are read whole.
+- **Smaller download.** The unused fallback 3D decoder is gone.
+
 ## 0.11.6
 
 - **Approach hands your page back when you get out.** Leave the pilot seat after landing and Follow game moves on straight away, to On foot or wherever it would go now, instead of staying on Approach.

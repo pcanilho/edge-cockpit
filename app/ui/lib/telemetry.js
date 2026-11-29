@@ -2,6 +2,8 @@
 // Pure functions, so the tests can check them. A value the game doesn't send is left out,
 // never guessed: the console then shows nothing for it, as it does without telemetry.
 
+import { tr, group } from './i18n.js';
+
 // Deployment states: 1 retracted, 2 deploying, 3 deployed, 4 retracting.
 const deployed = s => s == null ? undefined : s === 2 || s === 3;
 // A setting the ship offers (enabled) is on or off; one it doesn't offer is left out.
@@ -12,6 +14,14 @@ const avail = a => a?.enabled ? !!a.active : undefined;
  * `vehicle` and `weapons`. Doors, port locks, lock rotation, look ahead, scan mode, mining
  * mode, auto precision and the gun group aren't sent, so they never appear.
  */
+/** The seat operator's mode (ActorOperatorMode): only the ones the console acts on. */
+export const OP = { inactive: 1, flight: 2, scanning: 6, mining: 7, salvage: 11 };
+/** The operator mode the game sent (5.0 and later), or null. */
+export function operatorMode(live) {
+  const m = live?.actor?.state?.operator_mode;
+  return m > 0 ? m : null;
+}
+
 export function switchesOf(live) {
   const out = {};
   const v = live?.vehicle, w = live?.weapons;
@@ -37,6 +47,9 @@ export function switchesOf(live) {
     if (mode === 1 || mode === 2) out.navmode = mode === 1 ? 'nav' : 'scm';
   }
   if (w?.settings) { out.gimbal = !!w.settings.gimbals_locked; out.stagger = !!w.settings.staggered_fire; }
+  // 5.0: the operator mode lights Scan mode, and Mining mode or Salvage mode. 4.10 doesn't send it.
+  const op = operatorMode(live);
+  if (op) { out.scan = op === OP.scanning; out.industrial = op === OP.mining || op === OP.salvage; }
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out;
 }
@@ -60,7 +73,7 @@ export function guns(live) {
 
 export const ANNUNCIATORS = ['pwr', 'wpn', 'thr', 'shld', 'cool', 'qdrv', 'radr', 'prox', 'hit', 'misl'];
 /** The warning lights in words: the game's own short codes would cut them. */
-export const ANNUNCIATOR_NAMES = { pwr: 'Power', wpn: 'Weapons', thr: 'Thrusters', shld: 'Shields', cool: 'Coolers', qdrv: 'Quantum', radr: 'Radar', prox: 'Proximity', hit: 'Hit', misl: 'Missile' };
+export const ANNUNCIATOR_NAMES = group('tp.ann');
 /** A warning light's look: '' off or unknown, 'n' nominal, 'm' minor, 'x' major; flashing too. */
 export function lamp(state) {
   return { cls: state === 1 ? 'n' : state === 3 || state === 4 ? 'm' : state === 5 || state === 6 ? 'x' : '', flash: state === 3 || state === 5 };
@@ -85,7 +98,8 @@ export function instruments(v) {
   };
 }
 
-const SEATS = { 1: 'Pilot seat', 2: 'Gunner seat', 3: 'Crew seat' };
+const SEATS = { 1: tr('tele.seat.pilot'), 2: tr('tele.seat.gunner'), 3: tr('tele.seat.crew') };
+const LANDED = tr('tele.landed'), FLYING = tr('tele.flying'), SPOOLED = tr('tele.spooled');
 const MODES = { 1: 'NAV', 2: 'SCM' };
 /** The role line's telemetry part: seat, landed or flying, mode and spool. */
 export function shipLine(live) {
@@ -94,9 +108,9 @@ export function shipLine(live) {
   const parts = [];
   const seat = SEATS[live.actor?.state?.crew_role];
   if (seat) parts.push(seat);
-  if (v.flight?.state) parts.push(v.flight.state.is_landed ? 'Landed' : 'Flying');
+  if (v.flight?.state) parts.push(v.flight.state.is_landed ? LANDED : FLYING);
   const m = MODES[v.master_mode?.mode];
-  if (m) parts.push(m + (v.master_mode.spooled ? ' spooled' : ''));
+  if (m) parts.push(m + (v.master_mode.spooled ? SPOOLED : ''));
   return parts.join(' · ');
 }
 
@@ -139,3 +153,19 @@ export function vitals(live) {
  * while the link is up and sending through it is on. Holds stay on keys.
  */
 export const viaGame = (link, k, mode, on) => !!(on && link?.link === 'live' && mode === 'tap' && k?.action && link.actions?.includes(k.action));
+
+// The operator mode (actor state field 5) lights the keys that pick it. The schema has it but no
+// recording of 4.10 or 5.0 PTU carries it yet, so until a build sends it these keys stay unlit.
+const MODE_KEYS = { 2: 'op_flight', 3: 'op_guns', 5: 'missile', 6: 'op_scan', 8: 'op_quantum' };
+/**
+ * More switch state keys, beside switchesOf: cruise control (4.10 sends it on, and off as an
+ * empty value) and, when the game sends the operator mode, the keys that pick one.
+ */
+export function keyLamps(live) {
+  const out = {};
+  const s = live?.vehicle?.flight?.settings;
+  if (s?.ifcs_cruise_mode) out.cruise = !!s.ifcs_cruise_mode.active;
+  const mode = operatorMode(live);
+  if (mode) for (const [m, key] of Object.entries(MODE_KEYS)) out[key] = +m === mode;
+  return out;
+}

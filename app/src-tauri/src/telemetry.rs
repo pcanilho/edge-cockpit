@@ -281,6 +281,10 @@ pub mod pb {
         /// aUEC.
         #[prost(int64, optional, tag = "4")]
         pub uec_balance: Option<i64>,
+        /// 5.0 and later: what the seat's operator is doing (2 flight, 3 combat, 4 turret, 5 missile,
+        /// 6 scanning, 7 mining, 8 quantum, 9 refuel, 11 salvage; 1 inactive). Not sent on 4.10.
+        #[prost(int32, optional, tag = "5")]
+        pub operator_mode: Option<i32>,
     }
     #[derive(Clone, PartialEq, prost::Message, Serialize)]
     pub struct ActorFrame {
@@ -818,6 +822,8 @@ mod tests {
         st.extend_from_slice(b"Turret_Seat");
         let st = pb::ActorState::decode(&st[..]).unwrap();
         assert_eq!((st.crew_role, st.seat_name.as_str()), (2, "Turret_Seat"));
+        // Operator mode 7 (mining), 5.0.
+        assert_eq!(pb::ActorState::decode(&[0x28, 7][..]).unwrap().operator_mode, Some(7));
         let r = pb::StreamResponse::decode(&[0x42, 2, 0x08, 1][..]).unwrap();
         assert!(r.turret.unwrap().light_amplification);
     }

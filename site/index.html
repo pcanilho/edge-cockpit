@@ -22,7 +22,7 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preload" href="fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v={{STAMP}}">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Edge Cockpit","operatingSystem":"Windows 10, Windows 11","applicationCategory":"GameApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"softwareVersion":"{{VERSION}}","downloadUrl":"{{SETUP_URL}}","license":"https://opensource.org/licenses/MIT"}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Edge Cockpit","operatingSystem":"Windows 10, Windows 11","applicationCategory":"GameApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"softwareVersion":"{{VERSION}}","downloadUrl":"{{SETUP_URL}}","license":"https://www.gnu.org/licenses/gpl-3.0.html"}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -123,6 +123,14 @@
 
   <article class="feat">
     <div class="feat-text">
+      <h3>Decode signature</h3>
+      <p>Scan a rock and tap. The console reads the scan number once and tells you what it is: 9,510 is three Quantainium. Exact fits only, both when two fit, nothing when it can't read the number, and the best refined price in your system. Finds on the Log page keeps what you found and where. On the Mining and Salvage pages, or a phone of its own.</p>
+    </div>
+    <a class="shot" href="img/panel-signature.png"><img src="img/panel-signature.png" width="2560" height="720" loading="lazy" alt="Mining page with Decode signature: 9,510 is 3 Quantainium"></a>
+  </article>
+
+  <article class="feat">
+    <div class="feat-text">
       <h3>Your own pages</h3>
       <p>Drag keys, switches, covers, displays and gauges onto a page. Link it to your ships, preview it on a phone, share it as a file.</p>
     </div>
@@ -140,7 +148,7 @@
   <article class="feat">
     <div class="feat-text">
       <h3>Session log</h3>
-      <p>Time played, missions, ships flown, who downed you and with what, and a timeline. Past sessions come from the game's log backups.</p>
+      <p>Time played, missions, ships flown, who downed you and with what, and a timeline. History keeps your sessions, combat, contracts, money and ships for a year, read from the game's log backups. People lists the players you met, and you can mark them hostile or friendly.</p>
     </div>
     <a class="shot" href="img/panel-log.png"><img src="img/panel-log.png" width="2560" height="720" loading="lazy" alt="Log page with session stats and a timeline"></a>
   </article>
@@ -211,13 +219,13 @@
     <li><b>Checksums</b><span>SHA-256 for each exe.</span><a href="{{SUMS_URL}}" data-rel="sums">SHA256SUMS.txt</a></li>
     <li><b>OpenSSF Best Practices</b><span>Passing badge and Scorecard.</span><a href="https://www.bestpractices.dev/projects/16854">Project 16854</a></li>
     <li><b>Signed history</b><span>Every commit on main is signed.</span><a href="https://github.com/pcanilho/edge-cockpit/commits/main">Commits</a></li>
-    <li><b>Open source</b><span>MIT licensed.</span><a href="https://github.com/pcanilho/edge-cockpit">Source</a></li>
+    <li><b>Open source</b><span>GPL-3.0 licensed.</span><a href="https://github.com/pcanilho/edge-cockpit">Source</a></li>
   </ul>
   <p class="badges">
     <a href="https://www.bestpractices.dev/projects/16854"><img alt="OpenSSF Best Practices" src="https://www.bestpractices.dev/projects/16854/badge" height="20" loading="lazy"></a>
     <a href="https://scorecard.dev/viewer/?uri=github.com/pcanilho/edge-cockpit"><img alt="OpenSSF Scorecard" src="https://api.scorecard.dev/projects/github.com/pcanilho/edge-cockpit/badge" height="20" loading="lazy"></a>
     <a href="{{RELEASE_URL}}" data-rel="notes"><img alt="VirusTotal" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2Fpcanilho%2Fedge-cockpit%2Fbadges%2Fvirustotal.json" height="20" loading="lazy"></a>
-    <a href="https://github.com/pcanilho/edge-cockpit/blob/main/LICENSE"><img alt="License MIT" src="https://img.shields.io/github/license/pcanilho/edge-cockpit?color=ffb547" height="20" loading="lazy"></a>
+    <a href="https://github.com/pcanilho/edge-cockpit/blob/main/LICENSE"><img alt="License GPL-3.0" src="https://img.shields.io/github/license/pcanilho/edge-cockpit?color=ffb547" height="20" loading="lazy"></a>
   </p>
 </section>
 
@@ -233,7 +241,7 @@
   </details>
   <details>
     <summary>Is it safe to use with the game?</summary>
-    <p>It sends key presses like a second keyboard and reads the game's own log and telemetry. It doesn't read game memory, inject code or change game files, apart from adding its keybind profile and, if you turn telemetry on, one line in <code>user.cfg</code> (5.0) or one user variable (4.10).</p>
+    <p>It sends key presses like a second keyboard and reads the game's own log and telemetry. It doesn't read game memory, inject code or change game files, apart from adding its keybind profile and, if you turn telemetry on, one line in <code>user.cfg</code> (5.0) or one user variable (4.10). Decode signature is the one thing that reads the screen: each tap copies the part of the game window around the crosshair, reads it on your PC with Windows' own text recognition and keeps nothing. Cloud Imperium hasn't said whether that is allowed, so it only runs when you tap it.</p>
   </details>
   <details>
     <summary>Does it take focus from the game?</summary>
@@ -241,11 +249,11 @@
   </details>
   <details>
     <summary>Does it cost anything?</summary>
-    <p>No. Free, MIT licensed, no account, ads or tracking.</p>
+    <p>No. Free, GPL-3.0 licensed, no account, ads or tracking.</p>
   </details>
   <details>
     <summary>What does it connect to?</summary>
-    <p>FleetYards.net for ship outlines, renders, 3D models and paints (kept on your PC). The Star Citizen Wiki for gun stats (every 12 h). GitHub for updates. On the Verse page, UEX for prices (every 30 min) and RSI's status page (every 5 min); on the system chart, UEX's list of places (once a week). With Devices on, your home network on port 47823; only paired devices can press keys. Nothing else.</p>
+    <p>FleetYards.net for ship outlines, renders, 3D models and paints (kept on your PC). The Star Citizen Wiki for gun stats (every 12 h). GitHub for updates. On the Verse page, UEX for prices (every 30 min) and its list of places and ship holds (every 12 h) and RSI's status page (every 5 min); on the system chart, UEX's list of places (once a week). With Devices on, your home network on port 47823; only paired devices can press keys. Nothing else.</p>
   </details>
   <details>
     <summary>Which game version does it support?</summary>
@@ -273,7 +281,7 @@
 
 <footer class="foot">
   <p>Edge Cockpit is an unofficial fan project, not affiliated with or endorsed by Cloud Imperium Games. Star Citizen is a trademark of Cloud Imperium Rights LLC. Ship outlines and renders from <a href="https://fleetyards.net">FleetYards.net</a>.</p>
-  <p>MIT licensed · <a href="https://github.com/pcanilho/edge-cockpit/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/pcanilho/edge-cockpit/blob/main/SECURITY.md">Security</a> · <a href="privacy.html">Privacy</a></p>
+  <p>GPL-3.0 licensed · <a href="https://github.com/pcanilho/edge-cockpit/blob/main/CHANGELOG.md">Changelog</a> · <a href="https://github.com/pcanilho/edge-cockpit/blob/main/SECURITY.md">Security</a> · <a href="privacy.html">Privacy</a></p>
 </footer>
 
 <dialog class="lightbox" aria-label="Screenshot"><button class="close" aria-label="Close">✕</button><img alt=""></dialog>

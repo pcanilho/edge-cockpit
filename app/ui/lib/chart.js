@@ -2,6 +2,8 @@
 // place stands for, and what the side card says. UEX gives order and parentage, not positions
 // that agree with each other, so the layout is a schematic: rings in order from the star.
 
+import { tr, trn } from './i18n.js';
+
 /** UEX's spelling of a few names differs from the game's. */
 const SPELL = { MicroTech: 'microTech' };
 export const spell = n => SPELL[n] || n;
@@ -41,7 +43,7 @@ export function layout(sys) {
   const L = { 1: [-40, 0], 2: [40, 0], 3: [0, 180], 4: [0, 60], 5: [0, -60] };
   for (const b of sys.bodies.filter(b => b.kind === 'lagrange' && at.has(b.parent) && L[b.point])) {
     const p = at.get(b.parent), [dr, da] = L[b.point], r = p.orbit + dr, a = p.angle + da * Math.PI / 180;
-    nodes.push({ name: b.name, kind: 'lagrange', label: `${spell(b.parent)} Lagrange point ${b.point}`, x: Math.cos(a) * r, z: Math.sin(a) * r, r: SIZE.lagrange, parent: b.parent });
+    nodes.push({ name: b.name, kind: 'lagrange', label: tr('sc.lagrange', { body: spell(b.parent), n: b.point }), x: Math.cos(a) * r, z: Math.sin(a) * r, r: SIZE.lagrange, parent: b.parent });
   }
   // Gateways and bases that are not planets: on rings of their own, outside the planets.
   const outer = planets.length ? first + planets.length * step + 30 : first;
@@ -117,11 +119,11 @@ export function bodyOf(sys, p) {
 /** "14 minutes ago" for people; minutes are all the card shows. */
 export function ago(ms) {
   const m = Math.floor(Math.max(0, ms) / 60_000);
-  if (m < 1) return 'just now';
-  if (m < 60) return `${m} minute${m === 1 ? '' : 's'} ago`;
+  if (m < 1) return tr('sc.ago.now');
+  if (m < 60) return trn('sc.ago.minutes', m);
   const h = Math.floor(m / 60);
-  if (h >= 24) { const d = Math.floor(h / 24); return `${d} day${d === 1 ? '' : 's'} ago`; }
-  return `${h} hour${h === 1 ? '' : 's'}${m % 60 ? ` ${m % 60} minute${m % 60 === 1 ? '' : 's'}` : ''} ago`;
+  if (h >= 24) return trn('sc.ago.days', Math.floor(h / 24));
+  return m % 60 ? tr('sc.ago.hoursMinutes', { hours: trn('sc.hours', h), minutes: trn('sc.minutes', m % 60) }) : trn('sc.ago.hours', h);
 }
 
 /** What a body is, in words: "Moon of Crusader", "Planet · Stanton III". */
@@ -129,11 +131,11 @@ export function kindText(sys, name) {
   const b = sys?.bodies.find(x => x.name === name);
   if (!b) return '';
   const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X'];
-  if (b.kind === 'planet') return b.slot ? `Planet · ${sys.name} ${ROMAN[b.slot]}` : 'Planet';
-  if (b.kind === 'moon') return `Moon of ${spell(b.parent)}`;
-  if (b.kind === 'lagrange') return `Lagrange point of ${spell(b.parent)}`;
-  if (b.kind === 'gateway') return 'Jump point';
-  return 'Asteroid base';
+  if (b.kind === 'planet') return b.slot ? tr('sc.kind.planetN', { sys: sys.name, n: ROMAN[b.slot] }) : tr('sc.kind.planet');
+  if (b.kind === 'moon') return tr('sc.kind.moon', { body: spell(b.parent) });
+  if (b.kind === 'lagrange') return tr('sc.kind.lagrange', { body: spell(b.parent) });
+  if (b.kind === 'gateway') return tr('sc.kind.gateway');
+  return tr('sc.kind.base');
 }
 
 /** The places UEX lists at a body, stations first. */

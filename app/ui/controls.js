@@ -3,6 +3,7 @@
 // Everything is CSS and inline SVG, drawn once per page, with no idle animation.
 import { GLYPHS } from './lib/glyphs.js';
 import { host as hapticHost } from './haptics.js';
+import { tr } from './lib/i18n.js';
 
 let K; // the app: key lookup, sending, state (see app.js)
 export const init = ctx => { K = ctx; };
@@ -20,6 +21,10 @@ export function arc(cx, cy, r0, r1, a0, a1) {
 }
 const lbl = (k, label) => esc(label ?? k?.label ?? '');
 const keyOf = l => (typeof l === 'string' ? K.key(l) : l);
+/** Whether this ship carries the kit a key needs. */
+export const fitted = l => { const k = keyOf(l); return !!k && K.fitted(k); };
+// A switch's name from its ON key, so a page saved under a key's old name shows the new one.
+const pairName = kOn => kOn.label.replace(/ on$/, '');
 
 /** Pointer capture, a press look and multi-touch safety for any touch target. */
 export function pressable(node, { down, up, cancel } = {}) {
@@ -63,9 +68,12 @@ export function plate(x, w, title, { cls = '' } = {}) {
 export const placard = (x, y, text, cls = '') => h(`<div class="placard ${cls}" style="left:${x}px;top:${y}px">${esc(text)}</div>`);
 export const label = (x, y, w, text, cls = '') => h(`<div class="lab ${cls}" style="left:${x}px;top:${y}px;width:${w}px">${esc(text)}</div>`);
 export const screen = (x, y, w, ht, html = '', cls = '') => h(`<div class="screen ${cls}" style="${box(x, y, w, ht)}">${html}</div>`);
+/** Six missile tubes. The game never says how many are armed, so they never fill; a press of
+ * a missile key sweeps them once (see missileSweep in app.js) to show the key went out. */
+export const missileRack = (x, y, w, ht) => screen(x, y, w, ht, `<div class="tubes">${'<i></i>'.repeat(6)}</div><div class="lab">${esc(tr('scenes.missileRack'))}</div>`, 'mrack');
 
 /** A blank cover where a ship has no such kit. The app may make it a spare slot that takes a key of your choice. */
-export const blank = (x, y, w, ht, r, hint = '') => h(`<div class="well blank" style="${box(x, y, w, ht)};${r ? `border-radius:${r}px` : ''}"><div class="cap"><span class="lg">Not fitted</span>${hint ? `<span class="st ${hint === '+' ? 'plus' : ''}">${esc(hint)}</span>` : ''}</div></div>`);
+export const blank = (x, y, w, ht, r, hint = '') => h(`<div class="well blank" style="${box(x, y, w, ht)};${r ? `border-radius:${r}px` : ''}"><div class="cap"><span class="lg">${tr('keys.notFitted')}</span>${hint ? `<span class="st ${hint === '+' ? 'plus' : ''}">${esc(hint)}</span>` : ''}</div></div>`);
 const spare = (x, y, w, ht, r) => (K.spare ? K.spare(x, y, w, ht, r) : blank(x, y, w, ht, r));
 
 // ---------- keycap ----------
@@ -83,7 +91,7 @@ export function keycap(x, y, w, ht, l, o = {}) {
   if (map?.key) o = { r: o.r, kb: o.kb, fs: Math.min(o.fs || 13, 13), is: Math.min(o.is || 22, 28), mine: true };
   const k = map?.key || stock;
   const tog = k.role === 'toggle' || k.role === 'select';
-  const tag = k.role === 'critical' ? 'GUARD' : k.more?.hold ? 'LONG' : k.more?.double ? '2×' : '';
+  const tag = k.role === 'critical' ? tr('keys.tag.guard') : k.more?.hold ? tr('keys.tag.long') : k.more?.double ? tr('keys.tag.double') : '';
   // Shape says the type: a ring that fills for hold, a notched corner for a macro.
   const mark = k.role === 'hold' ? '<svg class="ring-h" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6"/><circle class="f" cx="8" cy="8" r="6" pathLength="1"/></svg>'
     : k.role === 'macro' ? '<span class="notch"></span>' : '';
@@ -95,7 +103,7 @@ export function keycap(x, y, w, ht, l, o = {}) {
       ${o.icon === false ? '' : icon(o.icon || k.icon, o.is || 22)}
       <span class="lg" style="${o.fs ? `--fs:${o.fs}px` : ''}">${lbl(k, o.label)}</span>
       ${(k.state?.kind === 'set' && k.state.labels) || o.sub ? `<span class="st">${esc(o.sub || '')}</span>` : ''}
-      ${bind ? `<span class="kb">${esc(bind)}</span>` : ''}${tag ? `<span class="tg">${tag}</span>` : ''}${mark}${o.mine ? '<span class="mine" title="Your key"></span>' : ''}
+      ${bind ? `<span class="kb">${esc(bind)}</span>` : ''}${tag ? `<span class="tg">${tag}</span>` : ''}${mark}${o.mine ? `<span class="mine" title="${esc(tr('keys.yours'))}"></span>` : ''}
       <span class="bar"><i></i></span>
     </div></div>`);
   if (k.state) el.dataset.state = JSON.stringify(k.state);
@@ -163,14 +171,14 @@ export function onOff(x, y, base, o = {}) {
       <circle class="tled" cx="42" cy="10" r="5"/>
       ${o.guard ? '<rect x="12" y="26" width="60" height="116" rx="6" fill="none" stroke="#b3271c" stroke-width="7"/>' : ''}
       <rect x="18" y="32" width="48" height="104" rx="6" fill="#07090b" stroke="#ffffff10"/>
-      <text x="42" y="28" class="tk">ON</text><text x="42" y="148" class="tk">OFF</text>
+      <text x="42" y="28" class="tk">${tr('keys.onCaps')}</text><text x="42" y="148" class="tk">${tr('keys.offCaps')}</text>
       <polygon points="${nut}" fill="url(#nut)" stroke="#000"/>
       <circle cx="42" cy="84" r="10" fill="#15191d" stroke="#ffffff20"/>
       <g class="bat-up" filter="url(#drop)"><path d="M37 84 L34 44 L50 44 L47 84 Z" fill="url(#chrome)"/><ellipse cx="42" cy="42" rx="10" ry="7" fill="url(#ball)"/></g>
       <g class="bat-dn" filter="url(#drop)"><path d="M37 84 L34 124 L50 124 L47 84 Z" fill="url(#chrome)"/><ellipse cx="42" cy="126" rx="10" ry="7" fill="url(#ball)"/></g>
       <g class="bat-mid" filter="url(#drop)"><ellipse cx="42" cy="84" rx="12" ry="12" fill="url(#ball)"/></g>
     </svg>
-    <div class="placard">${esc(o.label || base)}</div>
+    <div class="placard">${esc(o.label || pairName(kOn))}</div>
     <div class="st"></div>
     <div class="zone z-on"></div><div class="zone z-off"></div></div>`);
   K.bind(el.querySelector('.z-on'), kOn);
@@ -179,7 +187,7 @@ export function onOff(x, y, base, o = {}) {
     const on = K.isOn(kOn.state), off = K.isOn(kOff.state);
     el.classList.toggle('on', on);
     el.classList.toggle('off', off);
-    el.querySelector('.st').textContent = on ? 'ON' : off ? 'OFF' : '';
+    el.querySelector('.st').textContent = on ? tr('keys.onCaps') : off ? tr('keys.offCaps') : '';
   };
   el.classList.add('painted');
   el.paint();
@@ -191,9 +199,9 @@ export function onOffKey(x, y, w, ht, base, o = {}) {
   const kOn = keyOf(`${base} on`), kOff = keyOf(`${base} off`);
   if (!kOn || !kOff) return keycap(x, y, w, ht, base, o);
   const el = h(`<div class="well pair fam-${K.family(kOn)} ${K.isWeapon(kOn) ? 'weapon' : ''}" style="${box(x, y, w, ht)}">
-    <div class="pt">${icon(o.icon || kOn.icon, 16)}<span>${esc(o.label || base)}</span></div>
-    <div class="cap half a"><span class="lg">On</span><span class="led"></span></div>
-    <div class="cap half b"><span class="lg">Off</span><span class="led"></span></div></div>`);
+    <div class="pt">${icon(o.icon || kOn.icon, 16)}<span>${esc(o.label || pairName(kOn))}</span></div>
+    <div class="cap half a"><span class="lg">${tr('common.on')}</span><span class="led"></span></div>
+    <div class="cap half b"><span class="lg">${tr('common.off')}</span><span class="led"></span></div></div>`);
   const a = el.querySelector('.a'), b = el.querySelector('.b');
   a.dataset.state = JSON.stringify(kOn.state);
   b.dataset.state = JSON.stringify(kOff.state);
@@ -249,7 +257,7 @@ export function rotary(x, y, size, positions, { title, cycle, stateKey, pointer,
 }
 
 /** A free-turning knob read by the game as the mouse wheel: each detent is one click. */
-export function wheelKnob(x, y, size, { title, colour = 'var(--cyan)' } = {}) {
+export function wheelKnob(x, y, size, { title, colour = 'var(--cyan)', onStep = (s, el) => K.wheel(s, el) } = {}) {
   // It sends wheel clicks and the game keeps the value, so it shows which way you turned, never a number.
   const c = size / 2 + 50, R = size / 2 + 36;
   const el = h(`<div class="wheelknob" style="${box(x, y, size + 100, size + 100)};--kc:${colour}">
@@ -282,7 +290,7 @@ export function wheelKnob(x, y, size, { title, colour = 'var(--cyan)' } = {}) {
     while (Math.abs(acc) >= 10) {
       const s = Math.sign(acc); acc -= s * 10;
       turned = Math.max(-120, Math.min(120, turned + s * 10));
-      K.wheel(s, el); K.tick('detent');
+      onStep(s, el); K.tick('detent');
       paint(turned);
     }
   });
@@ -304,7 +312,7 @@ export function slider(x, y, w, ht, { title, onStep, colour = 'var(--cyan)', ste
   const travel = ht - 60, mid = 30 + travel / 2;
   const el = h(`<div class="slider" style="${box(x, y, w, ht)};--kc:${colour}">
     ${Array.from({ length: 11 }, (_, i) => `<i class="tick ${i % 5 ? '' : 'big'}" style="top:${30 + i * travel / 10}px"></i>`).join('')}
-    <span class="mk more" style="top:30px">MORE</span><span class="mk less" style="top:${travel - 4}px">LESS</span>
+    <span class="mk more" style="top:30px">${tr('keys.more')}</span><span class="mk less" style="top:${travel - 4}px">${tr('keys.less')}</span>
     <div class="slot"></div><div class="fill"></div>
     <div class="handle">${'<span></span>'.repeat(4)}</div>
     ${title ? `<div class="lab" style="left:0;right:0;bottom:-26px">${esc(title)}</div>` : ''}</div>`);
@@ -334,7 +342,7 @@ export function slider(x, y, w, ht, { title, onStep, colour = 'var(--cyan)', ste
 }
 
 /** Slide the handle to the end to fire a critical key (eject). */
-export function slideConfirm(x, y, w, ht, l, { text = 'SLIDE', colour = '#e0301f' } = {}) {
+export function slideConfirm(x, y, w, ht, l, { text = tr('keys.slide'), colour = '#e0301f' } = {}) {
   const k = keyOf(l);
   const knob = ht - 24;
   const el = h(`<div class="slide" style="${box(x, y, w, ht)};--sc:${colour}">
@@ -362,7 +370,7 @@ export function guard(x, y, w, ht, l, { text } = {}) {
   if (!k || !K.fitted(k)) return spare(x, y, w, ht);
   const el = h(`<div class="guard ${w > ht * 3 ? 'row' : ''}" style="${box(x, y, w, ht)}">
     <div class="under">${icon(k.icon, 22)}<span>${lbl(k, text)}</span><span class="kb">${esc(K.bindText(k) || '')}</span></div>
-    <div class="cover"><span class="hinge"></span>${icon(k.icon, 20)}<span>LIFT COVER</span></div></div>`);
+    <div class="cover"><span class="hinge"></span>${icon(k.icon, 20)}<span>${tr('keys.liftCover')}</span></div></div>`);
   let timer;
   pressable(el, {
     up: async () => {
@@ -385,9 +393,9 @@ export function gearLever(x, y, l) {
   // Deploy and retract each set one side, so the lever only shows a side once you've moved it.
   const kDn = keyOf(`${l} down`), kUp = keyOf(`${l} up`);
   const el = h(`<div class="gear" style="${box(x, y, 226, 384)}">
-    <div class="lights">${['NOSE', 'LEFT', 'RIGHT'].map(n => `<div><i></i><span>${n}</span></div>`).join('')}</div>
+    <div class="lights">${['nose', 'left', 'right'].map(n => `<div><i></i><span>${tr(`keys.gear.${n}`)}</span></div>`).join('')}</div>
     <div class="placard gstate"></div>
-    <div class="glab up">UP</div><div class="glab dn">DOWN</div>
+    <div class="glab up">${tr('keys.gear.up')}</div><div class="glab dn">${tr('keys.gear.down')}</div>
     <div class="gslot"></div>
     <div class="arm"><div class="shaft"></div>
       <svg class="wheel" width="130" height="130" viewBox="0 0 130 130" filter="url(#drop)">
@@ -396,7 +404,7 @@ export function gearLever(x, y, l) {
         <circle cx="65" cy="65" r="44" fill="url(#ball)"/><circle cx="65" cy="65" r="30" fill="none" stroke="#5c656e" stroke-width="2"/>
         ${[0, 72, 144, 216, 288].map(a => { const [px, py] = polar(65, 65, 20, a); return `<circle cx="${px}" cy="${py}" r="4" fill="#3a4148"/>`; }).join('')}
         <circle cx="65" cy="65" r="8" fill="#2a3036" stroke="#ffffff40"/></svg></div>
-    <div class="lab" style="left:0;right:0;top:392px">slide the lever</div></div>`);
+    <div class="lab" style="left:0;right:0;top:392px">${tr('keys.gear.slide')}</div></div>`);
   if (!kDn || !kUp) return el;
   el.classList.add('painted');
   const known = () => K.known(kDn.state.key);
@@ -436,7 +444,7 @@ export function quantum(x, y, size, l) {
   const el = h(`<div class="quantum" style="${box(x, y, size, size)}">
     <svg viewBox="0 0 ${size} ${size}" class="ring">${Array.from({ length: 24 }, (_, i) => `<path d="${arc(c, c, c - 13, c - 3, i * 15 + 2, i * 15 + 13)}"/>`).join('')}</svg>
     <div class="bezel" style="inset:${size * .1}px;background:${knurl(120)}"></div>
-    <div class="qbtn" style="inset:${size * .145}px">${icon('quantum', 40)}<b>QUANTUM</b><span class="st">HOLD</span><span class="bar"><i></i></span></div></div>`);
+    <div class="qbtn" style="inset:${size * .145}px">${icon('quantum', 40)}<b>${tr('keys.quantum')}</b><span class="st">${tr('keys.hold')}</span><span class="bar"><i></i></span></div></div>`);
   if (k) K.bind(el.querySelector('.qbtn'), k);
   return el;
 }
@@ -446,8 +454,8 @@ export function quantum(x, y, size, l) {
 export function roundButton(x, y, size, l, { colour = 'var(--hold)', label, sub, is = 34 } = {}) {
   const k = keyOf(l);
   const el = h(`<div class="round" style="${box(x, y, size, size)};--rc:${colour}">
-    <div class="rbtn">${icon(k?.icon, is)}<b>${lbl(k, label)}</b>${sub || k?.role === 'hold' ? `<span>${esc(sub || 'HOLD')}${K.bindText(k) ? ' · ' + esc(K.bindText(k)) : ''}</span>` : ''}<span class="bar"><i></i></span></div></div>`);
-  if (k) { if (k.state) el.dataset.state = JSON.stringify(k.state); K.bind(el.querySelector('.rbtn'), k); }
+    <div class="rbtn">${icon(k?.icon, is)}<b>${lbl(k, label)}</b>${sub || k?.role === 'hold' ? `<span>${esc(sub || tr('keys.hold'))}${K.bindText(k) ? ' · ' + esc(K.bindText(k)) : ''}</span>` : ''}<span class="bar"><i></i></span></div></div>`);
+  if (k) { if (k.state) el.dataset.state = JSON.stringify(k.state); el.dataset.k = k.label; K.bind(el.querySelector('.rbtn'), k); }
   return el;
 }
 
@@ -488,7 +496,7 @@ export function dial(cx, cy, { bezel, rings, centre, centreR = 80, ringR = 0 }) 
     }
   }
   if (centre) {
-    const c = roundButton(o - centreR, o - centreR, centreR * 2, centre, { label: centre === 'Auto target' ? 'AUTO TARGET' : undefined });
+    const c = roundButton(o - centreR, o - centreR, centreR * 2, centre, { label: centre === 'Auto target' ? tr('keys.autoTarget') : undefined });
     c.classList.add('centre');
     el.appendChild(c);
   }
@@ -496,86 +504,3 @@ export function dial(cx, cy, { bezel, rings, centre, centreR = 80, ringR = 0 }) 
   return el;
 }
 
-// ---------- power triangle ----------
-
-/** Tap a corner for one more pip there, hold for max, tap the middle to reset, or drag the dot. */
-export function powerTriangle(x, y, w, ht) {
-  const cx = w / 2, cy = ht / 2 + 20, r = Math.min(w, ht) * .36;
-  const V = [0, 120, 240].map(a => polar(cx, cy, r, a));
-  const sys = [['Weapons +', 'Weapons max', 'WEP', 'wpn'], ['Engines +', 'Engines max', 'ENG', 'eng'], ['Shields +', 'Shields max', 'SHD', 'shd']];
-  const el = screen(x, y, w, ht, `
-    <div class="lab" style="left:16px;top:14px;text-align:left">Power distribution</div><div class="lab pips" style="right:16px;top:14px;text-align:right;color:var(--accent)"></div>
-    <svg class="tri" width="${w}" height="${ht}" viewBox="0 0 ${w} ${ht}">
-      <polygon points="${V.map(p => p.join(',')).join(' ')}" fill="#ff6a5508" stroke="color-mix(in oklab,var(--accent) 35%,transparent)" stroke-width="1.5"/>
-      ${[.33, .66].map(f => `<polygon points="${V.map(p => [cx + (p[0] - cx) * f, cy + (p[1] - cy) * f].join(',')).join(' ')}" fill="none" stroke="#ffffff14" stroke-dasharray="3 5"/>`).join('')}
-      ${V.map(p => `<line x1="${cx}" y1="${cy}" x2="${p[0]}" y2="${p[1]}" stroke="#ffffff12"/>`).join('')}
-      <polygon class="share" stroke-width="2.5" filter="url(#glow)"/>
-      <circle class="halo" r="20" fill="none" stroke-opacity=".5"/><circle class="dot" r="9" fill="#fff" filter="url(#glow)"/>
-      <circle class="mid" cx="${cx}" cy="${cy}" r="26" fill="transparent"/>
-    </svg>
-    ${V.map((p, i) => `<button class="corner" data-i="${i}" style="left:${p[0] - 56}px;top:${p[1] - 22}px">${esc(sys[i][0])}</button>
-      <div class="lab cl" data-i="${i}" style="left:${p[0] - 60}px;top:${p[1] + (i === 0 ? -44 : 30)}px;width:120px"></div>`).join('')}
-    <div class="lab" style="left:0;right:0;bottom:14px;color:var(--dim)">Drag the dot · tap a corner · hold for max · tap the middle to reset</div>`, 'power-tri');
-  const P = () => (K.local.pips ||= [4, 4, 4]);
-  const paint = () => {
-    const p = P(), tot = p[0] + p[1] + p[2] || 1;
-    const share = V.map((v, i) => [cx + (v[0] - cx) * (p[i] / tot) * 1.7, cy + (v[1] - cy) * (p[i] / tot) * 1.7]);
-    el.querySelector('.share').setAttribute('points', share.map(s => s.join(',')).join(' '));
-    const d = [0, 1].map(j => V.reduce((a, v, i) => a + v[j] * p[i] / tot, 0));
-    for (const c of el.querySelectorAll('.dot, .halo')) { c.setAttribute('cx', d[0]); c.setAttribute('cy', d[1]); }
-    el.querySelectorAll('.cl').forEach(c => { c.textContent = `${sys[c.dataset.i][2] === 'WEP' ? 'Weapons' : sys[c.dataset.i][2] === 'ENG' ? 'Engines' : 'Shields'} ${p[c.dataset.i]}`; });
-    el.querySelector('.pips').textContent = 'Last set';
-  };
-  const add = async (i, b) => {
-    const k = K.key(sys[i][0]);
-    if (k && await K.fire(k, b)) { K.fired(b); const p = P(); p[i] = Math.min(10, p[i] + 1); const j = [0, 1, 2].filter(n => n !== i).sort((a, b) => p[b] - p[a])[0]; p[j] = Math.max(0, p[j] - 1); paint(); }
-  };
-  const max = async (i, b) => {
-    const k = K.key(sys[i][1]);
-    if (k && await K.fire(k, b)) { K.fired(b); const p = P(); p[i] = 8; for (const j of [0, 1, 2]) if (j !== i) p[j] = 2; paint(); toast(k.label); }
-  };
-  const toast = t => K.toast(t);
-  el.querySelectorAll('.corner').forEach(b => {
-    let t, long = false;
-    pressable(b, {
-      down: () => { long = false; t = setTimeout(() => { long = true; max(+b.dataset.i, b); }, 550); },
-      up: () => { clearTimeout(t); if (!long) { K.tick('tap'); add(+b.dataset.i, b); } },
-      cancel: () => clearTimeout(t),
-    });
-  });
-  const reset = async () => { const k = K.key('Power reset'); if (k && await K.fire(k, el)) { K.local.pips = [4, 4, 4]; paint(); } };
-  pressable(el.querySelector('.mid'), { up: () => { K.tick('tap'); reset(); } });
-  // Dragging the dot: every 40 px towards a corner is one pip there.
-  const dot = el.querySelector('.halo');
-  let start = null;
-  dot.addEventListener('pointerdown', e => { e.stopPropagation(); dot.setPointerCapture(e.pointerId); start = [e.clientX, e.clientY]; });
-  dot.addEventListener('pointermove', e => {
-    if (!start) return;
-    const s = K.scale(), dx = (e.clientX - start[0]) / s, dy = (e.clientY - start[1]) / s;
-    if (Math.hypot(dx, dy) < 40) return;
-    const ang = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360;
-    const i = [0, 120, 240].map((a, n) => [Math.min(Math.abs(ang - a), 360 - Math.abs(ang - a)), n]).sort((a, b) => a[0] - b[0])[0][1];
-    start = [e.clientX, e.clientY];
-    K.tick('detent'); add(i);
-  });
-  const end = () => { start = null; };
-  dot.addEventListener('pointerup', end); dot.addEventListener('pointercancel', end);
-  dot.style.cursor = 'grab';
-  paint();
-  return el;
-}
-
-/** A small readout of missiles left: bars that follow your Missiles + presses. */
-export function missileRack(x, y, w, ht) {
-  const n = () => K.local.missiles ?? 2;
-  const el = screen(x, y, w, ht, `<div class="rack"></div><div class="big"></div><div class="lab" style="left:0;right:0;bottom:12px">armed · last set</div>`, ht < 120 ? 'compact' : '');
-  const paint = () => {
-    el.querySelector('.rack').innerHTML = Array.from({ length: 6 }, (_, i) => `<i class="${i < n() ? 'on' : ''}"></i>`).join('');
-    el.querySelector('.big').textContent = n();
-    if (ht < 120) el.querySelector(".lab").textContent = `${n()} armed`;
-  };
-  el.paint = paint;
-  el.classList.add('painted');
-  paint();
-  return el;
-}

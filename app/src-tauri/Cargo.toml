@@ -1,9 +1,9 @@
 [package]
 name = "edge-cockpit"
-version = "0.11.6"
+version = "0.12.0"
 description = "A lightweight cockpit-style touch console for Star Citizen"
 authors = ["pcanilho"]
-license = "MIT"
+license = "GPL-3.0-or-later"
 repository = "https://github.com/pcanilho/edge-cockpit"
 edition = "2021"
 rust-version = "1.90"
@@ -22,6 +22,8 @@ tauri-plugin-single-instance = "2.5"
 tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# Game.log lines: every marker in one pass (already in the build through regex).
+aho-corasick = "1"
 # The Verse page's prices and server status; the same client the updater uses.
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
 # Phones as extra screens: the link on the home network, pairing and its QR code.
@@ -63,6 +65,13 @@ windows = { version = "0.62", features = [
   "Win32_Storage_Packaging_Appx",
   "ApplicationModel",
   "ApplicationModel_Activation",
+  "Foundation",
+  "Foundation_Collections",
+  "Globalization",
+  "Graphics_Imaging",
+  "Media_Ocr",
+  "Security_Cryptography",
+  "Storage_Streams",
 ] }
 
 [profile.release]

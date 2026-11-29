@@ -188,15 +188,62 @@ for (const id of ids) {
   for (const t of await page.evaluate(() => [...document.querySelectorAll('#status, #console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`${id}: ${t}`);
   if (shots) await page.screenshot({ path: join(shots, `${id}.png`) });
 }
-// Past sessions: the backup log's one session, in a table that fits.
+// History: the backup log's one session, read once and kept; each tab in a table that fits.
 {
   await page.evaluate(() => window.xfd.show('log'));
   await page.waitForTimeout(300);
+  await page.click('#lg-hbar [data-ht="sessions"]');
+  await page.click('#lg-hbar [data-hr="year"]');
+  await page.waitForTimeout(100);
   const pastRows = await page.evaluate(() => [...document.querySelectorAll('#lg-past tr')].map(r => r.textContent));
-  if (pastRows.length !== 2 || !/8 min.*Sabre Firebird/.test(pastRows[1] || '')) problems.push(`past sessions show ${JSON.stringify(pastRows)}`);
+  if (pastRows.length !== 2 || !/8 min.*Sabre Firebird/.test(pastRows[1] || '')) problems.push(`history sessions show ${JSON.stringify(pastRows)}`);
+  if (!(await page.evaluate(() => JSON.parse(window.xfdTestHistory || '{}').logs?.['Game Build 1.log']?.length))) problems.push('history: the backup was not kept');
+  const tabRows = { combat: /Ship destroyed.*Kaboos_Raider.*Sabre Firebird/, contracts: /Eliminate All Hostiles\s*1/, ships: /Sabre Firebird\s*5 min\s*1\s*0\s*1/, money: /game link/ };
+  for (const [tab, want] of Object.entries(tabRows)) {
+    await page.click(`#lg-hbar [data-ht="${tab}"]`);
+    await page.waitForTimeout(50);
+    const text = await page.evaluate(() => document.getElementById('lg-past').textContent);
+    if (!want.test(text)) problems.push(`history ${tab} shows ${text.slice(0, 160)}`);
+    await checkLabels(`log history ${tab}`);
+    for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log history ${tab}: ${t}`);
+    if (shots) await page.screenshot({ path: join(shots, `log-history-${tab}.png`) });
+  }
+  // Contracts by kind: the fixture's contract logged no marker.
+  await page.click('#lg-hbar [data-ht="contracts"]');
+  await page.click('#lg-hbar [data-hg="kind"]');
+  await page.waitForTimeout(50);
+  const byKind = await page.evaluate(() => document.getElementById('lg-past').innerText.replace(/\s+/g, ' '));
+  if (!/^Kind .*Kind not logged 1/i.test(byKind)) problems.push(`history contracts by kind: ${byKind}`);
+  await checkLabels('log history contracts by kind');
+  for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log history contracts by kind: ${t}`);
+  if (shots) await page.screenshot({ path: join(shots, 'log-history-contracts-kind.png') });
+  await page.click('#lg-hbar [data-hg="title"]');
+  await page.click('#lg-hbar [data-ht="sessions"]');
+  await page.waitForTimeout(50);
   await checkLabels('log with past sessions');
   for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log with past sessions: ${t}`);
   if (shots) await page.screenshot({ path: join(shots, 'log-past.png') });
+  // People: the backup names Kaboos_Raider (downed you) and NovaRider (party); a tap marks hostile.
+  await page.click('#lg-tabs button[data-lgtab=people]');
+  await page.waitForTimeout(150);
+  const ppl = await page.evaluate(() => [...document.querySelectorAll('#lg-people td:first-child')].map(td => td.textContent));
+  if (!ppl.includes('Kaboos_Raider') || !ppl.includes('NovaRider') || ppl.some(n => /^PU_/.test(n))) problems.push(`people shows ${JSON.stringify(ppl)}`);
+  await page.click('#lg-people button[data-who="Kaboos_Raider"]');
+  await page.waitForTimeout(100);
+  if (!(await page.evaluate(() => document.querySelector('#lg-people button[data-who="Kaboos_Raider"]')?.classList.contains('hostile')))) problems.push('people: tap did not mark hostile');
+  await checkLabels('log people');
+  for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log people: ${t}`);
+  if (shots) await page.screenshot({ path: join(shots, 'log-people.png') });
+  // Kept on this PC, and a hostile named again live raises a red banner.
+  if (!/"Kaboos_Raider":"hostile"/.test(await page.evaluate(() => localStorage.getItem('xfd-people-marks')) || '')) problems.push('people: mark not saved');
+  await page.evaluate(() => window.xfd.feed(['<2026-11-16T19:20:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "Kaboos_Raider Party Invite Received: Accept Invitation?: " [9] to queue.'], true));
+  await page.waitForTimeout(100);
+  const ban = await page.evaluate(() => ({ text: document.getElementById('banner').textContent, cls: document.getElementById('banner').className }));
+  if (!/^Hostile Kaboos_Raider · Sent you a party invite$/.test(ban.text) || !/\bbad\b/.test(ban.cls)) problems.push(`people: hostile banner ${JSON.stringify(ban)}`);
+  await page.click('#lg-people button[data-who="Kaboos_Raider"]');
+  await page.click('#lg-people button[data-who="Kaboos_Raider"]');
+  await page.click('#lg-tabs button[data-lgtab=timeline]');
+  await page.waitForTimeout(100);
   // The cards full: a whole session (downed, shard, ships) still fits them.
   const pg = await browser.newPage({ viewport: { width: 2560, height: 720 } });
   await pg.addInitScript(TEXT_CHECK);
@@ -256,6 +303,26 @@ if (gear0) problems.push('the gear lever shows a side before it was moved');
   await page.waitForTimeout(100);
   const g = await page.evaluate(() => ({ down: document.querySelector('#console .gear').classList.contains('on'), sent: window.__keys.length }));
   if (!g.down || g.sent !== 1) problems.push(`pulling the gear lever down: ${JSON.stringify(g)}`);
+}
+// The speed limit slider steps the limiter with LAlt + wheel (its default bind); the bare wheel
+// would pick weapon presets. Beam spacing is read from the bare wheel.
+for (const [id, title, mods] of [['mining', 'Speed limit', 'lalt'], ['salvage', 'Beam spacing', null]]) {
+  await page.evaluate(id => { window.xfd.show(id); window.__keys = []; }, id);
+  const sl = await page.evaluateHandle(t => [...document.querySelectorAll('#console .slider')].find(e => e.textContent.includes(t)), title);
+  const hb = await (await sl.$('.handle')).boundingBox();
+  const cx = hb.x + hb.width / 2, cy = hb.y + hb.height / 2;
+  await page.mouse.move(cx, cy); await page.mouse.down();
+  await page.mouse.move(cx, cy - 60, { steps: 6 }); await page.mouse.move(cx, cy + 60, { steps: 12 }); await page.mouse.up();
+  await page.waitForTimeout(100);
+  const w = await page.evaluate(() => window.__keys.filter(k => 'wheel' in k).map(k => [k.wheel, k.mods]));
+  if (!w.length || w.some(([, m]) => m !== mods) || !w.some(([c]) => c > 0) || !w.some(([c]) => c < 0)) problems.push(`${title} slider sent ${JSON.stringify(w)}`);
+}
+// Power throttle to maximum or minimum is a double tap of the step key in the game.
+for (const l of ['Power throttle maximum', 'Power throttle minimum']) {
+  await page.evaluate(() => { window.__keys = []; });
+  await page.evaluate(l => window.xfd.press(l), l);
+  const sent = await page.evaluate(() => window.__keys.filter(k => k.spec && k.mode === 'tap').map(k => k.spec));
+  if (sent.length !== 2 || sent[0] !== sent[1]) problems.push(`${l} sent ${JSON.stringify(sent)}, not a double tap`);
 }
 // Controls that send steps show no value: no percentages anywhere on the console.
 for (const id of ['mining', 'cargo', 'salvage']) {
@@ -1106,9 +1173,12 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => window.xfd.show('flight'));
   const fl = await pg.evaluate(() => ({
     esp: document.querySelector('#console [data-k="ESP"] .lvt')?.textContent,
+    cruise: document.querySelector('#console [data-k="Cruise control"] .lvt')?.textContent,
     locks: [...document.querySelectorAll('#console .tgl.dual')].find(e => /door locks/i.test(e.textContent))?.className,
   }));
   if (fl.esp !== 'OFF') problems.push(`telemetry: ESP lamp reads ${fl.esp}`);
+  // The Prospector, landed, sends cruise control empty: off, which a lamp can say.
+  if (fl.cruise !== 'OFF') problems.push(`telemetry: Cruise control lamp reads ${fl.cruise}`);
   // A key with no keyboard bind still works when the game takes its action: GAME on the cap, not unbound.
   const noEsp = `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_movement"><action name="v_ifcs_toggle_esp"><rebind input="kb1_ "/></action></actionmap></ActionProfiles></ActionMaps>`;
   const gb = await pg.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); const h = window.xfd.bindHealth(); return { game: h.game, missing: h.missing, kb: document.querySelector('#console [data-k="ESP"] .kb')?.textContent, chip: !document.getElementById('binds-chip').hidden }; }, noEsp);
@@ -1132,12 +1202,26 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await press('#console [data-k="ESP"] .cap');
   r = await pg.evaluate(() => ({ acts: window.__acts.slice(), keys: window.__keys.length }));
   if (r.acts.length !== 1 || r.keys !== 1) problems.push(`telemetry: a refused ESP did not fall back to the key: ${JSON.stringify(r)}`);
+  // The missile rack holds no number the game never sent; a missile key sweeps it once.
+  await pg.evaluate(() => window.xfd.show('light-fighter'));
+  const rack = await pg.evaluate(() => document.querySelector('#console .mrack')?.textContent);
+  if (rack === undefined || /\d/.test(rack)) problems.push(`missile rack shows a count: ${rack}`);
+  await press('#console [data-k="Arm fewer missiles"] .cap');
+  const sweep = await pg.evaluate(() => document.querySelector('#console .mrack')?.className);
+  if (!/\bdecrease\b/.test(sweep || '')) problems.push(`missile rack did not sweep on Arm fewer: ${sweep}`);
   // On foot: vitals.
   const foot = structuredClone(U); foot.live.vehicle = null; foot.live.weapons = null; foot.live.actor.state.locomotion = 1;
   await pg.evaluate(u => { window.xfd.feed(['<Context Establisher Done>', 'Entering Armistice Zone']); window.xfd.telemetry(u); window.xfd.show('onfoot'); }, foot);
   await pg.waitForTimeout(100);
   const vit = await pg.evaluate(() => [...document.querySelectorAll('#tlm .vit span')].map(s => { let e = s.nextElementSibling; while (e && e.tagName !== 'EM') e = e.nextElementSibling; return s.textContent + (e?.textContent || '').replace(/\s+/g, ''); }));
   if (vit.length !== 8 || !vit.includes('Hunger73%')) problems.push(`telemetry vitals: ${JSON.stringify(vit)}`);
+  // Fine thirst: Consume stays plain. Low: it takes the caution colour and says why.
+  const plain = await pg.evaluate(() => document.querySelector('#console [data-k="Consume"]')?.className);
+  if (/v-(caution|warning)/.test(plain || '')) problems.push(`telemetry: Consume coloured with nothing low: ${plain}`);
+  const dry = structuredClone(foot); dry.live.actor.vitals.thirst.current = 22;
+  const cue = await pg.evaluate(u => { window.xfd.telemetry(u); const n = document.querySelector('#console [data-k="Consume"]'); return { cls: n?.className, text: n?.querySelector('.vread')?.textContent }; }, dry);
+  if (!/v-caution/.test(cue.cls || '') || cue.text !== 'Thirst 22 %') problems.push(`telemetry: low thirst on Consume: ${JSON.stringify(cue)}`);
+  await pg.evaluate(u => window.xfd.telemetry(u), foot);
   // With a mission, a location with its system map and an injury, the card still ends above its edge.
   await pg.evaluate(() => window.xfd.feed(['<RequestLocationInventory> Player[Argoneth] requested inventory for Location[Stanton4_NewBabbage]']));
   await pg.waitForTimeout(150);
@@ -1190,6 +1274,55 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   // Updates arrive ten times a second: the chip keeps the room the status screen gave it, or it blinks.
   const keeps = await pg.evaluate(u => { const c = document.getElementById('tele-chip'); c.classList.add('squeezed'); window.xfd.telemetry(u); window.xfd.telemetry(u); const kept = c.classList.contains('squeezed'); c.classList.remove('squeezed'); return kept; }, G);
   if (!keeps) problems.push('telemetry: an update undoes the chip squeeze, so it blinks');
+  await ctx.close();
+}
+
+// The game link's balance: a tile on the Log page, each change kept for the Money tab, and the
+// Verse page's runs for your ship cut to what it buys.
+{
+  const G = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry-galaxy-410.json'), 'utf8'));
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push('balance: ' + e.message));
+  await pg.addInitScript(TEXT_CHECK);
+  await pg.addInitScript(([m, c]) => { window.xfdTestWorld = { chart: c, prices: { ...m, holds: { 'RSI Galaxy': 468 } }, status: { fetched: Date.now(), summary: 'operational', services: [] } }; }, [MARKET, CHART]);
+  await pg.route(/fleetyards|fltyrd/, r => r.abort());
+  await pg.goto(base + '?demo=ship');
+  await pg.waitForSelector('body[data-ready]');
+  await pg.evaluate(() => document.fonts.ready);
+  const at = b => { const u = structuredClone(G); u.live.actor.state.uec_balance = b; return u; };
+  await pg.evaluate(() => window.xfd.feed(["CVehicleMovementBase::SetDriver: Local client node [1] granted control token for 'RSI_Galaxy_929237689784' [929237689784]"]));
+  // A sale and a purchase as the log says them; each meets the balance change it made.
+  const now = () => `<${new Date().toISOString()}>`;
+  await pg.evaluate(l => window.xfd.feed(l), [
+    `${now()} [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> Sending SShopCommoditySellRequest - playerId[1] shopId[2] shopName[SCShop_Admin_lt_base_g] kioskId[3] amount[45000.000000] resourceGUID[98aa6a70-80e7-41d7-9128-9692053d57a2] autoLoading[1] quantity[2] transactionMode[ResourceContainer] [Team_CoreGameplayFeatures][Shops][UI]`,
+    `${now()} [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending SShopBuyRequest - playerId[1] shopId[2] shopName[SCShop_XS_MiningCart] kioskId[3] client_price[2800.000000] itemClassGUID[27adea05-f94d-4439-872d-b043a631c34f] itemName[grin_tractor_01] quantity[1]  [Team_CoreGameplayFeatures][Shops][UI]`]);
+  for (const b of [650240, 650240, 695240, 692440]) await pg.evaluate(u => window.xfd.telemetry(u), at(b));
+  await pg.evaluate(() => window.xfd.show('log'));
+  await pg.waitForTimeout(300);
+  await pg.click('#lg-hbar [data-ht="money"]');
+  await pg.waitForTimeout(50);
+  const log = await pg.evaluate(() => ({ tile: document.getElementById('lg-bal').textContent, shown: !document.getElementById('lg-bal').parentElement.hidden, money: document.getElementById('lg-past').innerText.replace(/\s+/g, ' ') }));
+  if (log.tile !== '692,440' || !log.shown || !/−2,800 692,440 Bought Grin tractor · XS Mining Cart/.test(log.money) || !/\+45,000 695,240 Sold 2 SCU of cargo · Admin lt base g/.test(log.money) || /650,240/.test(log.money.replace('695,240', '')))
+    problems.push(`balance on the Log page: ${JSON.stringify(log)}`);
+  await checkLabels('log money', false, pg);
+  for (const t of await pg.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log money: ${t}`);
+  if (shots) await pg.screenshot({ path: join(shots, 'log-history-money-live.png') });
+  await pg.evaluate(() => { window.xfd.show('flight'); window.xfd.show('world'); });
+  await pg.waitForTimeout(200);
+  await pg.click('#wd-cmhead [data-mode="ship"]');
+  await pg.waitForTimeout(100);
+  const ys = await pg.evaluate(() => ({ at: document.querySelector('#wd-cm .cm-at')?.innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#wd-cm table.ys tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')) }));
+  if (!/RSI Galaxy 468 SCU hold · 692,440 aUEC balance/.test(ys.at || '') || ys.rows.length < 3 || !ys.rows.some(r => /Balance buys/.test(r)))
+    problems.push(`your ship runs: ${JSON.stringify(ys)}`);
+  await checkLabels('verse your ship', false, pg);
+  for (const t of await pg.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`verse your ship: ${t}`);
+  if (shots) await pg.screenshot({ path: join(shots, 'verse-your-ship.png') });
+  // The link goes off: no balance, no tile.
+  await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'off', live: { vehicle: null, weapons: null, actor: null } }), G);
+  await pg.evaluate(() => window.xfd.show('log'));
+  await pg.waitForTimeout(100);
+  if (!(await pg.evaluate(() => document.getElementById('lg-bal').parentElement.hidden))) problems.push('balance tile stays after the game link goes off');
   await ctx.close();
 }
 
@@ -1325,9 +1458,54 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   answer = 200;
   await pg.click('.s3-retry', { timeout: 2000 }).catch(() => problems.push('3D ship: no Retry to press'));
   await feed(12);
-  const ok = await pg.$eval('.s3', e => ({ state: e.dataset.state, fail: e.hasAttribute('data-fail'), csp: window.__csp }));
+  const ok = await pg.$eval('.s3', e => ({ state: e.dataset.msg, fail: e.hasAttribute('data-fail'), csp: window.__csp }));
   if (ok.state || ok.fail || ok.csp.length) problems.push(`3D ship: after Retry under the app's content policy: ${JSON.stringify(ok)}`);
+  // Back to the 3D Ship page: the whole page paints again (its message is not a switch's state).
+  const back = await pg.evaluate(() => { try { window.xfd.show('flight'); window.xfd.show('tl-ship'); } catch (e) { return e.message; } return [...document.querySelectorAll('#softkeys .well')].findIndex(n => n.classList.contains('cur')); });
+  if (back !== 6) problems.push(`3D ship: coming back to the page: ${JSON.stringify(back)}`);
   await ctx.close();
+}
+
+// Decode signature: every answer the readout can give fits its key and screen, on the Edge
+// and on a phone set to Signature.
+{
+  const SCANS = {
+    one: { outcome: { kind: 'value', value: 12810, ms: 14 }, fits: [{ name: 'Iron', kind: 'ship', count: 3, each: 4270 }] },
+    two: { outcome: { kind: 'value', value: 19200, ms: 14 }, fits: [{ name: 'Savrilium', kind: 'ship', count: 6, each: 3200 }, { name: 'Aslarite', kind: 'ship', count: 5, each: 3840 }] },
+    none: { outcome: { kind: 'none', ms: 9 } }, unsure: { outcome: { kind: 'unsure', ms: 9 } }, nogame: { outcome: { kind: 'nogame' } },
+  };
+  let at = 1;
+  for (const id of ['mining', 'salvage']) {
+    await page.evaluate(id => window.xfd.show(id), id);
+    for (const [k, r] of Object.entries(SCANS)) {
+      await page.evaluate(r => window.xfd.scan(r), { ...r, at: Date.now() + at++ });
+      await checkLabels(`${id} signature ${k}`);
+      if (shots && k !== 'unsure') await page.screenshot({ path: join(shots, `signature-${id}-${k}.png`) });
+    }
+  }
+  await page.evaluate(() => window.xfd.show('log'));
+  await page.evaluate(() => document.querySelector('#lg-tabs [data-lgtab=finds]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  await checkLabels('log finds');
+  if (shots) await page.screenshot({ path: join(shots, 'log-finds.png') });
+  await page.evaluate(() => document.querySelector('#lg-tabs [data-lgtab=timeline]').dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  for (const [W, H, tag] of [[393, 852, 'portrait'], [852, 393, 'landscape']]) {
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: true, isMobile: true, deviceScaleFactor: shots ? 2 : 1 });
+    const ph = await ctx.newPage();
+    ph.on('pageerror', e => errors.push(`signature phone ${tag}: ${e.message}`));
+    await ph.addInitScript(TEXT_CHECK);
+    await ph.route(/fleetyards|fltyrd/, r => r.abort());
+    await ph.goto(base + '?phone&demo=ship');
+    await ph.waitForSelector('body[data-ready]');
+    await ph.evaluate(() => window.xfd.phonePlate('signature'));
+    for (const [k, r] of Object.entries(SCANS)) {
+      await ph.evaluate(r => window.xfd.scan(r), { ...r, at: Date.now() + at++ });
+      const off = await ph.evaluate(() => { const s = document.querySelector('body > .sig-phone'); if (!s || s.hidden) return 'no Signature screen'; const r = s.getBoundingClientRect(); return [...s.querySelectorAll('*')].filter(e => { const b = e.getBoundingClientRect(); return b.width && (b.right > innerWidth + 1 || b.bottom > innerHeight + 1 || b.left < -1); }).map(e => e.className || e.tagName).slice(0, 3).join(', ') || (r.bottom > innerHeight + 1 ? 'screen' : ''); });
+      if (off) problems.push(`signature phone ${tag} ${k}: runs off the screen: ${off}`);
+      await checkLabels(`signature phone ${tag} ${k}`, false, ph);
+      if (shots && (k === 'one' || k === 'two')) await ph.screenshot({ path: join(shots, `signature-phone-${tag}-${k}.png`) });
+    }
+    await ctx.close();
+  }
 }
 
 const heap = await page.evaluate(() => performance.memory?.usedJSHeapSize || 0);

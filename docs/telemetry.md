@@ -41,7 +41,7 @@ Frame: `3: vehicle`, `4: weapons`, `6: actor`, `8: turret`. Each section counts 
 | `5 lights_enabled` | Lights |
 | `7 annunciators` (`1 pwr` … `10 misl`) | the ten warning lights: 1 nominal, 2 off, 3/4 minor flashing/on, 5/6 major flashing/on |
 | `8 flight.1 state` | `1 is_landed`; `2 gear`, `3 vtol`: 1 retracted, 2 deploying, 3 deployed, 4 retracting |
-| `8 flight.2 settings` | `{1 enabled, 2 active}` for `1` coupled (decoupled, 5.0 sends it with both false), `2` ESP, `3` gravity comp, `4` G-safe, `7` speed limiter, `8` proximity assist, `10` stability, `16` wind comp. A setting the ship doesn't offer (`enabled` false) stays unknown. Also `12`/`13` advanced HUD in SCM/NAV, `19` light amplification. |
+| `8 flight.2 settings` | `{1 enabled, 2 active}` for `1` coupled (decoupled, 5.0 sends it with both false), `2` ESP, `3` gravity compensation, `4` G-safe, `5` cruise control (off comes empty, so sent and not active is off), `7` speed limiter, `8` proximity assist, `10` stability, `16` wind compensation. A setting the ship doesn't offer (`enabled` false) stays unknown. Also `12`/`13` advanced HUD in SCM/NAV, `19` light amplification. |
 | `8 flight.3 instruments` | `1 speed` (m/s), `2 hydrogen_fuel` (0–1), `3 heading` (°), `4 g_meter` (`1 current`, `2 max`), `5 boost` (`1 engaged`, `3 reserves` 0–1), `7 radar_altitude` (m; the largest float means none, and 4.10 always sends it), `8 vertical_speed_indicator` (m/s; exactly 0 reads as not sent) |
 | `9 power` | `1` power plants, `2` engines, `3` weapons, `8` shield generators |
 | `10 shields.1 level` | 0–1 |
@@ -56,7 +56,14 @@ Frame: `3: vehicle`, `4: weapons`, `6: actor`, `8: turret`. Each section counts 
 
 4.10.3 LIVE (recorded in an RSI Galaxy) also leaves out shields, hull, master mode, vertical speed and radar altitude; the status display then shows only what came. `app/test/fixtures/telemetry-galaxy-410.json` is a frame from that recording.
 
+In the schema but in none of our 4.10 or 5.0 PTU recordings: the operator mode (`actor.2 state.5`). The Multi-crew operator mode keys, Scan mode and Missile mode light from it if a build starts sending it.
+
 Not sent, so never shown: door open and lock state (in the schema, empty in 5.0 PTU), port locks, flashlight, auto precision, the gun group, death and respawn. The game also refuses door, lock and port commands; your keys still work for those.
+
+## Waiting on the game
+
+- **Rock and scan signatures.** The scan number shows only on the HUD. Neither 4.10 nor 5.0 sends it, and Game.log does not log it. Until a patch does, the **Decode signature** key reads it off the screen, once per tap (see the README). Check each patch's schema: once a value is sent, the key uses it instead.
+- **Operator mode.** 5.0's schema has it (`actor.state` field 5: scanning, mining, salvage and others), and the console decodes it to light Scan mode and, in a mining ship, open its page, but no recording so far has it. It stays dark until the game sends it.
 
 ## Recordings
 

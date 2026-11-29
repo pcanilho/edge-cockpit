@@ -184,6 +184,9 @@ test('tallies a session for the recap', async () => {
   assert.deepEqual(t.ships, ['MISC_Prospector']);
   assert.equal(t.routes, 1);
   assert.equal(t.missions, 1);
+  // For the history: 39 minutes in the Prospector's seat, and the contract with how it ended.
+  assert.deepEqual(t.seatMs, { MISC_Prospector: 39 * 60_000 });
+  assert.deepEqual(t.contracts.map(c => [c.title, c.status]), [['Kill them', 'complete']]);
 });
 
 test('alerts on CrimeStat, armistice and a disabled ship', async () => {
@@ -268,6 +271,16 @@ test('Log page: shard, jump, refinery, downed, quantum arrival, lag', async () =
 // The app's Rust side only passes on lines that hold one of its markers: every pattern
 // the panel reads needs a sample here, and the sample must get through.
 const N = t => `<2026-10-03T18:11:40.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "${t}" [26] to queue. New queue size: 1`;
+// Lines as community log readers quote them from real 2026 logs (StarCargoTracker, QuantumWake).
+const TRADE = {
+  buy: '<2026-10-04T06:20:30.252Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommodityBuyRequest> Sending SShopCommodityBuyRequest - playerId[204713014658] shopId[833998721419] shopName[SCShop_Levski_CargoOffice_Commodities] kioskId[833998721416] price[1036801.000000] shopPricePerCentiSCU[86.400002] resourceGUID[98aa6a70-80e7-41d7-9128-9692053d57a2] autoLoading[1] quantity[12000.000000 cSCU] Cargo Box Data: boxSize[8.000000] | unitAmount[15] [Team_CoreGameplayFeatures][Shops][UI]',
+  sell: '<2026-10-04T06:43:49.495Z> [Notice] <CEntityComponentCommodityUIProvider::SendCommoditySellRequest> Sending SShopCommoditySellRequest - playerId[204713014658] shopId[832828594576] shopName[SCShop_Admin_lt_base_g] kioskId[832828594575] amount[1470960.000000] resourceGUID[98aa6a70-80e7-41d7-9128-9692053d57a2] autoLoading[1] quantity[120] transactionMode[ResourceContainer] Cargo Box Data:  [boxSize[8] | unitAmount[15]] [Team_CoreGameplayFeatures][Shops][UI]',
+  failed: '<2026-10-04T06:20:31.181Z> [Error] <CEntityComponentCommodityUIProvider::RmToken_CommodityTransactionResponse> Commodity Transaction Response Error - playerId[204713014658] result[CargoCreationFailed] type[Buying] [Team_CoreGameplayFeatures][Shops]',
+  item: '<2026-10-04T06:10:16.889Z> [Notice] <CEntityComponentShopUIProvider::SendShopBuyRequest> Sending SShopBuyRequest - playerId[204713014658] shopId[863374148614] shopName[SCShop_XS_MiningCart] kioskId[863374148604] client_price[19175.000000] itemClassGUID[27adea05-f94d-4439-872d-b043a631c34f] itemName[grin_tractor_01] quantity[1]  [Team_CoreGameplayFeatures][Shops][UI]',
+  accepted: '<2026-10-04T06:00:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "Contract Accepted:  Bulk Covalex Shipment Needs Recovering: " [154] to queue. New queue size: 1, MissionId: [dcbc5ecb-782f-432f-aa91-68f1017d41df], ObjectiveId: [] [Team_CoreGameplayFeatures][Missions][Comms]',
+  marker: '<2026-10-04T06:00:01.000Z> [Notice] <SMarkerHandler_Base::CreateMissionObjectiveMarker> Creating objective marker: missionId [dcbc5ecb-782f-432f-aa91-68f1017d41df], generator name [Covalex_RecoverCargo], contract [Covalex_Stanton_VeryHard_RecoverCargo][3ff320ba-0000-0000-0000-000000000000], contractDefinitionId[9d5afe0e-0000-0000-0000-000000000000]',
+};
+
 test('every log pattern gets past the Rust line filter', async () => {
   const { PATTERNS } = await import('../ui/lib/gamelog.js');
   const rs = readFileSync(new URL('../src-tauri/src/game.rs', import.meta.url), 'utf8');
@@ -307,6 +320,12 @@ test('every log pattern gets past the Rust line filter', async () => {
     partyMember: N('Party NovaRider connected.: '), partyInvite: N('NovaRider Party Invite Received: Accept Invitation?: '),
     partyQt: N('NovaRider has started to QT to your current location: '), partyCalib: N('Quantum Travel Calibration Started By NovaRider: '),
     partyIn: N('You have joined party: '),
+    partyLeader: N('New Party Leader NovaRider is now party leader.: '), partyMembers: N('New Member Joined NovaRider has joined the party.: '),
+    partyLaunch: N('Initiated by NovaRider Party Launching: Join Party In PU?: '), partyOf: N('You have joined NovaRider: '),
+    destroyed: "<Vehicle Destroyed> Vehicle 'ANVL_Asgard_9' [9] class 'ANVL_Asgard' (owner player [2], driver [0]) destroyed: reason [Combat] level [0] -> [2] flags [1] killer 'x' [3] authority [0]",
+    crewJoined: N("New Member Joined NovaRider has joined channel 'Drake Cutlass Black : me'.: "), friend: N('Friend Added NovaRider: '),
+    crimeBy: N('NovaRider committed Assault against you: '), paidBy: N('NovaRider has sent you: 25,000 aUEC: '), paidTo: N('You sent NovaRider: 25,000 aUEC: '),
+    commodity: TRADE.buy, tradeError: TRADE.failed, shop: TRADE.item, contractKind: TRADE.marker,
   };
   for (const [name, re] of Object.entries(PATTERNS)) {
     const line = SAMPLES[name];
@@ -487,6 +506,31 @@ test('place unknown: best trades in the system; stock as reported', () => {
   assert.equal(W.stockText({ scu: 0, status: 0 }), null);
 });
 
+test('your ship: runs sized to the hold, the balance and the stock', () => {
+  const m = { ...MARKET, holds: { 'Drake Cutlass Black': 46, 'Aegis Gladius': 0 } };
+  assert.equal(W.holdOf(m, 'Drake Cutlass Black'), 46);
+  assert.equal(W.holdOf(m, 'drake cutlass-black'), 46);
+  assert.equal(W.holdOf(m, 'Aegis Gladius'), 0);
+  assert.equal(W.holdOf(m, 'Anvil Carrack'), null);
+  assert.equal(W.holdOf(MARKET, 'Drake Cutlass Black'), null);
+  assert.deepEqual(W.shipRoutes(m, 'Stanton', 0), []);
+  const full = W.shipRoutes(m, 'Stanton', 46);
+  assert.ok(full.length > 3);
+  for (const r of full) {
+    assert.notEqual(r.buy.place, r.sell.place);
+    assert.equal(r.run, r.load * r.profit);
+    assert.ok(r.load > 0 && r.load <= 46);
+    if (r.limit === 'hold') assert.equal(r.load, 46);
+    if (r.limit === 'stock') assert.equal(r.load, r.buy.scu);
+  }
+  assert.deepEqual(full.map(r => r.run), full.map(r => r.run).sort((a, b) => b - a));
+  // A balance that buys 10 SCU of the dearest load cuts it, and never below what it can pay for.
+  const poor = W.shipRoutes(m, 'Stanton', 46, 100_000);
+  for (const r of poor) assert.ok(r.load * r.buy.price <= 100_000);
+  assert.ok(poor.some(r => r.limit === 'balance'));
+  assert.deepEqual(W.shipRoutes(m, 'Stanton', 46, 0), []);
+});
+
 test('the hangar lift names the place', () => {
   const lift = (id, st = 'RaisingPlatform') => parseLine(`<2026-11-16T19:04:43.026Z> [Notice] <CSCLoadingPlatformManager::OnLoadingPlatformStateChanged> [Loading Platform] Loading Platform Manager [LoadingPlatformManager_ShipElevator_${id}] Platform state changed to ${st} [Team_CoreGameplayFeatures][Cargo]`);
   assert.deepEqual(lift('HangarMediumTop_Area18'), { type: 'lift', to: 'rising', place: 'Area18' });
@@ -594,3 +638,110 @@ test('MPUV in a Polaris hangar: seat follows the ship you are in', () => {
     assert.deepEqual([g.seated, g.ship], [seated, ship], line);
   }
 });
+
+test('4.10.200 Vehicle Destroyed: only your own ship counts as wrecked', () => {
+  const ME = '<AccountLoginCharacterStatus_Character> Character: createdAt 1 - updatedAt 1 - geid 2001 - accountId 1 - name pilot - state STATE_CURRENT';
+  const CREW = 'Added notification "You have joined channel \'Anvil Asgard : pilot\'.: " [4]';
+  const vd = (owner, to, killer) => `<2026-11-17T15:21:23.898Z> [Notice] <Vehicle Destroyed> Vehicle 'ANVL_Asgard_932957595142' [932957595142] class 'ANVL_Asgard' (owner player [${owner}], driver [0]) destroyed: reason [Combat] level [0] -> [${to}] flags [4066] killer '${killer}' [201000000002] authority [0] [Team_CGP4][Vehicle]`;
+  const run = lines => lines.map(parseLine).filter(Boolean).reduce(reduce, EMPTY);
+  assert.equal(run([ME, '<Context Establisher Done>', CREW, vd(9999, 2, 'Kaboos_Raider')]).wrecked, 0, 'another player\'s Asgard');
+  const s = run([ME, '<Context Establisher Done>', CREW, vd(2001, 1, 'Kaboos_Raider')]);
+  assert.equal(s.wrecked, 1);
+  assert.equal(s.wreckedBy, 'Kaboos_Raider');
+  const self = run([ME, '<Context Establisher Done>', CREW, vd(2001, 2, 'ANVL_Asgard_932957595142')]);
+  assert.equal(self.wrecked, 2);
+  assert.equal(self.wreckedBy, null, 'self-destruct names the ship itself');
+});
+
+// ---------- Log page history ----------
+test('history: players from the kept logs, by when you last met them', async () => {
+  const H = await import('../ui/lib/history.js');
+  const at = (d, t) => `<2026-11-${d}T${t}.000Z>`;
+  const log = (d, who) => [`${at(d, '19:00:00')} [Notice] <AccountLoginCharacterStatus_Character> Character: createdAt 1 - updatedAt 2 - geid 201990709919 - accountId 3 - name Argoneth - state STATE_CURRENT [Team_GameServices][Login]`,
+    `${at(d, '19:00:05')} [Notice] <Join PU> address[10.0.0.1] port[64090] shard[pub_euw1b_13165946_031] locationId[1] [Team_GameServices][GameRules]`,
+    `${at(d, '19:01:00')} [Notice] <SHUDEvent_OnNotification> Added notification "Friend Added ${who}: " [7] to queue. New queue size: 1 [Team_CoreGameplayFeatures][Missions][Comms]`];
+  let h = H.addLog(H.empty(), 'a.log', log('01', 'NovaRider'));
+  h = H.addLog(h, 'b.log', log('20', 'NovaRider'));
+  h = H.addLog(h, 'c.log', log('20', 'Wingman7'));
+  const now = Date.parse('2026-11-22T12:00:00Z');
+  assert.deepEqual(Object.keys(H.people(h, 'week', now)).sort(), ['NovaRider', 'Wingman7']);
+  assert.equal(H.people(h, 'week', now).NovaRider.kinds.friend, 1, 'only the meeting in the range counts');
+  assert.equal(H.people(h, 'month', now).NovaRider.kinds.friend, 2);
+  assert.deepEqual(H.people(h, 'week', now + 10 * 86_400_000), {});
+});
+
+
+test('history: kept sessions, contracts, ships and balance changes', async () => {
+  const H = await import('../ui/lib/history.js');
+  const lines = readFileSync(new URL('./fixtures/game-4.10.filtered.log', import.meta.url), 'utf8').split('\n');
+  let h = H.load('not json');
+  assert.deepEqual(h, H.empty());
+  h = H.addLog(h, 'Game Build 1.log', lines);
+  assert.equal(h.logs['Game Build 1.log'].length, 1);
+  const s = h.logs['Game Build 1.log'][0];
+  assert.deepEqual(s.ships, ['AEGS_Sabre_Firebird']);
+  assert.ok(s.min > 0 && s.seat.AEGS_Sabre_Firebird > 0 && s.seat.AEGS_Sabre_Firebird <= s.min);
+  // A log with no session is kept as read, so it is not read again.
+  h = H.addLog(h, 'menu only.log', ['<2026-11-16T19:00:00.000Z> Branch: sc-alpha-4.10.3']);
+  assert.deepEqual(h.logs['menu only.log'], []);
+  assert.deepEqual(H.load(JSON.stringify(h)), h);
+  assert.deepEqual(H.read(h), ['Game Build 1.log', 'menu only.log']);
+  // A history kept before players were: its logs are read again for them.
+  const old = H.load(JSON.stringify({ v: 1, logs: h.logs, money: [] }));
+  assert.deepEqual(old.people, {});
+  assert.deepEqual(H.read(old), []);
+  const now = Date.parse(s.start) + 3_600_000;
+  assert.equal(H.sessions(h, 'week', now).length, 1);
+  assert.equal(H.sessions(h, 'week', now + 8 * 86_400_000).length, 0);
+  assert.equal(H.sessions(h, 'month', now + 8 * 86_400_000).length, 1);
+  // The session being played counts once, even when its log was read too.
+  assert.equal(H.sessions(h, 'week', now, s).length, 1);
+  assert.equal(H.sessions(h, 'week', now, { ...s, start: new Date(now).toISOString() }).length, 2);
+  const sh = H.ships([s, { ...s, combat: [{ at: s.end, what: 'destroyed', ship: 'AEGS_Sabre_Firebird' }] }]);
+  assert.deepEqual(sh.map(r => [r.ship, r.sessions, r.destroyed]), [['AEGS_Sabre_Firebird', 2, 1 + s.combat.filter(c => c.what === 'destroyed').length]]);
+  const c = H.contracts([{ contracts: [{ at: '2026-11-01T10:00:00Z', title: 'Deliver', status: 'complete' }, { at: '2026-11-02T10:00:00Z', title: 'Deliver', status: 'failed' }, { at: '2026-11-01T09:00:00Z', title: 'Bounty', status: 'withdrawn' }] }]);
+  assert.deepEqual(c.map(r => [r.title, r.taken, r.complete, r.failed, r.withdrawn, r.last]), [['Deliver', 2, 1, 1, 0, '2026-11-02T10:00:00Z'], ['Bounty', 1, 0, 0, 1, '2026-11-01T09:00:00Z']]);
+  // The first balance of a link is where counting starts; then each change is kept.
+  let m = H.addBalance(h, null, 1000, '2026-11-29T10:00:00Z');
+  assert.equal(m, h);
+  m = H.addBalance(m, 1000, 1000, '2026-11-29T10:00:01Z');
+  assert.equal(m, h);
+  m = H.addBalance(m, 1000, 46000, '2026-11-29T10:05:00Z', 'Area 18');
+  m = H.addBalance(m, 46000, 43200, '2026-11-29T10:06:00Z');
+  const t = H.money(m, 'week', Date.parse('2026-11-29T12:00:00Z'));
+  assert.deepEqual(t.rows.map(r => r.delta), [-2800, 45000]);
+  assert.deepEqual([t.earned, t.spent], [45000, 2800]);
+  assert.equal(t.rows[1].place, 'Area 18');
+});
+
+test('purchases, sales, a refused trade and the kind of contract, from real lines', async () => {
+  const G = await import('../ui/lib/gamelog.js');
+  const H = await import('../ui/lib/history.js');
+  assert.deepEqual(G.parseLine(TRADE.buy), { type: 'trade', what: 'buy', item: null, qty: 120, scu: true, amount: 1036801, shop: 'Levski Cargo Office Commodities' });
+  assert.deepEqual(G.parseLine(TRADE.sell), { type: 'trade', what: 'sell', item: null, qty: 120, scu: true, amount: 1470960, shop: 'Admin lt base g' });
+  assert.deepEqual(G.parseLine(TRADE.item), { type: 'trade', what: 'buy', item: 'Grin tractor', qty: 1, scu: false, amount: 19175, shop: 'XS Mining Cart' });
+  assert.deepEqual(G.parseLine(TRADE.marker), { type: 'contract-kind', org: 'Covalex', system: 'Stanton', difficulty: 'Very hard', kind: 'Recover cargo' });
+  assert.deepEqual(G.contractKind('Bounty'), { org: null, system: null, difficulty: null, kind: 'Bounty' });
+  const at = t => `<2026-10-04T${t}.000Z>`;
+  const lines = [at('05:59:00') + ' <Context Establisher Done>', TRADE.accepted, TRADE.marker, TRADE.item,
+    // A buy the shop refused, then the same buy again, then the sale.
+    TRADE.buy, TRADE.failed, TRADE.buy.replace('06:20:30.252', '06:21:00.000'), TRADE.sell,
+    at('06:50:00') + ' Added notification "Contract Complete:  Bulk Covalex Shipment Needs Recovering: " [160]'];
+  const [s] = G.sessionsOf(lines);
+  assert.deepEqual(s.trades.map(t => [t.what, t.amount]), [['buy', 19175], ['buy', 1036801], ['sell', 1470960]]);
+  assert.deepEqual(s.contracts.map(c => [c.title, c.status, c.org, c.kind, c.difficulty]), [['Bulk Covalex Shipment Needs Recovering', 'complete', 'Covalex', 'Recover cargo', 'Very hard']]);
+  const d = H.digest(s);
+  assert.deepEqual(H.contracts([d], 'kind').map(r => [r.title, r.complete]), [['Recover cargo', 1]]);
+  assert.deepEqual(H.contracts([d], 'org').map(r => r.title), ['Covalex']);
+  assert.deepEqual(H.contracts([{ contracts: [{ at: '2026-10-04T06:00:00Z', title: 'Old', status: 'complete' }] }], 'kind').map(r => r.title), [null]);
+  // The sale and the balance change it made are one row; the buys, with the link off, show without a balance.
+  let h = H.addBalance(H.empty(), 500000, 1970960, '2026-10-04T06:43:52.000Z', 'Admin');
+  const now = Date.parse('2026-10-04T12:00:00Z');
+  const m = H.money(h, 'week', now, [d]);
+  assert.deepEqual(m.rows.map(r => [r.delta, r.balance, r.trade?.what ?? null]), [[1470960, 1970960, 'sell'], [-1036801, null, 'buy'], [-19175, null, 'buy']]);
+  assert.deepEqual([m.earned, m.spent], [1470960, 1036801 + 19175]);
+  // A change the log does not explain stays a row of its own.
+  h = H.addBalance(h, 1970960, 1960960, '2026-10-04T07:00:00.000Z');
+  assert.equal(H.money(h, 'week', now, [d]).rows[0].trade, null);
+});
+

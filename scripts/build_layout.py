@@ -51,12 +51,12 @@ CATALOG = {
     'Advanced HUD off': ('v_flight_advanced_hud_off', 'tap', 'layers'),
     'Stability on': ('v_ifcs_stability_on', 'tap', 'assist'),
     'Stability off': ('v_ifcs_stability_off', 'tap', 'assist'),
-    'Light amp on': ('v_light_amplification_on', 'tap', 'eye'),
-    'Light amp off': ('v_light_amplification_off', 'tap', 'eye'),
+    'Light amplification on': ('v_light_amplification_on', 'tap', 'eye'),
+    'Light amplification off': ('v_light_amplification_off', 'tap', 'eye'),
     'Auto precision on': ('v_auto_precision_mode_on', 'tap', 'focus'),
     'Auto precision off': ('v_auto_precision_mode_off', 'tap', 'focus'),
-    'Wind comp on': ('v_ifcs_wind_compensation_on', 'tap', 'split'),
-    'Wind comp off': ('v_ifcs_wind_compensation_off', 'tap', 'split'),
+    'Wind compensation on': ('v_ifcs_wind_compensation_on', 'tap', 'split'),
+    'Wind compensation off': ('v_ifcs_wind_compensation_off', 'tap', 'split'),
     'Self repair': ('v_mfd_quick_action_repair_all', 'tap', 'repair'),
     'Emergency exit': ('v_emergency_exit', 'tap', 'eject'),
     'MFD Comms': ('v_mfd_select_view_comms_short', 'tap', 'chat'),
@@ -67,8 +67,8 @@ CATALOG = {
     'MFD Self status': ('v_mfd_select_view_self_status_short', 'tap', 'ship'),
     'MFD Target status': ('v_mfd_select_view_target_status_short', 'tap', 'target'),
     'MFD Config': ('v_mfd_select_view_configuration_short', 'tap', 'cog'),
-    'Gravity comp on': ('v_ifcs_gravity_compensation_on', 'tap', 'gauge'),
-    'Gravity comp off': ('v_ifcs_gravity_compensation_off', 'tap', 'gauge'),
+    'Gravity compensation on': ('v_ifcs_gravity_compensation_on', 'tap', 'gauge'),
+    'Gravity compensation off': ('v_ifcs_gravity_compensation_off', 'tap', 'gauge'),
     'Staggered fire on': ('v_weapon_staggered_fire_on', 'tap', 'guns'),
     'Staggered fire off': ('v_weapon_staggered_fire_off', 'tap', 'guns'),
     'Set NAV': ('v_master_mode_set_nav', 'tap', 'gauge'),
@@ -86,7 +86,12 @@ CATALOG = {
     'Loading area': ('v_atc_loading_area_request', 'tap', 'crate'),
     'NAV / SCM': ('v_master_mode_cycle_long', 'hold', 'gauge'),
     'Decoupled': ('v_ifcs_vector_decoupling_toggle', 'tap', 'split'),
-    'Cruise throttle': ('v_ifcs_throttle_swap_mode', 'tap', 'cruise'),
+    'Cruise control': ('v_ifcs_throttle_swap_mode', 'tap', 'cruise'),
+    # Operator mode set straight, one key per mode (the cycle key steps through them blind).
+    'Operator flight': ('v_set_flight_mode', 'tap', 'ship'),
+    'Operator guns': ('v_set_guns_mode', 'tap', 'guns'),
+    'Operator scan': ('v_set_scan_mode', 'tap', 'radar'),
+    'Operator quantum': ('v_set_quantum_mode', 'tap', 'quantum'),
     'Speed limiter': ('v_ifcs_speed_limiter_toggle', 'tap', 'limiter'),
     'G-safe': ('v_ifcs_toggle_gforce_safety', 'tap', 'person'),
     'ESP': ('v_ifcs_toggle_esp', 'tap', 'assist'),
@@ -100,9 +105,9 @@ CATALOG = {
     'Freelook': ('v_view_freelook_mode', 'hold', 'eye'),
     'Starmap': ('v_starmap', 'tap', 'compass'),
     'Eject': ('v_eject', 'danger', 'eject'),
-    'Lock 1': ('v_target_toggle_lock_index_1', 'tap', 'target'),
-    'Lock 2': ('v_target_toggle_lock_index_2', 'tap', 'target'),
-    'Lock 3': ('v_target_toggle_lock_index_3', 'tap', 'target'),
+    'Lock pin 1': ('v_target_toggle_lock_index_1', 'tap', 'target'),
+    'Lock pin 2': ('v_target_toggle_lock_index_2', 'tap', 'target'),
+    'Lock pin 3': ('v_target_toggle_lock_index_3', 'tap', 'target'),
     'Unlock': ('v_target_unlock', 'tap', 'untarget'),
     'Clear pins': ('v_target_remove_all_pins', 'tap', 'unpin'),
     'Auto target': ('v_auto_targeting_toggle_long', 'hold', 'autotarget'),
@@ -118,8 +123,9 @@ CATALOG = {
     'Noise': ('v_weapon_countermeasure_noise_launch', 'tap', 'noise'),
     'Decoy burst +': ('v_weapon_countermeasure_decoy_burst_increase', 'tap', 'flare'),
     'Decoy burst −': ('v_weapon_countermeasure_decoy_burst_decrease', 'tap', 'flare'),
-    'Missiles +': ('v_weapon_increase_max_missiles', 'tap', 'missile'),
-    'Missiles reset': ('v_weapon_reset_max_missiles', 'tap', 'missile'),
+    'Arm more missiles': ('v_weapon_increase_max_missiles', 'tap', 'missile'),
+    'Arm fewer missiles': ('v_weapon_decrease_max_missiles', 'tap', 'missile'),
+    'Reset armed missiles': ('v_weapon_reset_max_missiles', 'tap', 'missile'),
     'Guns group 4': ('v_weapon_preset_guns3', 'tap', 'guns'),
     'EMP': ('v_weapon_preset_emp', 'tap', 'bolt'),
     'QED': ('v_weapon_preset_qid', 'tap', 'quantum'),
@@ -129,20 +135,20 @@ CATALOG = {
     'Shields +': ('v_engineering_assignment_shields_increase', 'tap', 'shield'),
     'Weapons +': ('v_engineering_assignment_weapons_increase', 'tap', 'crosshair'),
     'Engines +': ('v_engineering_assignment_engine_increase', 'tap', 'flame'),
-    'Throttle +': ('v_power_throttle_up', 'tap', 'bars'),
-    'Throttle −': ('v_power_throttle_down', 'tap', 'bars'),
+    'Power throttle +': ('v_power_throttle_up', 'tap', 'bars'),
+    'Power throttle −': ('v_power_throttle_down', 'tap', 'bars'),
     'Power reset': ('v_engineering_assignment_reset', 'tap', 'reset'),
     'Shields −': ('v_engineering_assignment_shields_decrease', 'tap', 'shield'),
-    'Shields max': ('v_engineering_assignment_shields_max', 'hold', 'shield'),
+    'Shields to maximum': ('v_engineering_assignment_shields_max', 'hold', 'shield'),
     'Shields min': ('v_engineering_assignment_shields_min', 'hold', 'shield'),
-    'Throttle max': ('v_power_throttle_max', 'tap', 'bars'),
-    'Throttle min': ('v_power_throttle_min', 'tap', 'bars'),
+    'Power throttle maximum': ('v_power_throttle_max', 'tap', 'bars'),
+    'Power throttle minimum': ('v_power_throttle_min', 'tap', 'bars'),
     'Weapons −': ('v_engineering_assignment_weapons_decrease', 'tap', 'crosshair'),
-    'Weapons max': ('v_engineering_assignment_weapons_max', 'hold', 'crosshair'),
+    'Weapons to maximum': ('v_engineering_assignment_weapons_max', 'hold', 'crosshair'),
     'Weapons min': ('v_engineering_assignment_weapons_min', 'hold', 'crosshair'),
     'Door locks': ('v_toggle_all_doorlocks', 'tap', 'lock'),
     'Engines −': ('v_engineering_assignment_engine_decrease', 'tap', 'flame'),
-    'Engines max': ('v_engineering_assignment_engine_max', 'hold', 'flame'),
+    'Engines to maximum': ('v_engineering_assignment_engine_max', 'hold', 'flame'),
     'Engines min': ('v_engineering_assignment_engine_min', 'hold', 'flame'),
     'Port locks': ('v_toggle_all_portlocks', 'tap', 'lock'),
     'Self destruct': ('v_self_destruct', 'danger', 'blast'),
@@ -262,7 +268,7 @@ CATALOG = {
     'Section ▶': ('mapui_cycle_section_forward', 'tap', 'right'),
     'Zone ◀': ('mapui_cycle_zone_backward', 'tap', 'left'),
     'Zone ▶': ('mapui_cycle_zone_forward', 'tap', 'right'),
-    'QT actions': ('mapui_action_toggleQTActions', 'hold', 'quantum'),
+    'Quantum actions': ('mapui_action_toggleQTActions', 'hold', 'quantum'),
     'Reply 1': ('pc_conversation_option1', 'tap', 'chat'),
     'Reply 2': ('pc_conversation_option2', 'tap', 'chat'),
     'Reply 3': ('pc_conversation_option3', 'tap', 'chat'),
@@ -291,15 +297,15 @@ FIXED_GROUPS = [('Flight', 2, 0, 4, 1), ('Panic', 2, 4, 4, 1)]
 PAGES = {
     'flight': [
         ('Systems', ['Power', 'Thrusters', 'Shields', 'Weapons', 'Lights', 'Doors', 'VTOL', 'Startup']),
-        ('Landing & assists', ['Autoland', 'ATC request', 'Loading area', 'NAV / SCM', 'Cruise throttle', 'Speed limiter', 'Lock rotation', 'Scan mode']),
+        ('Landing & assists', ['Autoland', 'ATC request', 'Loading area', 'NAV / SCM', 'Cruise control', 'Speed limiter', 'Lock rotation', 'Scan mode']),
     ],
     'combat': [
-        ('Targeting', ['Lock 1', 'Lock 2', 'Lock 3', 'Unlock', 'Auto target', 'Look ahead', 'Ping', 'Combat prep']),
-        ('Weapons', ['Gimbal mode', 'Gimbals locked', 'Gimbals free', 'Guns group 1', 'Guns group 2', 'Missiles +', 'EMP', 'QED']),
+        ('Targeting', ['Lock pin 1', 'Lock pin 2', 'Lock pin 3', 'Unlock', 'Auto target', 'Look ahead', 'Ping', 'Combat prep']),
+        ('Weapons', ['Gimbal mode', 'Gimbals locked', 'Gimbals free', 'Guns group 1', 'Guns group 2', 'Arm more missiles', 'EMP', 'QED']),
     ],
     'power': [
-        ('Systems', ['Power', 'Thrusters', 'Shields', 'Weapons', 'Throttle +', 'Throttle −', 'Power reset', 'Self destruct']),
-        ('Distribution', ['Shields +', 'Weapons +', 'Engines +', 'Shields max', 'Weapons max', 'Engines max', 'Combat prep', 'Evade']),
+        ('Systems', ['Power', 'Thrusters', 'Shields', 'Weapons', 'Power throttle +', 'Power throttle −', 'Power reset', 'Self destruct']),
+        ('Distribution', ['Shields +', 'Weapons +', 'Engines +', 'Shields to maximum', 'Weapons to maximum', 'Engines to maximum', 'Combat prep', 'Evade']),
     ],
     'industry': [
         ('Mining', ['Mining mode', 'Laser type', 'Module 1', 'Module 2', 'Module 3', 'Scan mode', 'Ping', 'Jettison cargo']),
@@ -310,7 +316,7 @@ PAGES = {
         ('Gear & utility', ['Helmet on/off', 'Visor wipe', 'Third person', 'Crouch', 'Consume', 'Heal target', 'Tractor detach', 'Revive request']),
     ],
     'map': [
-        ('Map', ['Local map', 'Go to selection', 'Step back', 'Plan route', 'Clear route', 'Starmap', 'QT actions', 'Advanced HUD']),
+        ('Map', ['Local map', 'Go to selection', 'Step back', 'Plan route', 'Clear route', 'Starmap', 'Quantum actions', 'Advanced HUD']),
         ('Comms & screens', ['Reply 1', 'Reply 2', 'Reply 3', 'Reply 4', 'Scoreboard', 'Scan tab ▶', 'Contact ▼', 'MFD ▶']),
     ],
 }
@@ -322,16 +328,16 @@ PAGES = {
 # ---------------------------------------------------------------------------
 ROLES = {
     'light-fighter': {'name': 'Light fighter', 'code': 'LFT', 'tab': 'combat', 'rows': [
-        ('Targeting & guns', ['Lock 1', 'Lock 2', 'Unlock', 'Auto target', 'Look ahead', 'Gimbal mode', 'Guns group 1', 'Guns group 2']),
-        ('Missiles & power', ['Missiles +', 'Decoy burst +', 'Shields +', 'Weapons +', 'Engines +', 'Power reset', 'Scan mode', 'Ping']),
+        ('Targeting & guns', ['Lock pin 1', 'Lock pin 2', 'Unlock', 'Auto target', 'Look ahead', 'Gimbal mode', 'Guns group 1', 'Guns group 2']),
+        ('Missiles & power', ['Arm more missiles', 'Decoy burst +', 'Shields +', 'Weapons +', 'Engines +', 'Power reset', 'Scan mode', 'Ping']),
     ]},
     'heavy-fighter': {'name': 'Heavy fighter', 'code': 'HFT', 'tab': 'combat', 'rows': [
-        ('Targeting & guns', ['Lock 1', 'Lock 2', 'Lock 3', 'Unlock', 'Auto target', 'Gimbal mode', 'Guns group 1', 'Guns group 2']),
-        ('Missiles & power', ['Missiles +', 'EMP', 'QED', 'Shields +', 'Weapons +', 'Engines +', 'Power reset', 'Ping']),
+        ('Targeting & guns', ['Lock pin 1', 'Lock pin 2', 'Lock pin 3', 'Unlock', 'Auto target', 'Gimbal mode', 'Guns group 1', 'Guns group 2']),
+        ('Missiles & power', ['Arm more missiles', 'EMP', 'QED', 'Shields +', 'Weapons +', 'Engines +', 'Power reset', 'Ping']),
     ]},
     'multi-crew': {'name': 'Multi-crew', 'code': 'MCR', 'tab': 'flight', 'rows': [
         ('Ship', ['Power', 'Lights', 'Doors', 'Door locks', 'Operator mode', 'ATC request', 'Autoland', 'Power reset']),
-        ('Weapons & power', ['Gimbal mode', 'Guns group 1', 'Lock 1', 'Unlock', 'Missiles +', 'Shields +', 'Weapons +', 'Engines +']),
+        ('Weapons & power', ['Gimbal mode', 'Guns group 1', 'Lock pin 1', 'Unlock', 'Arm more missiles', 'Shields +', 'Weapons +', 'Engines +']),
     ]},
     'mining': {'name': 'Mining', 'code': 'MIN', 'tab': 'industry', 'rows': [
         ('Mining', ['Mining mode', 'Laser type', 'Module 1', 'Module 2', 'Module 3', 'Perm. module', 'Scan mode', 'Ping']),
@@ -351,7 +357,7 @@ ROLES = {
     ]},
     'ground': {'name': 'Ground vehicle', 'code': 'GND', 'tab': 'flight', 'rows': [
         ('Vehicle', ['Power', 'Lights', 'Doors', 'Look behind', 'Third person', 'Freelook', 'Operator mode', 'Scan mode']),
-        ('Weapons & power', ['Gimbal mode', 'Guns group 1', 'Lock 1', 'Unlock', 'Shields +', 'Weapons +', 'Engines +', 'Power reset']),
+        ('Weapons & power', ['Gimbal mode', 'Guns group 1', 'Lock pin 1', 'Unlock', 'Shields +', 'Weapons +', 'Engines +', 'Power reset']),
     ]},
 }
 # Pages the panel opens on game events rather than from a rail tab.
@@ -359,16 +365,16 @@ ROLES = {
 EVENT_PAGES = {
     'mfd': {'name': 'MFD & assists', 'tab': 'flight', 'rows': [
         ('MFD screens', ['MFD Comms', 'MFD Diagnostics', 'MFD IFCS', 'MFD Power', 'MFD Scanning', 'MFD Self status', 'MFD Target status', 'MFD Config']),
-        ('Assists & repair', ['Light amp on', 'Light amp off', 'Auto precision on', 'Auto precision off', 'Wind comp on', 'Wind comp off', 'Self repair', 'Emergency exit']),
+        ('Assists & repair', ['Light amplification on', 'Light amplification off', 'Auto precision on', 'Auto precision off', 'Wind compensation on', 'Wind compensation off', 'Self repair', 'Emergency exit']),
     ]},
     # The Log page shows what the game logged this session; its keys are the map's.
     'log': {'name': 'Log', 'tab': 'map', 'rows': [
-        ('Map', ['Local map', 'Go to selection', 'Step back', 'Plan route', 'Clear route', 'Starmap', 'QT actions', 'Advanced HUD']),
+        ('Map', ['Local map', 'Go to selection', 'Step back', 'Plan route', 'Clear route', 'Starmap', 'Quantum actions', 'Advanced HUD']),
         ('Comms & screens', ['Reply 1', 'Reply 2', 'Reply 3', 'Reply 4', 'Scoreboard', 'Scan tab ▶', 'Contact ▼', 'MFD ▶']),
     ]},
     # The Verse page shows timers, servers and the market; its keys are the Log page's.
     'world': {'name': 'Verse', 'glyph': 'globe', 'tab': 'map', 'rows': [
-        ('Map', ['Local map', 'Go to selection', 'Step back', 'Plan route', 'Clear route', 'Starmap', 'QT actions', 'Advanced HUD']),
+        ('Map', ['Local map', 'Go to selection', 'Step back', 'Plan route', 'Clear route', 'Starmap', 'Quantum actions', 'Advanced HUD']),
         ('Comms & screens', ['Reply 1', 'Reply 2', 'Reply 3', 'Reply 4', 'Scoreboard', 'Scan tab ▶', 'Contact ▼', 'MFD ▶']),
     ]},
     'emotes': {'name': 'Emotes', 'tab': 'onfoot', 'rows': [
@@ -386,9 +392,9 @@ EVENT_PAGES = {
 # right one is the deck above, rail and all.
 LEFT = [
     ('Systems', ['Power', 'Thrusters', 'Shields', 'Weapons', 'Lights', 'Doors', 'Door locks', 'VTOL']),
-    ('Flight assists', ['NAV / SCM', 'Cruise throttle', 'Speed limiter', 'G-safe', 'ESP', 'Proximity assist', 'Lock rotation', 'Freelook']),
+    ('Flight assists', ['NAV / SCM', 'Cruise control', 'Speed limiter', 'G-safe', 'ESP', 'Proximity assist', 'Lock rotation', 'Freelook']),
     ('Landing & sensors', ['Startup', 'ATC request', 'Autoland', 'Loading area', 'Scan mode', 'Ping', 'Look behind', 'Starmap']),
-    ('Power', ['Shields +', 'Weapons +', 'Engines +', 'Power reset', 'Throttle +', 'Throttle −', 'Combat prep', 'Evade']),
+    ('Power', ['Shields +', 'Weapons +', 'Engines +', 'Power reset', 'Power throttle +', 'Power throttle −', 'Combat prep', 'Evade']),
 ]
 
 # Second actions on a key: a double tap or a long
@@ -399,9 +405,9 @@ MORE = {
     'Shields +': {'hold': 'Shields −'},
     'Weapons +': {'hold': 'Weapons −'},
     'Engines +': {'hold': 'Engines −'},
-    'Throttle +': {'hold': 'Throttle max'},
-    'Throttle −': {'hold': 'Throttle min'},
-    'Missiles +': {'hold': 'Missiles reset'},
+    'Power throttle +': {'hold': 'Power throttle maximum'},
+    'Power throttle −': {'hold': 'Power throttle minimum'},
+    'Arm more missiles': {'hold': 'Reset armed missiles'},
     'Unlock': {'hold': 'Clear pins'},
     'ATC request': {'double': 'Docking request'},
     'Local map': {'hold': 'My location'},
@@ -422,7 +428,7 @@ MACROS = {
 }
 
 NEEDS = {
-    'Missiles +': 'missiles', 'Missiles reset': 'missiles', 'QED': 'qed', 'EMP': 'emp',
+    'Arm more missiles': 'missiles', 'Arm fewer missiles': 'missiles', 'Reset armed missiles': 'missiles', 'QED': 'qed', 'EMP': 'emp',
     'Beam closer': 'tractor', 'Beam farther': 'tractor', 'Tractor detach': 'tractor', 'Tractor rotate': 'tractor',
 }
 
@@ -454,6 +460,12 @@ TOGGLES = {
     'v_ifcs_proximity_assist_toggle': ('prox', ['ON', 'OFF']),
     'v_lock_rotation': ('rotlock', ['LOCKED', 'FREE']),
     'v_toggle_scan_mode': ('scan', ['SCAN', 'OFF']),
+    'v_toggle_missile_mode': ('missile', ['ON', 'OFF']),
+    'v_ifcs_throttle_swap_mode': ('cruise', ['ON', 'OFF']),
+    'v_set_flight_mode': ('op_flight', ['ON', 'OFF']),
+    'v_set_guns_mode': ('op_guns', ['ON', 'OFF']),
+    'v_set_scan_mode': ('op_scan', ['ON', 'OFF']),
+    'v_set_quantum_mode': ('op_quantum', ['ON', 'OFF']),
     'v_lights': ('lights', ['ON', 'OFF']),
     'v_toggle_all_doors': ('doors', ['OPEN', 'CLOSED']),
     'v_toggle_all_doorlocks': ('doorlocks', ['LOCKED', 'OPEN']),
@@ -551,8 +563,9 @@ def load_actions(path):
 
 # Keys only the console's own plates use.
 EXTRAS = ['Open doors', 'Close doors', 'Chat window', 'Push to talk',
-          'Power on', 'Power off', 'Thrusters on', 'Thrusters off', 'Shields on', 'Shields off', 'Weapons on', 'Weapons off', 'Lights on', 'Lights off', 'VTOL on', 'VTOL off', 'Speed limiter on', 'Speed limiter off', 'Decoupled on', 'Decoupled off', 'G-safe on', 'G-safe off', 'Proximity assist on', 'Proximity assist off', 'Advanced HUD on', 'Advanced HUD off', 'Stability on', 'Stability off', 'Gravity comp on', 'Gravity comp off', 'Staggered fire on', 'Staggered fire off', 'Set NAV', 'Set SCM', 'Panic decoy', 'Hail target', 'All systems on', 'Accept', 'Ignore', 'Next hostile', 'Next attacker', 'Subtarget', 'Missile mode', 'Aim mode', 'Horn',
-          'Light amp on', 'Light amp off', 'Auto precision on', 'Auto precision off', 'Wind comp on', 'Wind comp off', 'Self repair', 'Emergency exit', 'Gear down', 'Gear up',
+          'Power on', 'Power off', 'Thrusters on', 'Thrusters off', 'Shields on', 'Shields off', 'Weapons on', 'Weapons off', 'Lights on', 'Lights off', 'VTOL on', 'VTOL off', 'Speed limiter on', 'Speed limiter off', 'Decoupled on', 'Decoupled off', 'G-safe on', 'G-safe off', 'Proximity assist on', 'Proximity assist off', 'Advanced HUD on', 'Advanced HUD off', 'Stability on', 'Stability off', 'Gravity compensation on', 'Gravity compensation off', 'Staggered fire on', 'Staggered fire off', 'Set NAV', 'Set SCM', 'Panic decoy', 'Hail target', 'All systems on', 'Accept', 'Ignore', 'Next hostile', 'Next attacker', 'Subtarget', 'Missile mode', 'Aim mode', 'Horn',
+          'Light amplification on', 'Light amplification off', 'Auto precision on', 'Auto precision off', 'Wind compensation on', 'Wind compensation off', 'Self repair', 'Emergency exit', 'Gear down', 'Gear up',
+          'Operator flight', 'Operator guns', 'Operator scan', 'Operator quantum', 'Arm fewer missiles',
           'MFD Comms', 'MFD Diagnostics', 'MFD IFCS', 'MFD Power', 'MFD Scanning', 'MFD Self status', 'MFD Target status', 'MFD Config',
           'Pin target', 'Unpin target', 'Pin 1', 'Pin 2', 'Pin 3', 'Next pinned',
           'Door locks on', 'Door locks off', 'Port locks on', 'Port locks off',

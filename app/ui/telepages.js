@@ -7,19 +7,28 @@ import { model as fyModel, paints as fyPaints } from './outlines.js';
 import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
 import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS } from './lib/telemetry.js';
+import { group, trf } from './lib/i18n.js';
 
 const { C, T, mono } = G;
+// The pages' words, looked up once: they repaint with every telemetry update.
+const S = group('tp');
+const FT = {
+  lastHit: trf('tp.lastHit'), hullLost: trf('tp.hullLost'), rate: trf('tp.rate'), emptyIn: trf('tp.emptyIn'), fullIn: trf('tp.fullIn'),
+  secs: trf('tp.secs'), sec: trf('tp.sec'), gunN: trf('tp.gunN'), gunNCaps: trf('tp.gunNCaps'), notSentCaps: trf('tp.notSentCaps'), lastSpool: trf('tp.lastSpool'), perMin: trf('tp.perMin'),
+  crewRole: trf('tp.crewRole'), size: trf('tp.size'), shipTotal: trf('tp.shipTotal'), rated: trf('tp.rated'), gPeak: trf('tp.gPeak'),
+  clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'),
+};
 
 /** The pages, in the order the pager steps through them. */
 export const TELE_PAGES = [
-  { id: 'tl-ship', name: 'Ship', glyph: 'ship' },
-  { id: 'tl-instruments', name: 'Instruments', glyph: 'gauge' },
-  { id: 'tl-approach', name: 'Approach', glyph: 'land' },
-  { id: 'tl-systems', name: 'Systems', glyph: 'power' },
-  { id: 'tl-combat', name: 'Combat', glyph: 'target' },
-  { id: 'tl-suit', name: 'Suit', glyph: 'helmet' },
-  { id: 'tl-quantum', name: 'Quantum', glyph: 'quantum' },
-  { id: 'tl-turret', name: 'Turret', glyph: 'target' },
+  { id: 'tl-ship', name: S.page.ship, glyph: 'ship' },
+  { id: 'tl-instruments', name: S.page.instruments, glyph: 'gauge' },
+  { id: 'tl-approach', name: S.page.approach, glyph: 'land' },
+  { id: 'tl-systems', name: S.page.systems, glyph: 'power' },
+  { id: 'tl-combat', name: S.page.combat, glyph: 'target' },
+  { id: 'tl-suit', name: S.page.suit, glyph: 'helmet' },
+  { id: 'tl-quantum', name: S.page.quantum, glyph: 'quantum' },
+  { id: 'tl-turret', name: S.page.turret, glyph: 'target' },
 ];
 export const isTele = id => typeof id === 'string' && id.startsWith('tl-');
 
@@ -33,7 +42,7 @@ const NEEDS = {
   'tl-turret': live => isGunner(live),
 };
 /** Why a page isn't in the swipe right now, or '' when it is there. */
-export const waitsFor = (id, live) => (NEEDS[id]?.(live) ?? true) ? '' : id === 'tl-turret' ? 'a gunner seat' : 'radar altitude or vertical speed';
+export const waitsFor = (id, live) => (NEEDS[id]?.(live) ?? true) ? '' : id === 'tl-turret' ? S.waitsGunner : S.waitsRadar;
 /** The pages to step through: the ones the game can fill now, less those you hid. */
 export function pages(live, hidden = K?.hidden?.() || []) {
   const list = TELE_PAGES.filter(p => !hidden.includes(p.id) && !waitsFor(p.id, live));
@@ -53,10 +62,10 @@ const finite = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <
 const pct = v => (finite(v) ? Math.max(0, Math.min(100, Math.floor(v * 100 + 1e-6))) : null);
 const ANN = ['pwr', 'wpn', 'thr', 'shld', 'cool', 'qdrv', 'radr', 'prox', 'hit', 'misl'];
 /** The warning lights in words: the game's own short codes would truncate them. */
-const ANN_NAME = { pwr: 'Power', wpn: 'Weapons', thr: 'Thrusters', shld: 'Shields', cool: 'Coolers', qdrv: 'Quantum', radr: 'Radar', prox: 'Proximity', hit: 'Hit', misl: 'Missile' };
+const ANN_NAME = S.ann;
 const lampCls = s => (s === 1 ? 'n' : s === 2 ? 'o' : s === 3 || s === 4 ? 'm' : s === 5 || s === 6 ? 'x' : '');
 const flashing = s => s === 3 || s === 5;
-const DEP = { 1: 'Up', 2: 'Lowering', 3: 'Down', 4: 'Raising' };
+const DEP = { 1: S.dep.up, 2: S.dep.lowering, 3: S.dep.down, 4: S.dep.raising };
 // Down is green, moving is amber, up is dark: stowed gear is the normal state in flight.
 const depCls = v => (v === 3 ? 'on' : v === 1 ? '' : 'am');
 
@@ -90,8 +99,8 @@ const anyAnn = (ann, states) => !!ann && ANN.some(k => states.includes(ann[k]));
 
 // ---------- pager ----------
 function pager(id) {
-  const el = h(`<div class="pager tl-pager"><button class="pg prev" aria-label="Previous gauge page">${icon('left', 18)}</button>
-    <span data-tk="pg" data-page="${id}"></span><button class="pg next" aria-label="Next gauge page">${icon('right', 18)}</button></div>`);
+  const el = h(`<div class="pager tl-pager"><button class="pg prev" aria-label="${S.prevPage}">${icon('left', 18)}</button>
+    <span data-tk="pg" data-page="${id}"></span><button class="pg next" aria-label="${S.nextPage}">${icon('right', 18)}</button></div>`);
   for (const [sel, dir] of [['.prev', -1], ['.next', 1]]) {
     const b = el.querySelector(sel);
     pressable(b, { up: () => K.go(step(id, dir)) });
@@ -152,11 +161,11 @@ export function scene(id) {
   if (id === 'tl-ship') {
     const host = h(`<div class="s3" data-tk="ship3d" style="left:24px;top:52px;width:1382px;height:632px">
       <div class="s3-msg"></div><div class="s3-l" data-tk="s3left"></div><div class="s3-name" data-tk="s3name"></div>
-      <div class="s3-hint"><span>↻</span>Drag to turn · pinch to zoom · double-tap to reset</div></div>`);
+      <div class="s3-hint"><span>↻</span>${S.s3Hint}</div></div>`);
     const keys = h('<div class="s3-r"></div>');
     keys.append(onOffKey(0, 0, 200, 104, 'Power'), onOffKey(0, 116, 200, 104, 'Thrusters'), onOffKey(0, 232, 200, 104, 'Lights'), keycap(0, 348, 200, 104, 'Landing gear', { fs: 13, is: 22 }));
     host.append(keys);
-    const side = plate(1818, 736, 'Paint & guns');
+    const side = plate(1818, 736, S.plate.paintGuns);
     const pl = slot(24, 44, 688, 236, 'paints', false), lo = slot(24, 292, 688, 392, 'loadout', false);
     pl.addEventListener('pointerup', e => {
       const b = e.target.closest('[data-paint]'), cls = K.tele()?.vehicle?.class_name;
@@ -168,40 +177,40 @@ export function scene(id) {
   }
   if (id === 'tl-instruments') return [
     add(head(382, 900, id), ...split(24, 52, 852, 632, 'air')),
-    add(plate(1288, 600, 'Energy'), slot(24, 44, 552, 470, 'energy'), slot(24, 526, 552, 160, 'modes', false)),
-    add(plate(1894, 660, 'Caution'), ackable(slot(24, 44, 612, 260, 'caution', false)), slot(24, 316, 612, 368, 'sh-hull')),
+    add(plate(1288, 600, S.plate.energy), slot(24, 44, 552, 470, 'energy'), slot(24, 526, 552, 160, 'modes', false)),
+    add(plate(1894, 660, S.plate.caution), ackable(slot(24, 44, 612, 260, 'caution', false)), slot(24, 316, 612, 368, 'sh-hull')),
   ];
   if (id === 'tl-approach') return [
     add(head(382, 1100, id), slot(24, 52, 1052, 632, 'approach')),
-    add(plate(1488, 520, 'Touchdown'), slot(24, 44, 472, 640, 'touchdown', false)),
-    add(plate(2014, 540, 'Sink rate'), slot(24, 44, 492, 640, 'sink')),
+    add(plate(1488, 520, S.plate.touchdown), slot(24, 44, 472, 640, 'touchdown', false)),
+    add(plate(2014, 540, S.plate.sinkRate), slot(24, 44, 492, 640, 'sink')),
   ];
   if (id === 'tl-systems') return [
     add(head(382, 860, id), slot(24, 52, 812, 632, 'bus', false)),
-    add(plate(1248, 620, 'Flight control'), slot(24, 44, 572, 640, 'ifcs', false)),
-    add(plate(1874, 680, 'Weapons'), slot(24, 44, 632, 640, 'weapons', false)),
+    add(plate(1248, 620, S.plate.flightControl), slot(24, 44, 572, 640, 'ifcs', false)),
+    add(plate(1874, 680, S.plate.weapons), slot(24, 44, 632, 640, 'weapons', false)),
   ];
   if (id === 'tl-combat') return [
     add(head(382, 760, id), slot(24, 52, 712, 632, 'threat', false)),
-    add(plate(1148, 700, 'Defence'), slot(24, 44, 652, 400, 'defence'), bigCount(keycap(24, 466, 314, 220, 'Decoy', { fs: 16, is: 30 })), bigCount(keycap(362, 466, 314, 220, 'Noise', { fs: 16, is: 30 }))),
-    add(plate(1854, 700, 'Guns'), slot(24, 44, 652, 640, 'guns')),
+    add(plate(1148, 700, S.plate.defence), slot(24, 44, 652, 400, 'defence'), bigCount(keycap(24, 466, 314, 220, 'Decoy', { fs: 16, is: 30 })), bigCount(keycap(362, 466, 314, 220, 'Noise', { fs: 16, is: 30 }))),
+    add(plate(1854, 700, S.plate.guns), slot(24, 44, 652, 640, 'guns')),
   ];
   if (id === 'tl-suit') return [
     add(head(382, 900, id), ...split(24, 52, 852, 632, 'vitals')),
-    add(plate(1288, 600, 'Environment'), slot(24, 44, 552, 470, 'env'), slot(24, 530, 552, 150, 'breath', false)),
-    add(plate(1894, 660, 'Wallet'), slot(24, 44, 612, 260, 'wallet'), slot(24, 330, 612, 354, 'where', false)),
+    add(plate(1288, 600, S.plate.environment), slot(24, 44, 552, 470, 'env'), slot(24, 530, 552, 150, 'breath', false)),
+    add(plate(1894, 660, S.plate.wallet), slot(24, 44, 612, 260, 'wallet'), slot(24, 330, 612, 354, 'where', false)),
   ];
   if (id === 'tl-quantum') return [
     add(head(382, 900, id), slot(24, 52, 852, 400, 'qmode', false), keycap(24, 470, 414, 214, 'NAV / SCM', { fs: 16, is: 30 }), keycap(462, 470, 414, 214, 'Quantum', { fs: 16, is: 30 })),
-    add(plate(1288, 600, 'Fuel'), slot(24, 44, 552, 640, 'fuel')),
-    add(plate(1894, 660, 'Heading'), slot(24, 44, 612, 640, 'nav')),
+    add(plate(1288, 600, S.plate.fuel), slot(24, 44, 552, 640, 'fuel')),
+    add(plate(1894, 660, S.plate.heading), slot(24, 44, 612, 640, 'nav')),
   ];
   if (id === 'tl-turret') return [
     add(head(382, 760, id), slot(24, 52, 712, 300, 'seat', false),
       keycap(24, 366, 344, 152, 'Gyro mode', { fs: 15, is: 26 }), keycap(392, 366, 344, 152, 'Mouse mode', { fs: 15, is: 26 }),
       keycap(24, 532, 344, 152, 'Recenter turret', { fs: 15, is: 26 }), keycap(392, 532, 344, 152, 'Change position', { fs: 15, is: 26 })),
-    add(plate(1148, 700, 'Defence'), slot(24, 44, 652, 400, 'defence'), slot(24, 460, 652, 224, 'gunsmini', false)),
-    add(plate(1854, 700, 'Remote turrets'), keycap(24, 44, 314, 200, 'Previous turret', { fs: 15, is: 28 }), keycap(362, 44, 314, 200, 'Next turret', { fs: 15, is: 28 }),
+    add(plate(1148, 700, S.plate.defence), slot(24, 44, 652, 400, 'defence'), slot(24, 460, 652, 224, 'gunsmini', false)),
+    add(plate(1854, 700, S.plate.remoteTurrets), keycap(24, 44, 314, 200, 'Previous turret', { fs: 15, is: 28 }), keycap(362, 44, 314, 200, 'Next turret', { fs: 15, is: 28 }),
       keycap(24, 262, 652, 170, 'Exit turret', { fs: 15, is: 28 }), slot(24, 452, 652, 232, 'tlamp', false)),
   ];
   return [];
@@ -209,26 +218,26 @@ export function scene(id) {
 
 // ---------- painting ----------
 const lamp = (st, n, txt = '') => `<b class="${st}"><i></i>${n}${txt ? `<em>${esc(txt)}</em>` : ''}</b>`;
-const NOT = (w, ht, what = 'Not sent') => G.svg(w, ht, T(w / 2, ht / 2, 15, what.toUpperCase(), { c: C.dim, ls: 3 }));
+const NOT = (w, ht, what = S.notSent) => G.svg(w, ht, T(w / 2, ht / 2, 15, what.toUpperCase(), { c: C.dim, ls: 3 }));
 
 const AIR = {
   hdg: d => G.heading(150, 18, 552, 64, d.hdg),
-  spd: d => G.tape(26, 124, 160, 470, d.speed, { title: 'SPEED', unit: 'M/S', ppu: 4, minor: 5, major: 25, min: 0, c: C.cyan, fmt: v => Math.round(v), side: 'left' }),
-  ralt: d => G.tape(666, 124, 160, 470, d.ralt, { title: 'RADAR ALTITUDE', unit: 'METRES', ppu: 9, minor: 1, major: 5, c: C.ok, fmt: v => (v < 100 ? v.toFixed(1) : Math.round(v)), side: 'right', ground: true }),
-  vsi: d => (d.vsi == null ? T(426, 368, 15, 'VERTICAL SPEED · NOT SENT', { c: C.dim, ls: 3 }) : G.vsi(426, 368, 200, d.vsi)),
+  spd: d => G.tape(26, 124, 160, 470, d.speed, { title: S.g.speed, unit: S.g.ms, ppu: 4, minor: 5, major: 25, min: 0, c: C.cyan, fmt: v => Math.round(v), side: 'left' }),
+  ralt: d => G.tape(666, 124, 160, 470, d.ralt, { title: S.g.radarAlt, unit: S.g.metres, ppu: 9, minor: 1, major: 5, c: C.ok, fmt: v => (v < 100 ? v.toFixed(1) : Math.round(v)), side: 'right', ground: true }),
+  vsi: d => (d.vsi == null ? T(426, 368, 15, S.g.vsiNotSent, { c: C.dim, ls: 3 }) : G.vsi(426, 368, 200, d.vsi)),
 };
 function energy(d) {
   const b = d.boost;
   return G.svg(552, 470,
-    (b ? G.ring(146, 150, 108, pct(b.reserves) ?? 0, { title: 'BOOST', c: b.critical ? C.red : C.amber, halo: b.engaged, glow: true, sub: b.engaged ? '▲ ENGAGED' : '', fs: 44 }) : T(146, 150, 14, 'BOOST · NOT SENT', { c: C.dim, ls: 3 })) +
+    (b ? G.ring(146, 150, 108, pct(b.reserves) ?? 0, { title: S.g.boost, c: b.critical ? C.red : C.amber, halo: b.engaged, glow: true, sub: b.engaged ? S.g.engaged : '', fs: 44 }) : T(146, 150, 14, S.g.boostNotSent, { c: C.dim, ls: 3 })) +
     G.gmeter(406, 150, 108, d.g) +
-    G.hbar(30, 382, 492, 46, d.h2 == null ? null : pct(d.h2), { title: 'HYDROGEN FUEL', c: C.cyan, n: 26 }));
+    G.hbar(30, 382, 492, 46, d.h2 == null ? null : pct(d.h2), { title: S.g.hydrogen, c: C.cyan, n: 26 }));
 }
 function modes(d) {
   const m = (on, n) => lamp(on ? 'on' : '', n);
-  const na = n => lamp('na', n, 'Not sent');
-  return `<div class="tl-lamps">${d.mode == null ? na('Mode') : m(d.mode === 2, 'SCM') + m(d.mode === 1, 'NAV') + lamp(d.spooled ? 'on' : 'am', d.spooled ? 'Spooled' : 'Spooling')}</div>
-    <div class="tl-lamps">${d.landed == null ? na('Landed') : m(d.landed, d.landed ? 'Landed' : 'Flying')}${d.gear == null ? na('Gear') : lamp(depCls(d.gear), 'Gear ' + DEP[d.gear])}</div>`;
+  const na = n => lamp('na', n, S.notSent);
+  return `<div class="tl-lamps">${d.mode == null ? na(S.mode) : m(d.mode === 2, S.scm) + m(d.mode === 1, S.nav) + lamp(d.spooled ? 'on' : 'am', d.spooled ? S.spooled : S.spooling)}</div>
+    <div class="tl-lamps">${d.landed == null ? na(S.landed) : m(d.landed, d.landed ? S.landed : S.flying)}${d.gear == null ? na(S.gear) : lamp(depCls(d.gear), S.gearDep[d.gear])}</div>`;
 }
 // Acknowledged warnings stay lit but stop calling for attention until a new one comes on.
 let acked = '';
@@ -237,10 +246,10 @@ function caution(d) {
   const key = a ? ANN.map(k => a[k]).join() : '';
   const minor = anyAnn(a, [3, 4]), major = anyAnn(a, [5, 6]);
   const quiet = key === acked;
-  return `<div class="tl-mc"><b class="${minor ? 'cau' : ''} ${minor && !quiet ? 'fl' : ''}" data-ack>Master caution<small>${minor ? 'Tap to acknowledge' : 'All clear'}</small></b><b class="${major ? 'war' : ''} ${major && !quiet ? 'fl' : ''}" data-ack>Master warning<small>${major ? 'Tap to acknowledge' : 'All clear'}</small></b></div>
+  return `<div class="tl-mc"><b class="${minor ? 'cau' : ''} ${minor && !quiet ? 'fl' : ''}" data-ack>${S.masterCaution}<small>${minor ? S.tapAck : S.allClear}</small></b><b class="${major ? 'war' : ''} ${major && !quiet ? 'fl' : ''}" data-ack>${S.masterWarning}<small>${major ? S.tapAck : S.allClear}</small></b></div>
     <div class="tl-ann">${ANN.map(k => `<b class="${a ? lampCls(a[k]) : ''} ${a && flashing(a[k]) ? 'fl' : ''}">${ANN_NAME[k]}</b>`).join('')}</div>`;
 }
-const secs = n => `${n} second${n === 1 ? '' : 's'}`;
+const secs = n => (n === 1 ? FT.sec : FT.secs)({ n });
 /**
  * Two lines under the shields gauge (how fast they move, and when they'd be empty or full at that
  * rate) and under the hull (the last hit), from the game's own readings. Nothing until there are
@@ -253,19 +262,19 @@ function trendLines(which, level, x, y) {
   if (which === 'hu') {
     if (trend.hit == null) return '';
     const ago = Math.round((now - trend.hit) / 1000), lost = Math.max(1, Math.round(trend.lost * 100));
-    return T(x, y, 15, `LAST HIT ${secs(ago).toUpperCase()} AGO`, { c: ago < 10 ? C.amber : C.muted, ls: 2.4 }) + T(x, y + 26, 12, `HULL LOST ${lost} %`, { c: C.paint, ls: 2.4 });
+    return T(x, y, 15, FT.lastHit({ ago: secs(ago) }), { c: ago < 10 ? C.amber : C.muted, ls: 2.4 }) + T(x, y + 26, 12, FT.hullLost({ n: lost }), { c: C.paint, ls: 2.4 });
   }
   const r = rateOf(trend.sh);
   if (r == null) return '';
-  const per = Math.abs(r * 100), rate = `${per < 10 ? per.toFixed(1) : Math.round(per)} % A SECOND`;
-  if (r < -0.002) return T(x, y, 15, '▼ ' + rate, { c: C.amber, ls: 2.4 }) + T(x, y + 26, 12, `EMPTY IN ABOUT ${secs(Math.max(1, Math.round(level / -r))).toUpperCase()}`, { c: C.paint, ls: 2.4 });
-  if (r > 0.002) return T(x, y, 15, '▲ ' + rate, { c: C.ok, ls: 2.4 }) + (level < 0.995 ? T(x, y + 26, 12, `FULL IN ABOUT ${secs(Math.max(1, Math.round((1 - level) / r))).toUpperCase()}`, { c: C.paint, ls: 2.4 }) : '');
-  return T(x, y, 15, 'STEADY', { c: C.muted, ls: 2.4 });
+  const per = Math.abs(r * 100), rate = FT.rate({ n: per < 10 ? per.toFixed(1) : Math.round(per) });
+  if (r < -0.002) return T(x, y, 15, '▼ ' + rate, { c: C.amber, ls: 2.4 }) + T(x, y + 26, 12, FT.emptyIn({ time: secs(Math.max(1, Math.round(level / -r))) }), { c: C.paint, ls: 2.4 });
+  if (r > 0.002) return T(x, y, 15, '▲ ' + rate, { c: C.ok, ls: 2.4 }) + (level < 0.995 ? T(x, y + 26, 12, FT.fullIn({ time: secs(Math.max(1, Math.round((1 - level) / r))) }), { c: C.paint, ls: 2.4 }) : '');
+  return T(x, y, 15, S.steady, { c: C.muted, ls: 2.4 });
 }
 function shHull(d) {
   const sh = pct(d.shields), hu = pct(d.hull);
-  return G.svg(612, 368, (sh == null ? T(160, 200, 14, 'SHIELDS · NOT SENT', { c: C.dim, ls: 2 }) : G.semi(160, 210, 120, sh, { title: 'SHIELDS', c: C.cyan }))
-    + (hu == null ? T(452, 200, 14, 'HULL · NOT SENT', { c: C.dim, ls: 2 }) : G.semi(452, 210, 120, hu, { title: 'HULL', c: hu < 25 ? C.red : hu < 50 ? C.amber : C.ok }))
+  return G.svg(612, 368, (sh == null ? T(160, 200, 14, S.g.shieldsNotSent, { c: C.dim, ls: 2 }) : G.semi(160, 210, 120, sh, { title: S.g.shields, c: C.cyan }))
+    + (hu == null ? T(452, 200, 14, S.g.hullNotSent, { c: C.dim, ls: 2 }) : G.semi(452, 210, 120, hu, { title: S.g.hull, c: hu < 25 ? C.red : hu < 50 ? C.amber : C.ok }))
     + trendLines('sh', d.shields, 160, 270) + trendLines('hu', d.hull, 452, 270));
 }
 
@@ -273,20 +282,20 @@ function approach(d) {
   const W = 1052, H = 632, gy = 552, top = 70, lg = a => gy - Math.log10(1 + Math.max(0, a)) / Math.log10(1001) * (gy - top);
   let s = `<rect width="${W}" height="${gy}" fill="#08202d" opacity=".6"/><rect y="${gy}" width="${W}" height="${H - gy}" fill="url(#gx-hatch)"/><line x1="0" x2="${W}" y1="${gy}" y2="${gy}" stroke="${C.amber}" stroke-width="3"/>`;
   for (const a of [0, 5, 10, 25, 50, 100, 250, 500, 1000]) { const y = lg(a); s += `<line x1="70" x2="${W - 20}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".05"/><line x1="58" x2="76" y1="${y}" y2="${y}" stroke="${C.paint}" stroke-width="2"/>` + mono(50, y, 15, a, { c: C.muted, a: 'end' }); }
-  s += T(40, 40, 12, 'RADAR ALTITUDE · METRES', { c: C.muted, ls: 2, a: 'start' });
+  s += T(40, 40, 12, S.g.raltMetres, { c: C.muted, ls: 2, a: 'start' });
   const mx = 260;
-  if (d.ralt == null) return G.svg(W, H, s + T(W / 2, 300, 18, d.v ? 'NO RADAR ALTITUDE READING' : 'NOT IN A SHIP', { c: C.dim, ls: 4 }));
+  if (d.ralt == null) return G.svg(W, H, s + T(W / 2, 300, 18, d.v ? S.g.noRalt : S.g.notInShip, { c: C.dim, ls: 4 }));
   const my = d.landed ? gy - 14 : lg(d.ralt);
-  if (d.landed) s += `<g transform="translate(${W / 2} 250)">${T(0, 0, 46, 'TOUCHDOWN', { c: C.ok, ls: 10 })}${T(0, 50, 14, 'THE GAME REPORTS LANDED', { c: C.ok, ls: 4, op: 0.8 })}</g>`;
+  if (d.landed) s += `<g transform="translate(${W / 2} 250)">${T(0, 0, 46, S.g.touchdown, { c: C.ok, ls: 10 })}${T(0, 50, 14, S.g.reportsLanded, { c: C.ok, ls: 4, op: 0.8 })}</g>`;
   else if (d.vsi != null && d.speed != null && d.vsi < -0.5 && d.speed > Math.abs(d.vsi)) {
     const hs = Math.sqrt(d.speed ** 2 - d.vsi ** 2), ang = Math.atan2(-d.vsi, hs), t = d.ralt / -d.vsi, dist = hs * t;
     const tx = mx + Math.min(t * 130, W - mx - 120);
     s += `<line x1="${mx}" y1="${my}" x2="${tx}" y2="${gy}" stroke="${C.cyan}" stroke-width="3" stroke-dasharray="10 8" filter="url(#gx-gl)"/><circle cx="${tx}" cy="${gy}" r="9" fill="none" stroke="${C.cyan}" stroke-width="3"/>`
-      + T(tx, gy + 30, 12, 'GROUND AT THIS RATE', { c: C.cyan, ls: 2 });
+      + T(tx, gy + 30, 12, S.g.groundAt, { c: C.cyan, ls: 2 });
     s += `<g transform="translate(${W - 330} 70)"><rect width="300" height="280" rx="10" fill="#02080cdd" stroke="#ffffff18"/>`
-      + T(24, 34, 12, 'DESCENT ANGLE', { c: C.muted, ls: 3, a: 'start' }) + mono(24, 76, 40, (ang * 180 / Math.PI).toFixed(1) + '°', { c: C.cyan, a: 'start' })
-      + T(24, 124, 12, 'TIME TO GROUND', { c: C.muted, ls: 3, a: 'start' }) + mono(24, 166, 40, t.toFixed(1) + `<tspan font-size="18" fill="${C.muted}"> s</tspan>`, { c: C.amber, a: 'start' })
-      + T(24, 214, 12, 'GROUND COVERED', { c: C.muted, ls: 3, a: 'start' }) + mono(24, 252, 32, Math.round(dist) + `<tspan font-size="16" fill="${C.muted}"> m</tspan>`, { c: C.ink, a: 'start' }) + '</g>';
+      + T(24, 34, 12, S.g.descentAngle, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 76, 40, (ang * 180 / Math.PI).toFixed(1) + '°', { c: C.cyan, a: 'start' })
+      + T(24, 124, 12, S.g.timeToGround, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 166, 40, t.toFixed(1) + `<tspan font-size="18" fill="${C.muted}"> s</tspan>`, { c: C.amber, a: 'start' })
+      + T(24, 214, 12, S.g.groundCovered, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 252, 32, Math.round(dist) + `<tspan font-size="16" fill="${C.muted}"> m</tspan>`, { c: C.ink, a: 'start' }) + '</g>';
   }
   s += `<g filter="url(#gx-gl)"><circle cx="${mx}" cy="${my}" r="16" fill="none" stroke="${C.ink}" stroke-width="3"/><path d="M${mx - 36} ${my}h20M${mx + 16} ${my}h20M${mx} ${my - 16}v-14" stroke="${C.ink}" stroke-width="3"/></g>`;
   s += `<rect x="${mx - 60}" y="${my - 76}" width="120" height="40" rx="6" fill="#02080c" stroke="${C.ok}" stroke-width="2"/>` + mono(mx, my - 56, 24, d.ralt < 100 ? d.ralt.toFixed(1) + `<tspan font-size="13" fill="${C.muted}"> m</tspan>` : Math.round(d.ralt), { c: C.ok });
@@ -300,8 +309,8 @@ function touchdown(d) {
   // Decoupled comes as coupled neither offered nor active (5.0, checked in game): any coupled
   // that is sent and not active is decoupled. Not sent at all: unknown.
   const coupled = s?.ifcs_coupled ? !!(s.ifcs_coupled.enabled && s.ifcs_coupled.active) : null;
-  const rows = [['Gear', dep(d.gear)], ['VTOL', dep(d.vtol)], ['Lights', yes(d.v ? !!d.v.lights_enabled : null, 'On', 'Off')], ['Proximity assist', yes(prox, 'Active', 'Standby')], ['Flight', yes(coupled, 'Coupled', 'Decoupled')], ['State', d.landed == null ? ['na', '—'] : [d.landed ? 'on' : '', d.landed ? 'Landed' : 'Flying']]];
-  return `<div class="cap-t">Touchdown check · live from the game</div><div class="tl-check">${rows.map(([n, [c, t]]) => `<b class="${c}"><span><i></i>${n}</span><em>${t}</em></b>`).join('')}</div>`;
+  const rows = [[S.gear, dep(d.gear)], [S.vtol, dep(d.vtol)], [S.lights, yes(d.v ? !!d.v.lights_enabled : null, S.on, S.off)], [S.proximityAssist, yes(prox, S.active, S.standby)], [S.flight, yes(coupled, S.coupled, S.decoupled)], [S.state, d.landed == null ? ['na', '—'] : [d.landed ? 'on' : '', d.landed ? S.landed : S.flying]]];
+  return `<div class="cap-t">${S.touchdownCheck}</div><div class="tl-check">${rows.map(([n, [c, t]]) => `<b class="${c}"><span><i></i>${n}</span><em>${t}</em></b>`).join('')}</div>`;
 }
 function sink(d) {
   const v = d.vsi;
@@ -310,40 +319,40 @@ function sink(d) {
   return G.svg(492, 640, `<rect x="186" y="${cy - 270}" width="120" height="540" rx="10" fill="#071119" stroke="#ffffff14"/>`
     + [-20, -10, -5, 0, 5, 10, 20].map(t => `<line x1="306" x2="326" y1="${cy - t * sc}" y2="${cy - t * sc}" stroke="${C.paint}" stroke-width="2"/>` + mono(336, cy - t * sc, 15, t > 0 ? '+' + t : t, { c: C.muted, a: 'start' })).join('')
     + `<rect x="196" y="${Math.min(cy, cy - vv * sc)}" width="100" height="${Math.abs(vv * sc) || 2}" fill="${col}" filter="url(#gx-gl)"/>`
-    + T(246, 30, 12, 'SINK RATE · METRES A SECOND', { c: C.muted, ls: 3 }) + mono(100, cy, 40, Math.abs(v) < 0.5 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1), { c: v < -0.5 ? C.amber : C.ink })
-    + T(100, cy + 40, 12, v < -0.5 ? 'DESCENDING' : v > 0.5 ? 'CLIMBING' : 'LEVEL', { c: C.muted, ls: 3 }));
+    + T(246, 30, 12, S.g.sinkRate, { c: C.muted, ls: 3 }) + mono(100, cy, 40, Math.abs(v) < 0.5 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1), { c: v < -0.5 ? C.amber : C.ink })
+    + T(100, cy + 40, 12, v < -0.5 ? S.g.descending : v > 0.5 ? S.g.climbing : S.g.level, { c: C.muted, ls: 3 }));
 }
 
-const POWER = [['Engines', 'engines'], ['Weapons', 'weapons'], ['Shield<br>generators', 'shield_generators'], ['Shield<br>emitters', 'shield_emitters'],
-  ['Coolers', 'coolers'], ['Life<br>support', 'life_support'], ['Sensors', 'sensors'], ['Gravity<br>generators', 'gravity_generators']];
+const POWER = ['engines', 'weapons', 'shield_generators', 'shield_emitters', 'coolers', 'life_support', 'sensors', 'gravity_generators'].map(k => [S.bus[k], k]);
 function bus(d) {
   const p = d.v?.power;
-  if (!p) return `<div class="tl-empty">${NOT(812, 632, d.v ? 'Power · not sent' : 'Not in a ship')}</div>`;
+  if (!p) return `<div class="tl-empty">${NOT(812, 632, d.v ? S.powerNotSent : S.notInShip)}</div>`;
   const plant = !!p.powerplants, xs = [300, 450, 600, 750], top = 92, bot = 470, busY = 330, bw = 136, bh = 96;
   let lines = `<rect width="812" height="632" rx="10" fill="#050a0e"/><path d="M216 ${busY}H${xs[3] + 20}" stroke="${plant ? C.ok : '#1c262e'}" stroke-width="6" ${plant ? 'filter="url(#gx-gl)"' : ''}/>`;
   POWER.forEach(([, k], i) => {
     const x = xs[i % 4], on = plant && !!p[k];
     lines += `<path d="M${x} ${busY}V${i < 4 ? top + bh : bot}" stroke="${on ? C.ok : '#1c262e'}" stroke-width="${on ? 4 : 3}" ${on ? 'filter="url(#gx-gl)"' : 'stroke-dasharray="6 6"'}/><circle cx="${x}" cy="${busY}" r="7" fill="${plant ? C.ok : '#1c262e'}"/>`;
   });
-  lines += T(406, 600, 12, 'ON / OFF AS THE GAME REPORTS · NO POWER LEVELS IN THE STREAM', { c: C.dim, ls: 1.6 }) + T(750, 584, 10, 'OFF, OR NONE FITTED', { c: C.dim, ls: 1.2 });
-  const brk = POWER.map(([n, k], i) => `<b class="brk ${p[k] ? 'on' : 'off'}" style="left:${xs[i % 4] - bw / 2}px;top:${i < 4 ? top : bot}px;width:${bw}px;height:${bh}px"><i></i>${n}<em>${p[k] ? 'On' : 'Off'}</em></b>`).join('');
-  return `<div class="tl-bus">${G.svg(812, 632, lines)}<b class="brk src2 ${plant ? 'on' : 'off'}" style="left:24px;top:${busY - 55}px"><i></i>Power plant<em>${plant ? 'On' : 'Off'}</em></b>${brk}</div>`;
+  lines += T(406, 600, 12, S.g.busNote, { c: C.dim, ls: 1.6 }) + T(750, 584, 10, S.g.offOrNone, { c: C.dim, ls: 1.2 });
+  const brk = POWER.map(([n, k], i) => `<b class="brk ${p[k] ? 'on' : 'off'}" style="left:${xs[i % 4] - bw / 2}px;top:${i < 4 ? top : bot}px;width:${bw}px;height:${bh}px"><i></i>${n}<em>${p[k] ? S.on : S.off}</em></b>`).join('');
+  return `<div class="tl-bus">${G.svg(812, 632, lines)}<b class="brk src2 ${plant ? 'on' : 'off'}" style="left:24px;top:${busY - 55}px"><i></i>${S.powerPlant}<em>${plant ? S.on : S.off}</em></b>${brk}</div>`;
 }
 function ifcs(d) {
   const v = d.v, s = v?.flight?.settings;
-  if (!s) return NOT(572, 640, v ? 'Flight control · not sent' : 'Not in a ship');
+  if (!s) return NOT(572, 640, v ? S.ifcsNotSent : S.notInShip);
   const av = a => (!a?.enabled ? 'na' : a.active ? 'on' : 'off');
-  const cell = (n, st, txt) => `<b class="${st}">${n}<em>${txt || (st === 'on' ? 'On' : st === 'off' ? 'Off' : 'Unavailable')}</em></b>`;
+  // Cruise off comes as an empty value (4.10 and 5.0 alike), so sent but not active is off.
+  const cell = (n, st, txt) => `<b class="${st}">${n}<em>${txt || (st === 'on' ? S.on : st === 'off' ? S.off : S.unavailable)}</em></b>`;
   const mode = d.mode;
   const hud = mode === 1 || mode === 2 ? ((mode === 1 ? s.advanced_hud_enabled_nav : s.advanced_hud_enabled_scm) ? 'on' : 'off') : 'na';
   return `<div class="tl-ifcs">${[
-    cell('Coupled', s.ifcs_coupled ? (s.ifcs_coupled.enabled && s.ifcs_coupled.active ? 'on' : 'off') : 'na'), cell('Speed<br>limiter', av(s.ifcs_speed_limiter)), cell('Cruise', av(s.ifcs_cruise_mode)),
-    cell('ESP', av(s.ifcs_esp)), cell('G-safe', av(s.ifcs_g_safe)), cell('Proximity<br>assist', av(s.ifcs_proximity_assist)),
-    cell('Stability', av(s.ifcs_stability)), cell('Gravity<br>compensation', av(s.ifcs_gravity_compensation)), cell('Wind<br>compensation', av(s.ifcs_wind_compensation)),
-    cell('Advanced<br>HUD', hud, hud === 'na' ? '—' : ''), cell('Light<br>amplification', s.flight_light_amplification ? 'on' : 'off'), cell('Lights', v.lights_enabled ? 'on' : 'off'),
+    cell(S.ifcs.coupled, s.ifcs_coupled ? (s.ifcs_coupled.enabled && s.ifcs_coupled.active ? 'on' : 'off') : 'na'), cell(S.ifcs.limiter, av(s.ifcs_speed_limiter)), cell(S.ifcs.cruise, s.ifcs_cruise_mode ? (s.ifcs_cruise_mode.active ? 'on' : 'off') : 'na'),
+    cell(S.ifcs.esp, av(s.ifcs_esp)), cell(S.ifcs.gSafe, av(s.ifcs_g_safe)), cell(S.ifcs.proximity, av(s.ifcs_proximity_assist)),
+    cell(S.ifcs.stability, av(s.ifcs_stability)), cell(S.ifcs.gravity, av(s.ifcs_gravity_compensation)), cell(S.ifcs.wind, av(s.ifcs_wind_compensation)),
+    cell(S.ifcs.hud, hud, hud === 'na' ? '—' : ''), cell(S.ifcs.lightAmp, s.flight_light_amplification ? 'on' : 'off'), cell(S.lights, v.lights_enabled ? 'on' : 'off'),
   ].join('')}</div>
-  <div class="cap-t">Deploy</div><div class="tl-lamps">${d.gear == null ? lamp('na', 'Gear', '—') : lamp(depCls(d.gear), 'Gear ' + DEP[d.gear])}${d.vtol == null ? lamp('na', 'VTOL', '—') : lamp(depCls(d.vtol), 'VTOL ' + DEP[d.vtol])}${d.landed == null ? lamp('na', 'State', '—') : lamp(d.landed ? 'on' : '', d.landed ? 'Landed' : 'Flying')}</div>
-  <div class="cap-t">Master mode</div><div class="tl-lamps">${mode == null ? lamp('na', 'Mode', 'Not sent') : lamp(mode === 1 ? 'on' : '', 'NAV') + lamp(mode === 2 ? 'on' : '', 'SCM') + lamp(d.spooled ? 'on' : 'am', d.spooled ? 'Spooled' : 'Spooling')}</div>`;
+  <div class="cap-t">${S.deploy}</div><div class="tl-lamps">${d.gear == null ? lamp('na', S.gear, '—') : lamp(depCls(d.gear), S.gearDep[d.gear])}${d.vtol == null ? lamp('na', S.vtol, '—') : lamp(depCls(d.vtol), S.vtolDep[d.vtol])}${d.landed == null ? lamp('na', S.state, '—') : lamp(d.landed ? 'on' : '', d.landed ? S.landed : S.flying)}</div>
+  <div class="cap-t">${S.masterMode}</div><div class="tl-lamps">${mode == null ? lamp('na', S.mode, S.notSent) : lamp(mode === 1 ? 'on' : '', S.nav) + lamp(mode === 2 ? 'on' : '', S.scm) + lamp(d.spooled ? 'on' : 'am', d.spooled ? S.spooled : S.spooling)}</div>`;
 }
 // The game sends what's left but no capacity: bars are out of the most seen on this ship.
 const mostSeen = new Map();
@@ -354,8 +363,8 @@ function seen(cls, type, n) {
 }
 function weapons(live) {
   const w = live?.weapons, cls = live?.vehicle?.class_name || '';
-  if (!w) return NOT(632, 640, 'Weapons · not sent');
-  const guns = (w.weapons || []).map((g, i) => `<b><span class="gs">${i + 1}</span>Gun ${i + 1}<span class="gl"><i class="${g.is_powered ? 'on' : ''}"></i>Power <i class="${g.ready_to_fire ? 'on' : ''}"></i>Ready</span></b>`).join('');
+  if (!w) return NOT(632, 640, S.weaponsNotSent);
+  const guns = (w.weapons || []).map((g, i) => `<b><span class="gs">${i + 1}</span>${FT.gunN({ n: i + 1 })}<span class="gl"><i class="${g.is_powered ? 'on' : ''}"></i>${S.power} <i class="${g.ready_to_fire ? 'on' : ''}"></i>${S.ready}</span></b>`).join('');
   const cm = Object.fromEntries((w.countermeasures || []).map(c => [c.type, c.amount]));
   const cmBox = (n, t) => {
     if (cm[t] == null) return `<div><span class="cap-t">${n}</span><div class="n dim">—</div></div>`;
@@ -363,52 +372,52 @@ function weapons(live) {
     return `<div><span class="cap-t">${n}</span><div class="n">${cm[t]}</div><div class="bar">${Array.from({ length: 24 }, (_, i) => `<i class="${i < lit ? 'l' : ''}"></i>`).join('')}</div></div>`;
   };
   const st = w.settings || {};
-  return `<div class="tl-guns">${guns || '<b class="na">No guns reported</b>'}</div>
-    <div class="tl-lamps">${lamp(st.gimbals_locked ? 'am' : 'on', st.gimbals_locked ? 'Gimbals locked' : 'Gimbals free')}${lamp(st.staggered_fire ? 'on' : '', st.staggered_fire ? 'Stagger on' : 'Stagger off')}</div>
-    <div class="cap-t">Countermeasures</div><div class="tl-cm">${cmBox('Decoys', 1)}${cmBox('Noise', 2)}</div>
-    <div class="tl-src">The game sends what's left but no capacity, so each bar is out of the most seen on this ship.</div>`;
+  return `<div class="tl-guns">${guns || `<b class="na">${S.noGuns}</b>`}</div>
+    <div class="tl-lamps">${lamp(st.gimbals_locked ? 'am' : 'on', st.gimbals_locked ? S.gimbalsLocked : S.gimbalsFree)}${lamp(st.staggered_fire ? 'on' : '', st.staggered_fire ? S.staggerOn : S.staggerOff)}</div>
+    <div class="cap-t">${S.countermeasures}</div><div class="tl-cm">${cmBox(S.decoys, 1)}${cmBox(S.noise, 2)}</div>
+    <div class="tl-src">${S.cmNote}</div>`;
 }
-const WORD = { 1: 'Nominal', 2: 'Off', 3: 'Minor', 4: 'Minor', 5: 'Major', 6: 'Major' };
+const WORD = { 1: S.word.nominal, 2: S.off, 3: S.word.minor, 4: S.word.minor, 5: S.word.major, 6: S.word.major };
 function threat(d) {
   const a = d.ann;
-  if (!a) return NOT(712, 632, d.v ? 'Warning lights · not sent' : 'Not in a ship');
+  if (!a) return NOT(712, 632, d.v ? S.lightsNotSent : S.notInShip);
   const big = (k, n) => `<b class="${lampCls(a[k])} ${flashing(a[k]) ? 'fl' : ''}">${n}<small>${WORD[a[k]] || '—'}</small></b>`;
-  return `<div class="tl-threat">${big('misl', 'Missile')}${big('hit', 'Hit')}</div>
+  return `<div class="tl-threat">${big('misl', S.ann.misl)}${big('hit', S.ann.hit)}</div>
     <div class="tl-ann four">${['radr', 'prox', 'shld', 'wpn'].map(k => `<b class="${lampCls(a[k])} ${flashing(a[k]) ? 'fl' : ''}">${ANN_NAME[k]}</b>`).join('')}</div>
-    <div class="tl-src">The game's own warning lights. Missile and Hit flash when the game flashes them.</div>`;
+    <div class="tl-src">${S.threatNote}</div>`;
 }
 function defence(d) {
   const sh = pct(d.shields), hu = pct(d.hull);
-  return G.svg(652, 400, (sh == null ? T(170, 190, 14, 'SHIELDS · NOT SENT', { c: C.dim, ls: 2 }) : G.ring(170, 190, 130, sh, { title: 'SHIELDS', c: C.cyan, glow: true, fs: 52 }))
-    + (hu == null ? T(482, 190, 14, 'HULL · NOT SENT', { c: C.dim, ls: 2 }) : G.ring(482, 190, 130, hu, { title: 'HULL', c: hu < 25 ? C.red : hu < 50 ? C.amber : C.ok, glow: true, fs: 52 }))
+  return G.svg(652, 400, (sh == null ? T(170, 190, 14, S.g.shieldsNotSent, { c: C.dim, ls: 2 }) : G.ring(170, 190, 130, sh, { title: S.g.shields, c: C.cyan, glow: true, fs: 52 }))
+    + (hu == null ? T(482, 190, 14, S.g.hullNotSent, { c: C.dim, ls: 2 }) : G.ring(482, 190, 130, hu, { title: S.g.hull, c: hu < 25 ? C.red : hu < 50 ? C.amber : C.ok, glow: true, fs: 52 }))
     + trendLines('sh', d.shields, 170, 352) + trendLines('hu', d.hull, 482, 352));
 }
 function guns(live) {
   const w = live?.weapons, list = w?.weapons || [];
-  if (!list.length) return NOT(652, 640, 'Guns · not sent');
+  if (!list.length) return NOT(652, 640, S.gunsNotSent);
   const ready = list.filter(g => g.is_powered && g.ready_to_fire).length, n = list.length, st = w.settings || {};
   const per = Math.min(150, 560 / n);
-  return G.svg(652, 640, G.ring(326, 220, 160, ready / n * 100, { title: 'GUNS READY', c: C.ok, glow: true, sw: 24, noNum: true }) + mono(326, 214, 90, `${ready}/${n}`, { c: C.ok })
-    + list.map((g, i) => `<g transform="translate(${326 + (i - (n - 1) / 2) * per - per / 2 + 6} 452)"><rect width="${per - 12}" height="70" rx="8" fill="#070b0e" stroke="#ffffff18"/><circle cx="24" cy="35" r="9" fill="${g.ready_to_fire && g.is_powered ? C.ok : '#333'}"/>${per > 110 ? T(per / 2 + 10, 35, 14, 'GUN ' + (i + 1), { c: C.paint, ls: 2 }) : mono(per / 2 + 6, 35, 16, i + 1, { c: C.paint })}</g>`).join('')
-    + `<g transform="translate(40 560)">${T(0, 20, 13, 'GIMBALS', { c: C.muted, ls: 3, a: 'start' })}${T(130, 20, 18, st.gimbals_locked ? 'LOCKED' : 'FREE', { c: C.amber, ls: 3, a: 'start' })}${T(330, 20, 13, 'STAGGER', { c: C.muted, ls: 3, a: 'start' })}${T(450, 20, 18, st.staggered_fire ? 'ON' : 'OFF', { c: C.paint, ls: 3, a: 'start' })}</g>`);
+  return G.svg(652, 640, G.ring(326, 220, 160, ready / n * 100, { title: S.g.gunsReady, c: C.ok, glow: true, sw: 24, noNum: true }) + mono(326, 214, 90, `${ready}/${n}`, { c: C.ok })
+    + list.map((g, i) => `<g transform="translate(${326 + (i - (n - 1) / 2) * per - per / 2 + 6} 452)"><rect width="${per - 12}" height="70" rx="8" fill="#070b0e" stroke="#ffffff18"/><circle cx="24" cy="35" r="9" fill="${g.ready_to_fire && g.is_powered ? C.ok : '#333'}"/>${per > 110 ? T(per / 2 + 10, 35, 14, FT.gunNCaps({ n: i + 1 }), { c: C.paint, ls: 2 }) : mono(per / 2 + 6, 35, 16, i + 1, { c: C.paint })}</g>`).join('')
+    + `<g transform="translate(40 560)">${T(0, 20, 13, S.g.gimbals, { c: C.muted, ls: 3, a: 'start' })}${T(130, 20, 18, st.gimbals_locked ? S.g.locked : S.g.free, { c: C.amber, ls: 3, a: 'start' })}${T(330, 20, 13, S.g.stagger, { c: C.muted, ls: 3, a: 'start' })}${T(450, 20, 18, st.staggered_fire ? S.g.on : S.g.off, { c: C.paint, ls: 3, a: 'start' })}</g>`);
 }
 
 const gp = g => (g && g.max > 0 && finite(g.current) ? Math.floor(Math.max(0, Math.min(1, g.current / g.max)) * 100 + 1e-6) : null);
 // Vitals step, not fade: light grey while fine, amber then red past the marks beside the scale.
 const STEP_C = { '': '#a9b4bf', caution: C.amber, warning: C.red };
 const vc = (k, p) => STEP_C[vitalStep(k, p)];
-const vring = (x, g, n, k) => (gp(g) == null ? T(x, 180, 14, n + ' · NOT SENT', { c: C.dim, ls: 2 }) : G.ring(x, 180, 112, gp(g), { title: n, c: vc(k, gp(g)), glow: true, marks: VITAL_STEPS[k] }));
+const vring = (x, g, n, k) => (gp(g) == null ? T(x, 180, 14, FT.notSentCaps({ what: n }), { c: C.dim, ls: 2 }) : G.ring(x, 180, 112, gp(g), { title: n, c: vc(k, gp(g)), glow: true, marks: VITAL_STEPS[k] }));
 const vbar = (y, g, n, k) => G.hbar(40, y, 772, 44, gp(g), { title: n, c: vc(k, gp(g)), n: 34, marks: VITAL_STEPS[k] });
 const VITALS = {
-  health: vt => vring(150, vt.health, 'HEALTH', 'health'),
-  oxygen: vt => vring(426, vt.oxygen, 'OXYGEN', 'oxygen'),
-  heart: vt => (vt.heart_rate > 0 ? G.dial(702, 180, 112, vt.heart_rate, { min: 40, max: 200, step: 40, c: '#e4ebf1', unit: 'BEATS A MINUTE', title: 'HEART RATE', fmt: x => Math.round(x) }) : T(702, 180, 14, 'HEART RATE · NOT SENT', { c: C.dim, ls: 2 })),
-  needs: vt => vbar(440, vt.hunger, 'HUNGER', 'hunger') + vbar(548, vt.thirst, 'THIRST', 'thirst'),
+  health: vt => vring(150, vt.health, S.g.health, 'health'),
+  oxygen: vt => vring(426, vt.oxygen, S.g.oxygen, 'oxygen'),
+  heart: vt => (vt.heart_rate > 0 ? G.dial(702, 180, 112, vt.heart_rate, { min: 40, max: 200, step: 40, c: '#e4ebf1', unit: S.g.beats, title: S.g.heart, fmt: x => Math.round(x) }) : T(702, 180, 14, S.g.heartNotSent, { c: C.dim, ls: 2 })),
+  needs: vt => vbar(440, vt.hunger, S.g.hunger, 'hunger') + vbar(548, vt.thirst, S.g.thirst, 'thirst'),
 };
 /** Each vital on its own part of the glass; the glass says so once when the game sends none. */
 function vitals(live, p) {
   const vt = live?.actor?.vitals;
-  if (!vt) return p === 'oxygen' ? cut('vitals', p, T(426, 316, 15, 'VITALS · NOT SENT', { c: C.dim, ls: 3 })) : '';
+  if (!vt) return p === 'oxygen' ? cut('vitals', p, T(426, 316, 15, S.g.vitalsNotSent, { c: C.dim, ls: 3 })) : '';
   return cut('vitals', p, VITALS[p](vt));
 }
 function env(live) {
@@ -416,25 +425,25 @@ function env(live) {
   if (!vt && !e) return NOT(552, 470);
   const body = vt?.body_temperature && finite(vt.body_temperature.current) ? vt.body_temperature.current : null;
   const out = e && finite(e.external_temperature) ? e.external_temperature : null;
-  return G.svg(552, 470, (body == null ? T(110, 240, 13, 'BODY · NOT SENT', { c: C.dim, ls: 2 }) : G.thermo(110, 120, 230, body, { min: 30, max: 42, step: 2, c: STEP_C[bodyStep(body)], title: 'BODY', dp: 1, marks: [...BODY_STEPS.cold, ...BODY_STEPS.hot] }))
-    + (out == null ? T(300, 240, 13, 'OUTSIDE · NOT SENT', { c: C.dim, ls: 2 }) : G.thermo(300, 120, 230, out, { min: -40, max: 60, step: 20, c: C.cyan, title: 'OUTSIDE', dp: 0 }))
-    + (vt && finite(vt.gravity) ? mono(470, 150, 40, vt.gravity.toFixed(2), { c: C.ink }) + T(470, 186, 12, 'GRAVITY · G', { c: C.muted, ls: 3 }) : ''));
+  return G.svg(552, 470, (body == null ? T(110, 240, 13, S.g.bodyNotSent, { c: C.dim, ls: 2 }) : G.thermo(110, 120, 230, body, { min: 30, max: 42, step: 2, c: STEP_C[bodyStep(body)], title: S.g.body, dp: 1, marks: [...BODY_STEPS.cold, ...BODY_STEPS.hot] }))
+    + (out == null ? T(300, 240, 13, S.g.outsideNotSent, { c: C.dim, ls: 2 }) : G.thermo(300, 120, 230, out, { min: -40, max: 60, step: 20, c: C.cyan, title: S.g.outside, dp: 0 }))
+    + (vt && finite(vt.gravity) ? mono(470, 150, 40, vt.gravity.toFixed(2), { c: C.ink }) + T(470, 186, 12, S.g.gravity, { c: C.muted, ls: 3 }) : ''));
 }
 function breath(live) {
   const e = live?.actor?.environment;
-  if (!e) return `<div class="tl-mc one"><b>Air outside<small>Not sent</small></b></div>`;
-  return `<div class="tl-mc one"><b class="${e.breathable_atmosphere ? 'calm' : 'war'}">${e.breathable_atmosphere ? 'Breathable air' : 'No breathable air'}<small>Outside your helmet</small></b></div>`;
+  if (!e) return `<div class="tl-mc one"><b>${S.airOutside}<small>${S.notSent}</small></b></div>`;
+  return `<div class="tl-mc one"><b class="${e.breathable_atmosphere ? 'calm' : 'war'}">${e.breathable_atmosphere ? S.breathable : S.notBreathable}<small>${S.outsideHelmet}</small></b></div>`;
 }
 function wallet(live) {
   const b = live?.actor?.state?.uec_balance;
-  return G.svg(612, 260, T(306, 60, 13, 'BALANCE', { c: C.muted, ls: 4 }) + (b == null ? T(306, 140, 16, 'NOT SENT', { c: C.dim, ls: 3 })
+  return G.svg(612, 260, T(306, 60, 13, S.g.balance, { c: C.muted, ls: 4 }) + (b == null ? T(306, 140, 16, S.g.notSent, { c: C.dim, ls: 3 })
     : mono(306, 140, String(b).length > 10 ? 54 : 72, Number(b).toLocaleString('en-US'), { c: C.amber }) + T(306, 205, 16, 'aUEC', { c: C.amber, ls: 4 })));
 }
 function where(live) {
   const loc = live?.actor?.state?.locomotion;
   const m = (n, on) => lamp(on ? 'on' : '', n);
-  return `<div class="cap-t">Where you are</div><div class="tl-lamps">${m('On foot', loc === 1)}${m('EVA', loc === 2)}${m('Seated', loc === 3)}</div>
-    <div class="tl-src">Radiation and intoxication join this page once a game build is seen sending them.</div>`;
+  return `<div class="cap-t">${S.whereYouAre}</div><div class="tl-lamps">${m(S.onFoot, loc === 1)}${m(S.eva, loc === 2)}${m(S.seated, loc === 3)}</div>
+    <div class="tl-src">${S.whereNote}</div>`;
 }
 
 // ---------- quantum and fuel ----------
@@ -488,56 +497,56 @@ function burn() {
   const slope = den ? num / den * 1000 : 0;
   return slope < -1e-6 ? -slope : 0;
 }
-const clock = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : m ? `${m} min ${String(Math.floor(sec % 60)).padStart(2, '0')} s` : `${Math.floor(sec)} s`; };
+const clock = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? FT.clockH({ h, m: String(m % 60).padStart(2, '0') }) : m ? FT.clockM({ m, s: String(Math.floor(sec % 60)).padStart(2, '0') }) : FT.clockS({ s: Math.floor(sec) }); };
 function qmode(d) {
-  if (d.mode == null) return `<div class="tl-mc"><b>NAV<small>Not sent</small></b><b>SCM<small>Not sent</small></b></div>`;
+  if (d.mode == null) return `<div class="tl-mc"><b>${S.nav}<small>${S.notSent}</small></b><b>${S.scm}<small>${S.notSent}</small></b></div>`;
   const now = performance.now(), spinning = spool.t0 != null;
   const tm = spinning ? ((now - spool.t0) / 1000).toFixed(1) + ' s' : spool.last != null ? spool.last.toFixed(1) + ' s' : null;
-  return `<div class="tl-mc"><b class="${d.mode === 1 ? 'sel' : ''}">NAV<small>${d.mode === 1 ? 'Quantum and top speed' : '—'}</small></b><b class="${d.mode === 2 ? 'sel' : ''}">SCM<small>${d.mode === 2 ? 'Shields and guns' : '—'}</small></b></div>
+  return `<div class="tl-mc"><b class="${d.mode === 1 ? 'sel' : ''}">${S.nav}<small>${d.mode === 1 ? S.navNote : '—'}</small></b><b class="${d.mode === 2 ? 'sel' : ''}">${S.scm}<small>${d.mode === 2 ? S.scmNote : '—'}</small></b></div>
     <div class="tl-spool">${G.svg(852, 290, stopwatch(spinning ? (now - spool.t0) / 1000 : spool.last, spinning))}</div>`;
 }
 /** A stopwatch dial for the spool: the console's own timing, from the switch to spooled. */
 function stopwatch(sec, running) {
   const cx = 150, cy = 150, r = 116, c = running ? C.amber : C.ok;
-  let s = sec == null ? `<circle cx="${cx}" cy="${cy}" r="${r + 14}" fill="#040b10" stroke="#ffffff10" stroke-width="2"/>` + T(cx, cy, 14, 'SWITCH MODES', { c: C.dim, ls: 2 }) + T(cx, cy + 24, 14, 'TO TIME IT', { c: C.dim, ls: 2 })
-    : G.dial(cx, cy, r, Math.min(sec, 30), { min: 0, max: 30, step: 5, c, unit: 'SECONDS', title: '', fmt: () => sec.toFixed(1) });
-  s += `<g transform="translate(330 70)">` + T(0, 0, 13, running ? 'SPOOLING' : 'SPOOLED', { c, ls: 4, a: 'start' })
+  let s = sec == null ? `<circle cx="${cx}" cy="${cy}" r="${r + 14}" fill="#040b10" stroke="#ffffff10" stroke-width="2"/>` + T(cx, cy, 14, S.g.switchModes, { c: C.dim, ls: 2 }) + T(cx, cy + 24, 14, S.g.toTimeIt, { c: C.dim, ls: 2 })
+    : G.dial(cx, cy, r, Math.min(sec, 30), { min: 0, max: 30, step: 5, c, unit: S.g.seconds, title: '', fmt: () => sec.toFixed(1) });
+  s += `<g transform="translate(330 70)">` + T(0, 0, 13, running ? S.g.spooling : S.g.spooled, { c, ls: 4, a: 'start' })
     + `<rect y="22" width="470" height="14" rx="7" fill="#0c1a22"/><rect y="22" width="${running ? 235 : 470}" height="14" rx="7" fill="${c}" filter="url(#gx-gl)" opacity="${running ? .6 : 1}"/>`
-    + T(0, 80, 13, sec == null ? 'SPOOL TIME · NOT MEASURED YET' : running ? 'TIMING THIS SPOOL' : 'LAST SPOOL TOOK ' + sec.toFixed(1) + ' S', { c: C.muted, ls: 2.4, a: 'start' })
-    + T(0, 130, 12, 'THE GAME SAYS ONLY SPOOLED OR NOT;', { c: C.dim, ls: 1.6, a: 'start' }) + T(0, 152, 12, 'THIS CONSOLE TIMES IT FROM THE SWITCH.', { c: C.dim, ls: 1.6, a: 'start' }) + '</g>';
+    + T(0, 80, 13, sec == null ? S.g.spoolNotMeasured : running ? S.g.timingSpool : FT.lastSpool({ n: sec.toFixed(1) }), { c: C.muted, ls: 2.4, a: 'start' })
+    + T(0, 130, 12, S.g.spoolNote1, { c: C.dim, ls: 1.6, a: 'start' }) + T(0, 152, 12, S.g.spoolNote2, { c: C.dim, ls: 1.6, a: 'start' }) + '</g>';
   return s;
 }
 /** Hydrogen time left on a 0 to 60 minute arc; past an hour it pins and the number says so. */
 function lasts(cx, cy, r, sec) {
   const min = sec / 60, p = Math.min(100, min / 60 * 100), c = sec < 300 ? C.red : sec < 900 ? C.amber : C.cyan;
   return G.semi(cx, cy, r, p, { title: '', c }) + `<rect x="${cx - 120}" y="${cy - 52}" width="240" height="44" fill="#02080c"/>` + mono(cx, cy - 30, 34, clock(sec), { c })
-    + T(cx - r, cy + 22, 12, '0', { c: C.muted }) + T(cx + r, cy + 22, 12, '60 MINUTES', { c: C.muted });
+    + T(cx - r, cy + 22, 12, '0', { c: C.muted }) + T(cx + r, cy + 22, 12, S.g.sixtyMinutes, { c: C.muted });
 }
 function fuelPlate(d) {
   const W = 552, H = 640;
-  let s = G.hbar(30, 70, 492, 46, d.h2 == null ? null : pct(d.h2), { title: 'HYDROGEN FUEL', c: C.cyan, n: 26 });
-  s += G.hbar(30, 190, 492, 46, null, { title: 'QUANTUM FUEL', c: C.cyan, n: 26 });
-  s += T(276, 270, 12, 'THE GAME SENDS NO QUANTUM FUEL', { c: C.dim, ls: 2.4 });
-  s += `<rect x="30" y="310" width="492" height="300" rx="10" fill="#02080c" stroke="#ffffff16"/>` + T(276, 350, 13, 'HYDROGEN LASTS', { c: C.muted, ls: 4 });
-  if (d.h2 == null) s += T(276, 460, 18, d.v ? 'NOT SENT ON THIS SHIP' : 'NOT IN A SHIP', { c: C.dim, ls: 3 });
+  let s = G.hbar(30, 70, 492, 46, d.h2 == null ? null : pct(d.h2), { title: S.g.hydrogen, c: C.cyan, n: 26 });
+  s += G.hbar(30, 190, 492, 46, null, { title: S.g.quantumFuel, c: C.cyan, n: 26 });
+  s += T(276, 270, 12, S.g.noQuantumFuel, { c: C.dim, ls: 2.4 });
+  s += `<rect x="30" y="310" width="492" height="300" rx="10" fill="#02080c" stroke="#ffffff16"/>` + T(276, 350, 13, S.g.hydrogenLasts, { c: C.muted, ls: 4 });
+  if (d.h2 == null) s += T(276, 460, 18, d.v ? S.g.notSentShip : S.g.notInShip, { c: C.dim, ls: 3 });
   else {
     const b = burn();
-    if (b == null) s += T(276, 450, 26, 'MEASURING…', { c: C.muted, ls: 4 }) + T(276, 500, 13, 'NEEDS 20 S OF READINGS', { c: C.dim, ls: 2.4 });
-    else if (b === 0) s += T(276, 450, 30, 'NOT BURNING', { c: C.ok, ls: 4 }) + T(276, 500, 13, 'HYDROGEN STEADY FOR 20 S', { c: C.dim, ls: 2.4 });
-    else s += lasts(276, 500, 130, d.h2 / b) + T(276, 545, 13, `AT THIS RATE · ${(b * 6000).toFixed(1)} % PER MIN`, { c: C.muted, ls: 2.4 });
-    s += T(276, 584, 11, 'FROM HOW FAST THE GAME\'S HYDROGEN READING DROPS', { c: C.dim, ls: 1.6 });
+    if (b == null) s += T(276, 450, 26, S.g.measuring, { c: C.muted, ls: 4 }) + T(276, 500, 13, S.g.needsReadings, { c: C.dim, ls: 2.4 });
+    else if (b === 0) s += T(276, 450, 30, S.g.notBurning, { c: C.ok, ls: 4 }) + T(276, 500, 13, S.g.steadyFor, { c: C.dim, ls: 2.4 });
+    else s += lasts(276, 500, 130, d.h2 / b) + T(276, 545, 13, FT.perMin({ n: (b * 6000).toFixed(1) }), { c: C.muted, ls: 2.4 });
+    s += T(276, 584, 11, S.g.fromDrop, { c: C.dim, ls: 1.6 });
   }
   return G.svg(W, H, s);
 }
 function navPlate(d) {
   return G.svg(612, 640, G.heading(30, 30, 552, 64, d.hdg)
-    + G.tape(40, 150, 200, 460, d.speed, { title: 'SPEED', unit: 'M/S', ppu: 4, minor: 5, major: 25, min: 0, c: C.cyan, fmt: v => Math.round(v), side: 'left' })
-    + G.tape(372, 150, 200, 460, d.ralt, { title: 'RADAR ALTITUDE', unit: 'METRES', ppu: 9, minor: 1, major: 5, c: C.ok, fmt: v => (v < 100 ? v.toFixed(1) : Math.round(v)), side: 'right', ground: true }));
+    + G.tape(40, 150, 200, 460, d.speed, { title: S.g.speed, unit: S.g.ms, ppu: 4, minor: 5, major: 25, min: 0, c: C.cyan, fmt: v => Math.round(v), side: 'left' })
+    + G.tape(372, 150, 200, 460, d.ralt, { title: S.g.radarAlt, unit: S.g.metres, ppu: 9, minor: 1, major: 5, c: C.ok, fmt: v => (v < 100 ? v.toFixed(1) : Math.round(v)), side: 'right', ground: true }));
 }
 
 // ---------- turret ----------
-const ROLE = { 1: 'Pilot', 2: 'Gunner', 3: 'Crew' };
-const SEAT_WORDS = [[/turret/i, 'Turret'], [/gunner/i, 'Gunner'], [/co-?pilot/i, 'Co-pilot'], [/pilot/i, 'Pilot'], [/engineer/i, 'Engineer']];
+const ROLE = { 1: S.seat.pilot, 2: S.seat.gunner, 3: S.seat.crew };
+const SEAT_WORDS = [[/turret/i, S.seat.turret], [/gunner/i, S.seat.gunner], [/co-?pilot/i, S.seat.copilot], [/pilot/i, S.seat.pilot], [/engineer/i, S.seat.engineer]];
 /** A gunner's seat: the game's crew role, or a seat whose name says turret or gunner. */
 export function isGunner(live) {
   const st = live?.actor?.state;
@@ -546,21 +555,21 @@ export function isGunner(live) {
 function seatCard(live) {
   const st = live?.actor?.state;
   const word = st?.seat_name ? SEAT_WORDS.find(([re]) => re.test(st.seat_name))?.[1] : null;
-  return `<div class="tl-seat"><small>Your seat</small><b>${esc(word || ROLE[st?.crew_role] || '—')}</b><span>${esc(ROLE[st?.crew_role] ? 'Crew role: ' + ROLE[st.crew_role] : 'Crew role not sent')}</span></div>
-    <div class="tl-src">Picked from the seat the game reports. Nothing here comes from a turret recording yet: values show once the game sends them in this seat.</div>`;
+  return `<div class="tl-seat"><small>${S.yourSeat}</small><b>${esc(word || ROLE[st?.crew_role] || '—')}</b><span>${esc(ROLE[st?.crew_role] ? FT.crewRole({ role: ROLE[st.crew_role] }) : S.crewRoleNotSent)}</span></div>
+    <div class="tl-src">${S.seatNote}</div>`;
 }
 function gunsMini(live) {
   const l = live?.weapons?.weapons || [];
-  if (!l.length) return G.svg(652, 224, `<rect width="652" height="224" rx="10" fill="#070b0e" stroke="#ffffff12"/>` + T(326, 112, 15, 'GUNS · NOT SENT IN THIS SEAT', { c: C.dim, ls: 3 }));
+  if (!l.length) return G.svg(652, 224, `<rect width="652" height="224" rx="10" fill="#070b0e" stroke="#ffffff12"/>` + T(326, 112, 15, S.g.gunsNotInSeat, { c: C.dim, ls: 3 }));
   const r = l.filter(g => g.is_powered && g.ready_to_fire).length, st = live.weapons.settings || {};
   return G.svg(652, 224, `<rect width="652" height="224" rx="10" fill="#070b0e" stroke="#ffffff12"/>` + G.ring(112, 112, 86, r / l.length * 100, { title: '', c: C.ok, glow: true, sw: 14, noNum: true }) + mono(112, 108, 40, `${r}/${l.length}`, { c: C.ok })
-    + T(240, 60, 13, 'GUNS READY', { c: C.muted, ls: 3, a: 'start' })
+    + T(240, 60, 13, S.g.gunsReady, { c: C.muted, ls: 3, a: 'start' })
     + l.map((g, i) => `<circle cx="${252 + i * 34}" cy="104" r="11" fill="${g.is_powered && g.ready_to_fire ? C.ok : '#2a333c'}" ${g.is_powered && g.ready_to_fire ? 'filter="url(#gx-gl)"' : ''}/>`).join('')
-    + T(240, 168, 13, 'GIMBALS', { c: C.muted, ls: 3, a: 'start' }) + T(370, 168, 17, st.gimbals_locked ? 'LOCKED' : 'FREE', { c: C.amber, ls: 3, a: 'start' }));
+    + T(240, 168, 13, S.g.gimbals, { c: C.muted, ls: 3, a: 'start' }) + T(370, 168, 17, st.gimbals_locked ? S.g.locked : S.g.free, { c: C.amber, ls: 3, a: 'start' }));
 }
 function turretLamp(live) {
   const t = live?.turret;
-  return `<div class="tl-lamps">${t ? lamp(t.light_amplification ? 'on' : '', 'Light amplification', t.light_amplification ? 'On' : 'Off') : lamp('na', 'Light amplification', 'Not sent')}</div>`;
+  return `<div class="tl-lamps">${t ? lamp(t.light_amplification ? 'on' : '', S.lightAmp, t.light_amplification ? S.on : S.off) : lamp('na', S.lightAmp, S.notSent)}</div>`;
 }
 
 // ---------- ship in 3D ----------
@@ -575,9 +584,9 @@ let view3d = null;
 function ship3d(el, live) {
   const v = live?.vehicle, cls = v?.class_name;
   if (!view3d || view3d.host !== el) view3d = { host: el, v: shipView(el) };
-  if (!cls) { el.dataset.state = 'Not in a ship'; el.removeAttribute('data-fail'); el.querySelector('.s3-msg').textContent = 'Not in a ship'; return; }
+  if (!cls) { el.dataset.msg = S.notInShip; el.removeAttribute('data-fail'); el.querySelector('.s3-msg').textContent = S.notInShip; return; }
   const m = once(models, cls, () => fyModel(cls));
-  if (m === undefined) { el.querySelector('.s3-msg').textContent = 'Finding the 3D model…'; return; }
+  if (m === undefined) { el.querySelector('.s3-msg').textContent = S.findingModel; return; }
   const d = flightOf(live), landed = d.gear === 3 || (d.gear == null && d.landed === true);
   const list = m?.paints ? once(paintLists, m.slug, () => fyPaints(m.slug)) : null;
   const pick = paintOf(cls), paint = (list || []).find(p => p.name === pick)?.tex || null;
@@ -586,27 +595,27 @@ function ship3d(el, live) {
 function s3left(d) {
   const sh = pct(d.shields), hu = pct(d.hull), b = d.boost;
   const row = (n, val, c, extra = '') => val == null ? '' : `<div class="s3-co"><small>${n}</small>${`<b style="color:${c}">${val}<i>%</i>${extra}</b><span class="s3-bar"><i style="width:${val}%;background:${c}"></i></span>`}</div>`;
-  return row('Shields', sh, C.cyan) + row('Hull', hu, hu == null ? C.ok : lvl(hu)) + row('Boost', b ? pct(b.reserves) : null, C.amber, b?.engaged ? ' ▲' : '');
+  return row(S.shields, sh, C.cyan) + row(S.hull, hu, hu == null ? C.ok : lvl(hu)) + row(S.boost, b ? pct(b.reserves) : null, C.amber, b?.engaged ? ' ▲' : '');
 }
 function s3name(live) {
   const cls = live?.vehicle?.class_name, m = cls ? models.get(cls) : null;
   if (!cls) return '';
   const d = flightOf(live), landed = d.gear === 3 || (d.gear == null && d.landed === true);
-  return `<b>${esc(m?.name || cls.split('_').slice(1).join(' '))}</b><span>${esc([m?.maker, landed ? 'Landed model' : 'Flight model'].filter(Boolean).join(' · '))}</span>`;
+  return `<b>${esc(m?.name || cls.split('_').slice(1).join(' '))}</b><span>${esc([m?.maker, landed ? S.landedModel : S.flightModel].filter(Boolean).join(' · '))}</span>`;
 }
 function paintsPlate(live) {
   const cls = live?.vehicle?.class_name, m = cls ? models.get(cls) : null;
-  const head = `<div class="s3-ph"><b>Paint</b><span>Your pick · the game doesn't say which paint you fly</span></div>`;
-  if (!cls) return head + `<div class="tl-src">Not in a ship.</div>`;
+  const head = `<div class="s3-ph"><b>${S.paint}</b><span>${S.paintNote}</span></div>`;
+  if (!cls) return head + `<div class="tl-src">${S.notInShipDot}</div>`;
   const list = m?.slug ? paintLists.get(m.slug) : null;
-  if (!m || !list?.length) return head + `<div class="tl-src">${m === undefined || list === undefined ? 'Looking up paints on FleetYards…' : 'FleetYards has no paint textures for this ship.'}</div>`;
-  const pick = paintOf(cls), chip = (name, img) => `<button class="s3-pp ${pick === name ? 'sel' : ''}" data-paint="${esc(name)}">${img ? `<img src="${esc(img)}" alt="">` : '<i></i>'}<b>${esc(name || 'Standard')}</b></button>`;
+  if (!m || !list?.length) return head + `<div class="tl-src">${m === undefined || list === undefined ? S.lookingPaints : S.noPaints}</div>`;
+  const pick = paintOf(cls), chip = (name, img) => `<button class="s3-pp ${pick === name ? 'sel' : ''}" data-paint="${esc(name)}">${img ? `<img src="${esc(img)}" alt="">` : '<i></i>'}<b>${esc(name || S.standard)}</b></button>`;
   return head + `<div class="s3-paints">${chip('', null)}${list.map(p => chip(p.name, p.img)).join('')}</div>`;
 }
 const STAT = (k, v, u = '') => `<div><small>${k}</small><b>${v == null ? '—' : v}<i>${v == null ? '' : u}</i></b></div>`;
 function loadoutPlate(live) {
   const list = live?.weapons?.weapons || [];
-  if (!list.length) return `<div class="s3-ph"><b>Guns</b><span>Not sent</span></div>`;
+  if (!list.length) return `<div class="s3-ph"><b>${S.guns}</b><span>${S.notSent}</span></div>`;
   const byName = new Map();
   list.forEach((g, i) => { const k = classOf(g.name); if (!byName.has(k)) byName.set(k, []); byName.get(k).push({ ...g, n: i + 1 }); });
   let patch = null, tot = { burst: 0, sustained: 0, alpha: 0 }, rated = true;
@@ -616,13 +625,13 @@ function loadoutPlate(live) {
     if (st) for (const k of Object.keys(tot)) tot[k] += (st[k] || 0) * gs.length; else rated = false;
     const lamps = gs.map(g => `<span class="s3-gl"><i class="${g.is_powered ? 'on' : ''}"></i><i class="${g.ready_to_fire ? 'on' : ''}"></i>${g.n}</span>`).join('');
     return `<div class="s3-gun">${info?.img ? `<img src="${esc(info.img)}" alt="">` : '<span class="s3-noimg"></span>'}<div>
-      <b>${gs.length > 1 ? gs.length + ' × ' : ''}${esc(info?.name || (cls ? plainName(cls) : 'Gun'))}</b><small>${esc([info?.maker, info?.size != null ? 'Size ' + info.size : null].filter(Boolean).join(' · ') || cls || 'No name sent')}</small>
-      <div class="s3-st">${STAT('Burst damage', st?.burst?.toFixed(1), ' a second')}${STAT('Sustained', st?.sustained?.toFixed(1), ' a second')}${STAT('Alpha', st?.alpha?.toFixed(1))}${STAT('Shots', st?.rpm, ' a minute')}${STAT('Range', st?.range, ' m')}</div>
-      <div class="s3-lamps"><em>Power · ready</em>${lamps}</div></div></div>`;
+      <b>${gs.length > 1 ? gs.length + ' × ' : ''}${esc(info?.name || (cls ? plainName(cls) : S.gun))}</b><small>${esc([info?.maker, info?.size != null ? FT.size({ n: info.size }) : null].filter(Boolean).join(' · ') || cls || S.noName)}</small>
+      <div class="s3-st">${STAT(S.stat.burst, st?.burst?.toFixed(1), S.stat.aSecond)}${STAT(S.stat.sustained, st?.sustained?.toFixed(1), S.stat.aSecond)}${STAT(S.stat.alpha, st?.alpha?.toFixed(1))}${STAT(S.stat.shots, st?.rpm, S.stat.aMinute)}${STAT(S.stat.range, st?.range, ' m')}</div>
+      <div class="s3-lamps"><em>${S.powerReady}</em>${lamps}</div></div></div>`;
   });
-  const total = rated ? `<div class="s3-tot"><span>Ship total · ${list.length} guns</span>${STAT('Burst damage', tot.burst.toFixed(1), ' a second')}${STAT('Sustained', tot.sustained.toFixed(1), ' a second')}${STAT('Alpha', tot.alpha.toFixed(1))}</div>` : '';
-  return `<div class="s3-ph"><b>Guns</b><span>As the game lists them${patch ? ' · rated · ' + esc(patch) : ''}</span></div><div class="s3-guns">${cards.slice(0, 3).join('')}</div>${total}
-    <div class="tl-src">Rated stats: api.star-citizen.wiki · pictures: FleetYards. They don't change with your pips or heat.</div>`;
+  const total = rated ? `<div class="s3-tot"><span>${FT.shipTotal({ n: list.length })}</span>${STAT(S.stat.burst, tot.burst.toFixed(1), S.stat.aSecond)}${STAT(S.stat.sustained, tot.sustained.toFixed(1), S.stat.aSecond)}${STAT(S.stat.alpha, tot.alpha.toFixed(1))}</div>` : '';
+  return `<div class="s3-ph"><b>${S.guns}</b><span>${S.asListed}${patch ? FT.rated({ patch: esc(patch) }) : ''}</span></div><div class="s3-guns">${cards.slice(0, 3).join('')}</div>${total}
+    <div class="tl-src">${S.ratedNote}</div>`;
 }
 
 const PAINT = {
@@ -653,7 +662,7 @@ export function fieldValue(f, live) {
     case 'hydrogen': return pc(d.h2);
     case 'boost': return pc(d.boost?.reserves);
     case 'gforce': return d.g ? n(d.g.current, 'g', 1) : null;
-    case 'mode': return d.mode == null ? null : (d.mode === 1 ? 'NAV' : 'SCM') + (d.spooled ? '' : ' · spooling');
+    case 'mode': return d.mode == null ? null : (d.mode === 1 ? S.nav : S.scm) + (d.spooled ? '' : S.spoolingSuffix);
     case 'gunsReady': { const l = w?.weapons || []; return l.length ? `${l.filter(g => g.is_powered && g.ready_to_fire).length}/${l.length}` : null; }
     case 'decoys': return cm(1) == null ? null : String(cm(1));
     case 'noise': return cm(2) == null ? null : String(cm(2));
@@ -686,45 +695,45 @@ export function fieldGauge(f, live, w, h) {
   const none = what => G.svg(w, H, T(w / 2, H / 2, 13, what, { c: C.dim, ls: 2 }));
   if (PCT[f]) {
     const p = pct(PCT[f](d, live));
-    if (p == null) return none('NOT SENT');
+    if (p == null) return none(S.g.notSent);
     const c = VITAL_STEPS[f] ? vc(f, p) : PCT_C[f] || lvl(p);
     if (H >= w * 0.6) { const r = Math.min(w, H) / 2 - 22; return G.svg(w, H, G.ring(w / 2, H / 2 + 4, r, p, { title: '', c, glow: true, fs: Math.max(20, r * .5), sw: Math.max(8, r * .16) })); }
     return G.svg(w, H, G.hbar(14, Math.max(8, H / 2 - 18), w - 28, Math.min(36, H - 24), p, { title: '', c, n: Math.max(8, Math.round((w - 140) / 18)) }));
   }
   switch (f) {
     case 'heading': return G.svg(w, H, G.heading(12, Math.max(4, H / 2 - 28), w - 24, Math.min(56, H - 8), d.hdg));
-    case 'speed': if (d.speed == null) return none('NOT SENT');
+    case 'speed': if (d.speed == null) return none(S.g.notSent);
       return G.svg(w, H, hTape(w, H, d.speed, { ppu: Math.max(2, w / 160), minor: 10, major: 50, min: 0, c: C.cyan }) + mono(w / 2, Math.min(28, H / 3), 26, Math.round(d.speed) + `<tspan font-size="12" fill="${C.muted}"> m/s</tspan>`, { c: C.cyan }));
     case 'radarAlt': {
-      if (d.ralt == null) return none('NO READING');
+      if (d.ralt == null) return none(S.g.noReading);
       const x = v => 14 + Math.log10(1 + v) / 3 * (w - 28), y = H - 22;
       let s = `<rect x="14" y="${y - 6}" width="${w - 28}" height="12" rx="6" fill="#0c1a22"/><rect x="14" y="${y - 6}" width="${(x(Math.min(d.ralt, 999)) - 14).toFixed(1)}" height="12" rx="6" fill="${C.ok}" filter="url(#gx-gl)"/>`;
       for (const t of [0, 10, 100, 1000]) s += mono(x(t), y - 18, 11, t, { c: C.muted });
       return G.svg(w, H, s + mono(w / 2, Math.min(26, H / 3), 26, (d.ralt < 100 ? d.ralt.toFixed(1) : Math.round(d.ralt)) + `<tspan font-size="12" fill="${C.muted}"> m</tspan>`, { c: C.ok }));
     }
     case 'vsi': {
-      if (d.vsi == null) return none('NOT SENT');
+      if (d.vsi == null) return none(S.g.notSent);
       const cx = w / 2, y = H - 20, sc = (w / 2 - 20) / 20, v = Math.max(-20, Math.min(20, d.vsi)), col = d.vsi < -0.5 ? C.amber : d.vsi > 0.5 ? C.ok : C.paint;
       return G.svg(w, H, `<rect x="14" y="${y - 6}" width="${w - 28}" height="12" rx="6" fill="#0c1a22"/><rect x="${Math.min(cx, cx + v * sc).toFixed(1)}" y="${y - 6}" width="${Math.max(2, Math.abs(v * sc)).toFixed(1)}" height="12" fill="${col}" filter="url(#gx-gl)"/><line x1="${cx}" x2="${cx}" y1="${y - 12}" y2="${y + 12}" stroke="${C.ink}" stroke-width="2"/>`
-        + T(20, y - 18, 11, 'DOWN', { c: C.muted, ls: 2, a: 'start' }) + T(w - 20, y - 18, 11, 'UP', { c: C.muted, ls: 2, a: 'end' }) + mono(cx, Math.min(26, H / 3), 26, (Math.abs(d.vsi) < 0.05 ? '0.0' : (d.vsi > 0 ? '+' : '') + d.vsi.toFixed(1)) + `<tspan font-size="12" fill="${C.muted}"> m/s</tspan>`, { c: col }));
+        + T(20, y - 18, 11, S.g.down, { c: C.muted, ls: 2, a: 'start' }) + T(w - 20, y - 18, 11, S.g.up, { c: C.muted, ls: 2, a: 'end' }) + mono(cx, Math.min(26, H / 3), 26, (Math.abs(d.vsi) < 0.05 ? '0.0' : (d.vsi > 0 ? '+' : '') + d.vsi.toFixed(1)) + `<tspan font-size="12" fill="${C.muted}"> m/s</tspan>`, { c: col }));
     }
     case 'gforce': {
-      if (!d.g) return none('NOT SENT');
+      if (!d.g) return none(S.g.notSent);
       if (H >= w * 0.6 && Math.min(w, H) >= 300) return G.svg(w, H, G.gmeter(w / 2, H / 2, Math.min(w, H) / 2 - 24, d.g));
       const x = v => 14 + Math.min(v, 10) / 10 * (w - 28), y = H - 22;
       return G.svg(w, H, `<rect x="14" y="${y - 6}" width="${w - 28}" height="12" rx="6" fill="#0c1a22"/><rect x="14" y="${y - 6}" width="${(x(d.g.current) - 14).toFixed(1)}" height="12" rx="6" fill="${C.amber}" filter="url(#gx-gl)"/><line x1="${x(d.g.max)}" x2="${x(d.g.max)}" y1="${y - 12}" y2="${y + 12}" stroke="${C.red}" stroke-width="3"/>`
-        + mono(w / 2, Math.min(26, H / 3), 26, d.g.current.toFixed(1) + `<tspan font-size="12" fill="${C.muted}"> g · peak ${d.g.max.toFixed(1)}</tspan>`, { c: C.amber }));
+        + mono(w / 2, Math.min(26, H / 3), 26, d.g.current.toFixed(1) + `<tspan font-size="12" fill="${C.muted}">${FT.gPeak({ n: d.g.max.toFixed(1) })}</tspan>`, { c: C.amber }));
     }
-    case 'mode': return `<div class="tl-lamps fill">${d.mode == null ? lamp('na', 'Mode', 'Not sent') : lamp(d.mode === 1 ? 'on' : '', 'NAV') + lamp(d.mode === 2 ? 'on' : '', 'SCM') + lamp(d.spooled ? 'on' : 'am', d.spooled ? 'Spooled' : 'Spooling')}</div>`;
+    case 'mode': return `<div class="tl-lamps fill">${d.mode == null ? lamp('na', S.mode, S.notSent) : lamp(d.mode === 1 ? 'on' : '', S.nav) + lamp(d.mode === 2 ? 'on' : '', S.scm) + lamp(d.spooled ? 'on' : 'am', d.spooled ? S.spooled : S.spooling)}</div>`;
     case 'gunsReady': {
       const l = live?.weapons?.weapons || [];
-      if (!l.length) return none('NOT SENT');
+      if (!l.length) return none(S.g.notSent);
       const r = l.filter(g => g.is_powered && g.ready_to_fire).length, gap = Math.min(40, (w - 120) / l.length);
       return G.svg(w, H, mono(48, H / 2, 28, `${r}/${l.length}`, { c: C.ok }) + l.map((g, i) => `<circle cx="${110 + i * gap}" cy="${H / 2}" r="${Math.min(12, gap / 2 - 3)}" fill="${g.is_powered && g.ready_to_fire ? C.ok : '#2a333c'}" ${g.is_powered && g.ready_to_fire ? 'filter="url(#gx-gl)"' : ''}/>`).join(''));
     }
     case 'decoys': case 'noise': {
       const t = f === 'decoys' ? 1 : 2, n = live?.weapons?.countermeasures?.find(c => c.type === t)?.amount;
-      if (n == null) return none('NOT SENT');
+      if (n == null) return none(S.g.notSent);
       const most = seen(live?.vehicle?.class_name || '', t, n), segs = Math.max(6, Math.min(24, Math.round((w - 120) / 14))), lit = most ? Math.round(n / most * segs) : 0, sw = (w - 120) / segs;
       return G.svg(w, H, mono(52, H / 2, 30, n, { c: C.ink }) + Array.from({ length: segs }, (_, i) => `<rect x="${(104 + i * sw).toFixed(1)}" y="${H / 2 - 8}" width="${(sw - 3).toFixed(1)}" height="16" rx="2" fill="${i < lit ? C.cyan : '#13212b'}"/>`).join(''));
     }

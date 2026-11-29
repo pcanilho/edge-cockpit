@@ -743,3 +743,116 @@ pub fn windows_version() -> String {
     let ubr = nt_version_value("UBR").map(|u| format!(".{u}")).unwrap_or_default();
     format!("{name} {release} (build {build}{ubr})").replace("  ", " ")
 }
+
+/// The game window when it is the one in front (or was, just before the panel took the
+/// foreground), for the one-tap signature read.
+fn game_window() -> Option<HWND> {
+    let game = GAME_PID.load(Ordering::SeqCst);
+    unsafe {
+        let mut w = GetForegroundWindow();
+        if !w.0.is_null() && pid_of(w) == std::process::id() {
+            w = hwnd(LAST_OTHER.load(Ordering::SeqCst));
+        }
+        if w.0.is_null() || !IsWindow(Some(w)).as_bool() {
+            return None;
+        }
+        let pid = pid_of(w);
+        (pid != 0 && (pid == game || exe_of_pid(pid).is_some_and(|e| is_game(&e)))).then_some(w)
+    }
+}
+
+/// One copy of the scan strip from the screen where the game window is (only that strip,
+/// a few hundred kilobytes; the game is not touched or paused). (picture, game height).
+pub fn grab_scan_strip() -> Option<(crate::scan::Img, i32, i32)> {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject,
+        BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, SRCCOPY,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
+    let w = game_window()?;
+    unsafe {
+        let mut rc = RECT::default();
+        GetClientRect(w, &mut rc).ok()?;
+        let (cw, ch) = (rc.right - rc.left, rc.bottom - rc.top);
+        if cw < 320 || ch < 240 {
+            return None;
+        }
+        let mut origin = POINT::default();
+        let _ = ClientToScreen(w, &mut origin);
+        let (x, y, sw, sh) = crate::scan::band(cw, ch);
+        let screen = GetDC(None);
+        let mem = CreateCompatibleDC(Some(screen));
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: sw,
+                biHeight: -sh, // top-down rows
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+        let out = match CreateDIBSection(Some(mem), &info, DIB_RGB_COLORS, &mut bits, None, 0) {
+            Ok(bmp) if !bits.is_null() => {
+                let old = SelectObject(mem, bmp.into());
+                let ok = BitBlt(mem, 0, 0, sw, sh, Some(screen), origin.x + x, origin.y + y, SRCCOPY).is_ok();
+                let img = ok.then(|| {
+                    let raw = std::slice::from_raw_parts(bits as *const u8, (sw * sh * 4) as usize);
+                    let px = raw.as_chunks::<4>().0.iter().map(|p| [p[2], p[1], p[0]]).collect();
+                    crate::scan::Img { w: sw as usize, h: sh as usize, px }
+                });
+                SelectObject(mem, old);
+                let _ = DeleteObject(bmp.into());
+                img
+            }
+            _ => None,
+        };
+        let _ = DeleteDC(mem);
+        ReleaseDC(None, screen);
+        out.map(|i| (i, cw, ch))
+    }
+}
+
+/// The lines of text in a picture, read by the text recognition built into Windows (the one
+/// Snipping Tool uses; nothing to download). Each line's vertical middle and its text; none
+/// when Windows has no recogniser for the user's languages or English.
+pub fn read_text(g: &crate::scan::Gray) -> Vec<crate::scan::Line> {
+    use windows::Globalization::Language;
+    use windows::Graphics::Imaging::{BitmapPixelFormat, SoftwareBitmap};
+    use windows::Media::Ocr::OcrEngine;
+    use windows::Security::Cryptography::CryptographicBuffer;
+    let run = || -> windows::core::Result<Vec<crate::scan::Line>> {
+        // One engine per thread, kept: making one costs more than a read.
+        thread_local!(static ENGINE: std::cell::OnceCell<Option<OcrEngine>> = const { std::cell::OnceCell::new() });
+        let engine = ENGINE
+            .with(|e| {
+                e.get_or_init(|| {
+                    OcrEngine::TryCreateFromUserProfileLanguages()
+                        .or_else(|_| OcrEngine::TryCreateFromLanguage(&Language::CreateLanguage(&"en-US".into())?))
+                        .ok()
+                })
+                .clone()
+            })
+            .ok_or_else(windows::core::Error::empty)?;
+        let bgra: Vec<u8> = g.px.iter().flat_map(|&v| [v, v, v, 255]).collect();
+        let buf = CryptographicBuffer::CreateFromByteArray(&bgra)?;
+        let bmp = SoftwareBitmap::CreateCopyFromBuffer(&buf, BitmapPixelFormat::Bgra8, g.w as i32, g.h as i32)?;
+        let mut out = Vec::new();
+        for line in engine.RecognizeAsync(&bmp)?.join()?.Lines()? {
+            let (mut text, mut top, mut bottom) = (String::new(), f32::MAX, 0f32);
+            for word in line.Words()? {
+                text.push_str(&word.Text()?.to_string_lossy());
+                let r = word.BoundingRect()?;
+                top = top.min(r.Y);
+                bottom = bottom.max(r.Y + r.Height);
+            }
+            out.push(((top + bottom) / 2.0, text));
+        }
+        Ok(out)
+    };
+    run().unwrap_or_default()
+}
