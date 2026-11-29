@@ -62,3 +62,8 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           npm run test:ui
+      - name: The same checks in Portuguese, whose longer words must fit too
+        working-directory: app
+        env:
+          UI_LANG: pt-PT
+        run: node test/ui.mjs

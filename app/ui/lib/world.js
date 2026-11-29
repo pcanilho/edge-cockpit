@@ -2,7 +2,7 @@
 // Nothing here guesses: the hangar shows times only after you sync it on the current game
 // build, and every price carries the age of its report.
 
-import { tr, trn } from './i18n.js';
+import { tr, trn, NUMS } from './i18n.js';
 
 const MIN = 60_000;
 
@@ -180,7 +180,7 @@ export function tradeRows(market, at, mode, system) {
 const LEVEL = ['', ...['empty', 'veryLow', 'low', 'medium', 'high', 'veryHigh', 'full'].map(k => tr(`world.level.${k}`))];
 /** What the terminal had when the price was reported: SCU for sale when you buy; its own stock when you sell. */
 export function stockText(x) {
-  if (x.scu > 0) return { text: tr('world.scuInStock', { n: x.scu.toLocaleString('en-US') }), low: x.scu < 10 };
+  if (x.scu > 0) return { text: tr('world.scuInStock', { n: x.scu.toLocaleString(NUMS) }), low: x.scu < 10 };
   if (x.status) return { text: tr('world.stockLevel', { level: LEVEL[x.status] || '' }), low: x.status >= 6 };
   return null;
 }
