@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **The speed limit slider works again.** It turned the bare mouse wheel, which in 4.x picks weapon presets; the speed limiter steps with LAlt + wheel. The slider now sends your own bind for speed limiter increase and decrease, or LAlt + wheel when you kept the default.
+- **Power throttle maximum and minimum** (hold Power throttle + or −) now go all the way. The game reads them as a double tap of F10 or F9, and the console sent one tap, which moved one step.
+- **Laser power and beam spacing** send your own bind for raising and lowering them when you moved them to keys; otherwise the wheel, as before.
 - **Cruise control shows its state.** The key (was Cruise throttle) lights ON or OFF from the game link: 4.10 sends it. On the Telemetry Systems page, cruise off read Unavailable; it now reads Off.
 - **Light amplification on the Flight page**, as an ON and OFF switch with the game's state, in Chat window's place (Chat stays on Map and On foot).
 - **The missile count is gone.** It started at 2 and counted your presses, but the game never says how many missiles are armed. Arm more missiles and Reset armed stay.

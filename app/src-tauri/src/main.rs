@@ -293,8 +293,13 @@ fn watch_link(handle: AppHandle) {
 }
 
 /// Turns the mouse wheel in the game, for controls the game only reads from the wheel.
+/// mods: keys held around the wheel ("lalt" for the speed limiter, whose bind is LAlt + wheel).
 #[tauri::command]
-fn wheel(clicks: i32, anywhere: bool) -> Result<(), String> {
+async fn wheel(clicks: i32, mods: Option<String>, anywhere: bool) -> Result<(), String> {
+    let held = match mods.as_deref().map(str::trim) {
+        Some(m) if !m.is_empty() => keys::chord(m)?,
+        _ => Vec::new(),
+    };
     #[cfg(windows)]
     win::restore_game_focus();
     if !anywhere && !game_focused() {
@@ -305,11 +310,21 @@ fn wheel(clicks: i32, anywhere: bool) -> Result<(), String> {
         if !win::is_elevated() && win::foreground_elevated() {
             return Err("blocked".into());
         }
-        win::wheel(clicks)
+        if held.is_empty() {
+            return win::wheel(clicks);
+        }
+        // Like a chord: the modifier lands a frame before the wheel and leaves a frame after.
+        const GAP_MS: u64 = 25;
+        win::send(&held, false)?;
+        tokio_sleep(GAP_MS).await;
+        let r = win::wheel(clicks);
+        tokio_sleep(GAP_MS).await;
+        let up = win::send(&held, true);
+        r.and(up)
     }
     #[cfg(not(windows))]
     {
-        let _ = clicks;
+        let _ = (clicks, held);
         Err("not-windows".into())
     }
 }
@@ -1411,7 +1426,7 @@ impl phone::Host for PhoneHost {
                     let action = args["action"].as_str().ok_or("no action")?.to_string();
                     link.trigger(&action, None).await.map(Value::from)
                 }
-                "wheel" => wheel(args["clicks"].as_i64().unwrap_or(0).clamp(-50, 50) as i32, anywhere).map(|_| Value::Null),
+                "wheel" => wheel(args["clicks"].as_i64().unwrap_or(0).clamp(-50, 50) as i32, args["mods"].as_str().map(String::from), anywhere).await.map(|_| Value::Null),
                 "release_keys" => {
                     self.release(mine.into_iter().collect());
                     Ok(Value::Null)
