@@ -237,6 +237,9 @@ const MARKERS: &[&str] = &[
     "Quantum Travel Calibration",
     // Notices that name other players, for the Log page's People tab.
     "New Member Joined", "Invitation Declined", "Friend Added", "Friend Request", " against you", "has sent you:", "\"You sent ",
+    // Purchases and sales at shops and commodity terminals, and what kind of contract you took (History card).
+    "Sending SShopCommodityBuyRequest", "Sending SShopCommoditySellRequest", "Commodity Transaction Response Error",
+    "Sending SShopBuyRequest", "Sending SShopSellRequest", "CreateMissionObjectiveMarker",
 ];
 
 pub fn relevant(line: &str) -> bool {

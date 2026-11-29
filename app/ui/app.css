@@ -622,6 +622,9 @@ body.is-dark #stage { visibility: hidden; }
 .logp .past .hbar { display: flex; align-items: center; gap: 12px; flex: none; }
 .logp .past .hbar .sp { flex: 1; }
 .logp .past .seg button { height: 40px; min-width: 0; padding: 0 15px; font-size: 12px; }
+/* Contracts adds a third row of choices: tighter, so all three fit. */
+.logp .past .hbar:has([data-hg]) { gap: 8px; }
+.logp .past .hbar:has([data-hg]) .seg button { padding: 0 11px; }
 .logp .past table { width: 100%; margin-top: 8px; border-collapse: collapse; font: 500 15px/1 var(--body); color: var(--ink); table-layout: fixed; }
 .logp .past th { padding: 8px 8px 8px 0; text-align: left; font: 700 10px/1 var(--hud); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .logp .past td { padding: 11px 8px 11px 0; border-top: 1px solid #ffffff10; white-space: nowrap; overflow: hidden; }

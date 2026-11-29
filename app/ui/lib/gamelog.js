@@ -101,6 +101,15 @@ export const PATTERNS = {
   crimeBy: /"([\w-]+) committed (.+?) against you/,
   paidBy: /"([\w-]+) has sent you:\s*([\d.,]+)\s*aUEC/,
   paidTo: /"You sent ([\w-]+):\s*([\d.,]+)\s*aUEC/,
+  // Shops (community parsers, 2026): a request per purchase or sale, totals in aUEC; a commodity buy counts cSCU, a sale SCU.
+  // Sending SShopCommodityBuyRequest - ... shopName[SCShop_Levski_CargoOffice_Commodities] ... price[1036801.000000] ... quantity[12000.000000 cSCU]
+  commodity: /Sending SShopCommodity(Buy|Sell)Request - .*?shopName\[([^\]]*)\].*?(?:price|amount)\[([\d.]+)\].*?quantity\[([\d.]+)\s*(cSCU)?\]/,
+  // A commodity trade the shop refused: Commodity Transaction Response Error - ... result[CargoCreationFailed] type[Buying]
+  tradeError: /Commodity Transaction Response Error.*?type\[(Buying|Selling)\]/,
+  // Sending SShopBuyRequest - ... shopName[SCShop_XS_MiningCart] ... client_price[19175.000000] ... itemName[grin_tractor_01] quantity[1]
+  shop: /Sending SShop(Buy|Sell)Request - .*?shopName\[([^\]]*)\].*?client_price\[([\d.]+)\].*?itemName\[([^\]]*)\].*?quantity\[(\d+)/,
+  // What kind of contract: Creating objective marker: ... contract [Covalex_Stanton_VeryHard_RecoverCargo][...]
+  contractKind: /CreateMissionObjectiveMarker>.*?contract \[([^\]]+)\]/,
   partyIn: /"(You have joined party|You have created party|You have left the party|You have been kicked from the party|Party Disbanded)/,
 };
 
@@ -185,6 +194,25 @@ export function contractText(raw) {
   if (runs.length) { runs[0].text = runs[0].text.trimStart(); runs[runs.length - 1].text = runs[runs.length - 1].text.trimEnd(); }
   const text = runs.map(r => r.text).join('').replace(/\s+/g, ' ').trim();
   return { text, tags, runs: runs.filter(r => r.text) };
+}
+
+const words = t => t.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/\s+/g, ' ').trim();
+/** 'SCShop_Levski_CargoOffice_Commodities' -> 'Levski Cargo Office Commodities' */
+export const shopName = id => words(id.replace(/^SCShop_/i, '')) || null;
+/** 'grin_tractor_01' -> 'Grin tractor' (the item's class name; the log has no display name). */
+export function itemName(id) {
+  const t = words(id.replace(/(_\d+)+$/, ''));
+  return t ? t.charAt(0).toUpperCase() + t.slice(1) : null;
+}
+const DIFFICULTY = { VeryEasy: 'Very easy', Easy: 'Easy', Medium: 'Medium', Hard: 'Hard', VeryHard: 'Very hard', Super: 'Super', Extreme: 'Extreme' };
+/** 'Covalex_Stanton_VeryHard_RecoverCargo' -> { org: 'Covalex', system: 'Stanton', difficulty: 'Very hard', kind: 'Recover cargo' }. */
+export function contractKind(id) {
+  const parts = id.split('_').filter(Boolean);
+  const org = parts.length > 1 ? words(parts.shift()) : null;
+  const system = parts.length > 1 && /^(Stanton|Pyro|Nyx)$/i.test(parts[0]) ? parts.shift() : null;
+  const difficulty = parts.length > 1 && DIFFICULTY[parts[0]] ? DIFFICULTY[parts.shift()] : null;
+  const kind = words(parts.join(' ')).toLowerCase();
+  return { org, system, difficulty, kind: kind ? kind.charAt(0).toUpperCase() + kind.slice(1) : null };
 }
 
 const LIFT = { OpeningLoadingGate: 'rising', RaisingPlatform: 'rising', OpenIdle: 'up', LoweringPlatform: 'lowering', ClosingLoadingGate: 'lowering', ClosedIdle: 'down' };
@@ -307,6 +335,14 @@ export function parseLine(line) {
   if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: false };
   m = PATTERNS.paidTo.exec(line);
   if (m) return { type: 'person', kind: 'paid', who: m[1], amount: m[2], to: true };
+  m = PATTERNS.commodity.exec(line);
+  if (m) return { type: 'trade', what: m[1] === 'Buy' ? 'buy' : 'sell', item: null, qty: Number(m[4]) / (m[5] ? 100 : 1), scu: true, amount: Math.round(Number(m[3])), shop: shopName(m[2]) };
+  m = PATTERNS.tradeError.exec(line);
+  if (m) return { type: 'trade-failed', what: m[1] === 'Buying' ? 'buy' : 'sell' };
+  m = PATTERNS.shop.exec(line);
+  if (m) return { type: 'trade', what: m[1] === 'Buy' ? 'buy' : 'sell', item: itemName(m[4]), qty: Number(m[5]), scu: false, amount: Math.round(Number(m[3])), shop: shopName(m[2]) };
+  m = PATTERNS.contractKind.exec(line);
+  if (m) return { type: 'contract-kind', ...contractKind(m[1]) };
   m = PATTERNS.partyIn.exec(line);
   if (m) return { type: 'party', what: /joined|created/.test(m[1]) ? 'joined' : 'left', who: null };
   m = PATTERNS.crime.exec(line);
@@ -333,7 +369,7 @@ export const lawless = state => state.monitored === 'down' || state.monitored ==
 export const EMPTY = Object.freeze({ injuries: [], hurt: 0, healed: 0, restricted: false, private: false, impounded: 0, lowFuel: false,
   dropped: null, party: null, partyEv: null, seated: false, ship: null, armistice: false, qtTarget: null, down: false, menu: true, me: null,
   mission: null, jurisdiction: null, monitored: null, crime: 0, build: null, wrecked: 0, wreckedBy: null, kills: 0, location: null, hangar: null,
-  shipId: null, lastShip: null, shard: null, system: null, qtArrived: null, lag: null, downedBy: null, refinery: null, stored: null, jumps: 0, qtRoute: null, jump: null });
+  shipId: null, lastShip: null, shard: null, system: null, qtArrived: null, lag: null, downedBy: null, refinery: null, stored: null, jumps: 0, qtRoute: null, jump: null, trade: null });
 
 /** 'sc-alpha-4.3.2' -> '4.3.2' */
 export const version = branch => (branch || '').replace(/^sc-alpha-/i, '');
@@ -507,6 +543,14 @@ function step(state, ev) {
       if (!m || m.status !== 'active') return live;
       return { ...live, mission: { ...m, status: ev.kind, seq: m.seq + 1 } };
     }
+    case 'contract-kind': {
+      // The first marker of an accepted contract names its kind.
+      const m = state.mission;
+      return !m || m.status !== 'active' || m.kind ? live : { ...live, mission: { ...m, kind: { org: ev.org, system: ev.system, difficulty: ev.difficulty, kind: ev.kind } } };
+    }
+    case 'trade': return { ...live, trade: { what: ev.what, item: ev.item, qty: ev.qty, scu: ev.scu, amount: ev.amount, shop: ev.shop } };
+    case 'trade-failed':
+      return state.trade && state.trade.scu && !state.trade.failed && state.trade.what === ev.what ? { ...live, trade: { ...state.trade, failed: true } } : live;
     case 'objective': {
       const m = state.mission || { contract: null, objective: null, status: 'active', seq: 0 };
       if (ev.kind === 'new') return m.objective === ev.text && m.status === 'active' ? live : { ...live, mission: { ...m, objective: ev.text, target: null, status: 'active', seq: m.seq + 1 } };
@@ -531,7 +575,7 @@ function step(state, ev) {
 /** A fresh tally, from the log time a session started (ISO string or null). */
 export const NEW_TALLY = Object.freeze({ start: null, end: null, kills: 0, injuries: 0, deaths: 0, dropped: null, ships: [], missions: 0, failed: 0, crimeMax: 0, places: [], routes: 0,
   // For the Log page's history: ms in each ship's seat, what downed you or your ship, and each contract.
-  seatMs: {}, combat: [], contracts: [] });
+  seatMs: {}, combat: [], contracts: [], trades: [] });
 /** At most this many combat events and contracts are kept per session. */
 const KEEP = 60;
 const keep = (xs, x) => (xs.length >= KEEP ? xs : [...xs, x]);
@@ -570,12 +614,23 @@ export function tally(t, a, b, ts) {
   // Each contract once, with how it ended: accepted, then complete, failed or withdrawn.
   if (mb?.contract && mb.seq !== ma?.seq) {
     const last = n.contracts[n.contracts.length - 1];
-    if (mb.status === 'active' && (ma?.contract !== mb.contract || ma?.status !== 'active')) n.contracts = keep(n.contracts, { at, title: mb.contract, status: 'active' });
+    if (mb.status === 'active' && (ma?.contract !== mb.contract || ma?.status !== 'active')) n.contracts = keep(n.contracts, { at, title: mb.contract, status: 'active', ...mb.kind });
     else if (mb.status !== 'active' && mb.status !== ma?.status) {
       n.contracts = last?.title === mb.contract && last.status === 'active'
         ? [...n.contracts.slice(0, -1), { ...last, status: mb.status, end: at }]
-        : keep(n.contracts, { at, title: mb.contract, status: mb.status, end: at });
+        : keep(n.contracts, { at, title: mb.contract, status: mb.status, end: at, ...mb.kind });
     }
+  }
+  // Contract kind, from the marker that follows its acceptance.
+  if (mb?.kind && !ma?.kind && mb.seq === ma?.seq) {
+    const last = n.contracts[n.contracts.length - 1];
+    if (last?.title === mb.contract && !last.kind) n.contracts = [...n.contracts.slice(0, -1), { ...last, ...mb.kind }];
+  }
+  // Purchases and sales; a commodity trade the shop refused is taken back.
+  if (b.trade && b.trade !== a.trade) {
+    const last = n.trades[n.trades.length - 1];
+    if (b.trade.failed) { if (last?.scu && last.what === b.trade.what && !last.item) n.trades = n.trades.slice(0, -1); }
+    else n.trades = [...n.trades, { at, ...b.trade }].slice(-200);
   }
   if (b.crime > n.crimeMax) n.crimeMax = b.crime;
   if (b.location && b.location !== a.location) { const p = placeName(b.location); if (p && !n.places.includes(p)) n.places = [...n.places, p]; }
