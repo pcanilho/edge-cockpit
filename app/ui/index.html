@@ -27,15 +27,15 @@
   <section class="plate status" id="status">
     <div class="screen" id="mfd">
       <div class="brand"><b>EDGE</b> COCKPIT
-        <span class="link" id="link"><i></i><span id="channel">OFFLINE</span></span><span class="clock" id="clock">00:00</span><button class="help" id="help" aria-label="How the keys work">?</button></div>
+        <span class="link" id="link"><i></i><span id="channel" data-i18n="status.offline"></span></span><span class="clock" id="clock">00:00</span><button class="help" id="help" data-i18n-aria-label="legend.title">?</button></div>
       <div class="hero" id="hero"><svg class="rings" viewBox="0 0 260 260" aria-hidden="true">
         <circle cx="130" cy="130" r="124" stroke-dasharray="1 4"/><circle cx="130" cy="130" r="112" opacity=".4"/>
         <path d="M130 0v14M130 246v14M0 130h14M246 130h14"/></svg><div class="figure" id="figure"></div></div>
-      <div class="name" id="ship-name">Standing by</div>
-      <div class="role" id="ship-role">Waiting for Star Citizen</div>
+      <div class="name" id="ship-name" data-i18n="status.standingBy"></div>
+      <div class="role" id="ship-role" data-i18n="status.waiting"></div>
       <div class="facts">
-        <div class="mission" id="mission" hidden><small id="mission-kind">Mission</small><b id="mission-obj"></b><p id="mission-text"></p><div class="mtags"><span class="at" id="mission-at"></span><span id="mission-tags"></span></div></div>
-        <div class="where" id="where" hidden><small>Location</small><b id="where-name"></b><span id="where-note"></span><div class="qt" id="qt" hidden><svg class="i" viewBox="0 0 24 24"></svg><span id="qt-name"></span></div></div>
+        <div class="mission" id="mission" hidden><small id="mission-kind" data-i18n="status.mission"></small><b id="mission-obj"></b><p id="mission-text"></p><div class="mtags"><span class="at" id="mission-at"></span><span id="mission-tags"></span></div></div>
+        <div class="where" id="where" hidden><small data-i18n="status.location"></small><b id="where-name"></b><span id="where-note"></span><div class="qt" id="qt" hidden><svg class="i" viewBox="0 0 24 24"></svg><span id="qt-name"></span></div></div>
         <svg class="orrery" id="orrery" viewBox="0 0 302 52" hidden></svg>
         <div class="chips">
           <button class="chip" id="law" hidden><i></i><span></span></button>
@@ -53,8 +53,8 @@
           <button class="chip warn" id="binds-chip" hidden><i></i><span></span></button>
           <button class="chip warn" id="touch-chip" hidden><i></i><span></span></button>
           <button class="chip warn" id="fit-chip" hidden><i></i><span></span></button>
-          <button class="chip ok" id="tele-chip" hidden><i></i><span>Telemetry live</span></button>
-          <button class="chip auto" id="auto"><i></i><span>Follow game</span></button>
+          <button class="chip ok" id="tele-chip" hidden><i></i><span data-i18n="chips.telemetryLive"></span></button>
+          <button class="chip auto" id="auto"><i></i><span data-i18n="chips.followGame"></span></button>
         </div>
       </div>
     </div>
@@ -65,13 +65,13 @@
 
   <div class="sheet picker" id="picker" hidden>
     <nav class="tabs" id="pick-tabs">
-      <h2 id="pick-title">Add a key</h2>
+      <h2 id="pick-title" data-i18n="picker.title"></h2>
       <p class="pick-now" id="pick-now"></p>
-      <button class="tab quit" id="pick-clear"><span>Clear slot</span></button>
+      <button class="tab quit" id="pick-clear"><span data-i18n="picker.clear"></span></button>
     </nav>
     <div class="panes">
-      <button class="close" id="pick-close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-      <div class="pick-search empty" id="pick-search" role="button"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="pick-q">Search all keys</span><i></i><small id="pick-count"></small></div>
+      <button class="close" id="pick-close" data-i18n-aria-label="common.close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div class="pick-search empty" id="pick-search" role="button"><svg class="i" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span id="pick-q" data-i18n="picker.search"></span><i></i><small id="pick-count"></small></div>
       <div class="pick-grid" id="pick-grid"></div>
       <div class="pick-kb" id="pick-kb" hidden></div>
     </div>
@@ -79,122 +79,122 @@
 
   <div class="sheet" id="sheet" hidden>
     <nav class="tabs" id="tabs">
-      <h2>Settings</h2>
-      <button class="tab" data-sec="general"><svg class="i" viewBox="0 0 24 24"></svg><span>General</span></button>
-      <button class="tab" data-sec="link"><svg class="i" viewBox="0 0 24 24"></svg><span>Game link</span></button>
-      <button class="tab" data-sec="screen"><svg class="i" viewBox="0 0 24 24"></svg><span>Screen</span></button>
-      <button class="tab" data-sec="feedback"><svg class="i" viewBox="0 0 24 24"></svg><span>Feedback</span></button>
-      <button class="tab" data-sec="phones"><svg class="i" viewBox="0 0 24 24"></svg><span>Devices</span><i class="dot" id="phones-dot" hidden></i></button>
-      <button class="tab" data-sec="binds"><svg class="i" viewBox="0 0 24 24"></svg><span>Keybinds</span><i class="dot warn" id="binds-dot" hidden></i></button>
-      <button class="tab" data-sec="profile"><svg class="i" viewBox="0 0 24 24"></svg><span>Profile</span></button>
-      <button class="tab" data-sec="about"><svg class="i" viewBox="0 0 24 24"></svg><span>About</span><i class="dot" id="tab-dot" hidden></i></button>
-      <button class="tab quit" id="act-quit"><svg class="i" viewBox="0 0 24 24"></svg><span>Quit</span></button>
+      <h2 data-i18n="settings.title"></h2>
+      <button class="tab" data-sec="general"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.general"></span></button>
+      <button class="tab" data-sec="link"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.link"></span></button>
+      <button class="tab" data-sec="screen"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.screen"></span></button>
+      <button class="tab" data-sec="feedback"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.feedback"></span></button>
+      <button class="tab" data-sec="phones"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.phones"></span><i class="dot" id="phones-dot" hidden></i></button>
+      <button class="tab" data-sec="binds"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.binds"></span><i class="dot warn" id="binds-dot" hidden></i></button>
+      <button class="tab" data-sec="profile"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.profile"></span></button>
+      <button class="tab" data-sec="about"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.about"></span><i class="dot" id="tab-dot" hidden></i></button>
+      <button class="tab quit" id="act-quit"><svg class="i" viewBox="0 0 24 24"></svg><span data-i18n="settings.tab.quit"></span></button>
     </nav>
     <div class="panes">
-      <button class="close" id="sheet-close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="close" id="sheet-close" data-i18n-aria-label="common.close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <section class="pane" data-sec="general">
-        <h3>General</h3>
+        <h3 data-i18n="settings.tab.general"></h3>
         <div class="rows">
-          <button class="opt" data-opt="autostart" data-app><span class="txt">Start with Windows<small>Waits in the tray and shows itself when you play</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="auto"><span class="txt">Follow game<small>Turn pages to match your seat, ship and status</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="recap"><span class="txt">Session recap<small>When you leave the game: time played, injuries, missions, ships, places and why it ended</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="anywhere"><span class="txt">Test mode<small>Send keys to any window, not just the game</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="stack"><span class="txt">Two rows on a tall screen<small>On a screen that isn't ultra-wide, stacks the console for bigger keys</small></span><span class="knob"></span></button>
-          <button class="act" id="act-wipe"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Wipe lock<small>Touches off for 15 s to clean the screen. Or hold the clock</small></span></button>
-          <button class="act" id="act-sleep"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Screen off now<small>Touch the screen to wake it</small></span></button>
-          <button class="act" id="act-setup"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Setup check<small>Touchscreen, game, control profile and admin rights</small></span></button>
-          <button class="act" id="act-legend"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">How the keys work<small>Hold ring, long press, macros, switches and covers. Or tap the ? on the status screen</small></span></button>
+          <button class="opt" data-opt="autostart" data-app><span class="txt" data-i18n="settings.general.autostart"><small data-i18n="settings.general.autostartNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="auto"><span class="txt" data-i18n="settings.general.auto"><small data-i18n="settings.general.autoNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="recap"><span class="txt" data-i18n="settings.general.recap"><small data-i18n="settings.general.recapNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="anywhere"><span class="txt" data-i18n="settings.general.anywhere"><small data-i18n="settings.general.anywhereNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="stack"><span class="txt" data-i18n="settings.general.stack"><small data-i18n="settings.general.stackNote"></small></span><span class="knob"></span></button>
+          <button class="act" id="act-wipe"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.general.wipe"><small data-i18n="settings.general.wipeNote"></small></span></button>
+          <button class="act" id="act-sleep"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.general.sleep"><small data-i18n="settings.general.sleepNote"></small></span></button>
+          <button class="act" id="act-setup"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.general.setup"><small data-i18n="settings.general.setupNote"></small></span></button>
+          <button class="act" id="act-legend"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.general.legend"><small data-i18n="settings.general.legendNote"></small></span></button>
         </div>
       </section>
       <section class="pane" data-sec="link" hidden>
-        <h3>Game link</h3>
+        <h3 data-i18n="settings.tab.link"></h3>
         <div class="rows">
-          <div class="opt choice" id="link-row"><span class="txt">Telemetry<small id="link-note">The game isn't sharing it. The console runs from Game.log and your keys, as before</small></span><span class="chip warn" id="link-state"><i></i><span>Off</span></span></div>
-          <div class="opt choice" id="layout-row"><span class="txt">Layout<small>Telemetry shows the game's own switch states and instruments while it shares them. Classic is the console without them</small></span><span class="seg" id="layout-seg"><button data-v="telemetry">Telemetry</button><button data-v="classic">Classic</button></span></div>
-          <div class="opt choice wide" id="tlpages-row"><span class="txt">Telemetry pages<small id="tlpages-note">Tap a page to take it out of the swipe or put it back</small></span><span class="seg" id="tlpages-seg"></span></div>
-          <div class="opt choice" id="press-row"><span class="txt">Last press<small id="press-note">Nothing pressed yet</small></span></div>
-          <button class="opt" data-opt="gameSend"><span class="txt">Send commands through the game<small>On 5.0, presses go to the game directly. Your keys stay as the fallback. 4.10 only shares state</small></span><span class="knob"></span></button>
-          <button class="act" id="act-telemetry"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt"><span id="tele-act">Turn telemetry on</span><small id="tele-act-note">For 4.10 and 5.0. Restart the RSI Launcher and the game afterwards</small></span></button>
-          <button class="act" id="act-record"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt"><span id="rec-act">Record telemetry</span><small id="rec-note">Saves up to ten minutes of what the game sends, for a bug report</small></span></button>
+          <div class="opt choice" id="link-row"><span class="txt" data-i18n="settings.link.telemetry"><small id="link-note" data-i18n="settings.link.offNote"></small></span><span class="chip warn" id="link-state"><i></i><span data-i18n="common.off"></span></span></div>
+          <div class="opt choice" id="layout-row"><span class="txt" data-i18n="settings.link.layout"><small data-i18n="settings.link.layoutNote"></small></span><span class="seg" id="layout-seg"><button data-v="telemetry" data-i18n="settings.link.layoutTelemetry"></button><button data-v="classic" data-i18n="settings.link.layoutClassic"></button></span></div>
+          <div class="opt choice wide" id="tlpages-row"><span class="txt" data-i18n="settings.link.pages"><small id="tlpages-note" data-i18n="settings.link.pagesNote"></small></span><span class="seg" id="tlpages-seg"></span></div>
+          <div class="opt choice" id="press-row"><span class="txt" data-i18n="settings.link.lastPress"><small id="press-note" data-i18n="settings.link.nothingPressed"></small></span></div>
+          <button class="opt" data-opt="gameSend"><span class="txt" data-i18n="settings.link.gameSend"><small data-i18n="settings.link.gameSendNote"></small></span><span class="knob"></span></button>
+          <button class="act" id="act-telemetry"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt"><span id="tele-act" data-i18n="settings.link.turnOn"></span><small id="tele-act-note" data-i18n="settings.link.turnOnNote"></small></span></button>
+          <button class="act" id="act-record"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt"><span id="rec-act" data-i18n="settings.link.record"></span><small id="rec-note" data-i18n="settings.link.recordNote"></small></span></button>
         </div>
       </section>
       <section class="pane" data-sec="screen" hidden>
-        <h3>Screen</h3>
+        <h3 data-i18n="settings.tab.screen"></h3>
         <div class="rows r3">
-          <button class="opt" data-opt="screen_off" data-app><span class="txt">Screen off when not playing<small id="screen-note">Wakes when Star Citizen starts, or on a touch</small></span><span class="knob"></span></button>
-          <div class="opt choice" id="night-row"><span class="txt">Night mode<small id="night-note">Dims the console for dark rooms</small></span><span class="seg" id="night-seg"><button data-v="off">Off</button><button data-v="auto">Auto</button><button data-v="on">On</button></span></div>
-          <button class="opt" data-opt="large"><span class="txt">Large labels<small>Bigger key text, for glare or a screen further away</small></span><span class="knob"></span></button>
-          <div class="opt choice theme-row" id="theme-row"><span class="txt">Maker theme<small id="theme-note">Plates and trim follow the maker of the ship you fly</small></span><span class="seg" id="theme-seg"><button data-v="auto">Auto</button><button data-v="off">Off</button><button data-v="DRAK">Drake</button><button data-v="AEGS">Aegis</button><button data-v="ORIG">Origin</button><button data-v="MISC">MISC</button><button data-v="ANVL">Anvil</button><button data-v="RSI">RSI</button><button data-v="CRUS">Crusader</button><button data-v="ARGO">Argo</button><button data-v="CNOU">C.O.</button></span></div>
-          <div class="opt choice" id="nightlight-row"><span class="txt">Night backlight<small id="nightlight-note">Screen backlight at night</small></span><span class="seg" id="nightlight-seg"><button data-v="10">10 %</button><button data-v="30">30 %</button><button data-v="50">50 %</button><button data-v="0">Off</button></span></div>
-          <div class="opt choice" id="plates-row"><span class="txt">Ship plates here<small id="plates-note">The rest grow to fill</small></span><span class="seg" id="plates-seg"><button data-v="power">Power</button><button data-v="role">Role</button><button data-v="flight">Flight</button><button data-v="gear">Gear</button></span></div>
-          <div class="opt choice" id="size-row"><span class="txt">Size<small id="size-note">Fit grows the console to fill the screen</small></span><span class="seg" id="size-seg"><button data-v="fit">Fit</button><button data-v="actual">Actual size</button></span></div>
+          <button class="opt" data-opt="screen_off" data-app><span class="txt" data-i18n="settings.screen.screenOff"><small id="screen-note" data-i18n="settings.screen.screenOffNote"></small></span><span class="knob"></span></button>
+          <div class="opt choice" id="night-row"><span class="txt" data-i18n="settings.screen.night"><small id="night-note" data-i18n="settings.screen.nightNote"></small></span><span class="seg" id="night-seg"><button data-v="off" data-i18n="common.off"></button><button data-v="auto" data-i18n="common.auto"></button><button data-v="on" data-i18n="common.on"></button></span></div>
+          <button class="opt" data-opt="large"><span class="txt" data-i18n="settings.screen.large"><small data-i18n="settings.screen.largeNote"></small></span><span class="knob"></span></button>
+          <div class="opt choice theme-row" id="theme-row"><span class="txt" data-i18n="settings.screen.theme"><small id="theme-note" data-i18n="settings.screen.themeNote"></small></span><span class="seg" id="theme-seg"><button data-v="auto" data-i18n="common.auto"></button><button data-v="off" data-i18n="common.off"></button><button data-v="DRAK">Drake</button><button data-v="AEGS">Aegis</button><button data-v="ORIG">Origin</button><button data-v="MISC">MISC</button><button data-v="ANVL">Anvil</button><button data-v="RSI">RSI</button><button data-v="CRUS">Crusader</button><button data-v="ARGO">Argo</button><button data-v="CNOU">C.O.</button></span></div>
+          <div class="opt choice" id="nightlight-row"><span class="txt" data-i18n="settings.screen.nightLight"><small id="nightlight-note" data-i18n="settings.screen.nightLightNote"></small></span><span class="seg" id="nightlight-seg"><button data-v="10">10 %</button><button data-v="30">30 %</button><button data-v="50">50 %</button><button data-v="0" data-i18n="common.off"></button></span></div>
+          <div class="opt choice" id="plates-row"><span class="txt" data-i18n="settings.screen.plates"><small id="plates-note" data-i18n="settings.screen.platesNote"></small></span><span class="seg" id="plates-seg"><button data-v="power" data-i18n="settings.screen.plate.power"></button><button data-v="role" data-i18n="settings.screen.plate.role"></button><button data-v="flight" data-i18n="settings.screen.plate.flight"></button><button data-v="gear" data-i18n="settings.screen.plate.gear"></button></span></div>
+          <div class="opt choice" id="size-row"><span class="txt" data-i18n="settings.screen.size"><small id="size-note" data-i18n="settings.screen.sizeNote"></small></span><span class="seg" id="size-seg"><button data-v="fit" data-i18n="settings.screen.sizeFit"></button><button data-v="actual" data-i18n="settings.screen.sizeActual"></button></span></div>
         </div>
-        <h4 class="sub with-act">Show the console on<button id="act-identify">Identify screens</button></h4>
+        <h4 class="sub with-act" data-i18n="settings.screen.showOn"><button id="act-identify" data-i18n="settings.screen.identify"></button></h4>
         <div class="displays" id="displays"></div>
-        <div class="health warn" id="touch-health" hidden><i></i><div class="txt"><b>Touches land on another display</b><p>Windows has the touchscreen mapped to a different display than the console.</p></div>
-          <button class="act" id="act-touch"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Fix touch<small>Touch the screen Windows asks for</small></span></button></div>
+        <div class="health warn" id="touch-health" hidden><i></i><div class="txt"><b data-i18n="settings.screen.touchElsewhere"></b><p data-i18n="settings.screen.touchElsewhereNote"></p></div>
+          <button class="act" id="act-touch"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.screen.fixTouch"><small data-i18n="settings.screen.fixTouchNote"></small></span></button></div>
         <div class="health warn" id="fit-health" hidden><i></i><div class="txt"><b></b><p></p></div>
-          <button class="act" id="act-refit"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Refit<small></small></span></button></div>
+          <button class="act" id="act-refit"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.screen.refit"><small></small></span></button></div>
       </section>
       <section class="pane" data-sec="feedback" hidden>
-        <h3>Feedback</h3>
+        <h3 data-i18n="settings.tab.feedback"></h3>
         <div class="rows">
-          <button class="opt" data-opt="mute"><span class="txt">Mute all<small>No click sounds and no alert tones on this screen</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="sound"><span class="txt">Click sounds<small>A short tick on every touch, pitched by the kind of control</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="alertSound"><span class="txt">Alert sound<small>A short tone with CrimeStat, armistice, ship, hangar, party and timer alerts</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="flash"><span class="txt">Press flash<small>Lights a control when its key goes out</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="shapes"><span class="txt">Shapes for colour<small>Amber marks as triangles, red as diamonds, green as rings</small></span><span class="knob"></span></button>
-          <button class="opt" data-opt="calm"><span class="txt">Reduce motion<small>No flashing frame, blinking or sliding</small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="mute"><span class="txt" data-i18n="settings.feedback.mute"><small data-i18n="settings.feedback.muteNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="sound"><span class="txt" data-i18n="settings.feedback.sound"><small data-i18n="settings.feedback.soundNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="alertSound"><span class="txt" data-i18n="settings.feedback.alertSound"><small data-i18n="settings.feedback.alertSoundNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="flash"><span class="txt" data-i18n="settings.feedback.flash"><small data-i18n="settings.feedback.flashNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="shapes"><span class="txt" data-i18n="settings.feedback.shapes"><small data-i18n="settings.feedback.shapesNote"></small></span><span class="knob"></span></button>
+          <button class="opt" data-opt="calm"><span class="txt" data-i18n="settings.feedback.calm"><small data-i18n="settings.feedback.calmNote"></small></span><span class="knob"></span></button>
         </div>
       </section>
       <section class="pane" data-sec="phones" hidden>
-        <h3>Devices</h3>
+        <h3 data-i18n="settings.tab.phones"></h3>
         <div class="ph-pane">
           <div class="pair-card">
-            <div class="qr" id="ph-qr"></div><small>Pairing code</small><div class="code" id="ph-code">––– –––</div>
+            <div class="qr" id="ph-qr"></div><small data-i18n="settings.phones.code"></small><div class="code" id="ph-code">––– –––</div>
             <div class="addr" id="ph-addr"></div>
-            <p id="ph-help">Scan the QR with a phone or tablet to pair it (tap the QR to enlarge it). On another computer, open the address and enter the code. On a phone, <b>Add to Home Screen</b> opens it full screen. The code changes every 2 minutes. Only paired devices can press keys.</p>
-            <button class="opt" id="ph-enable"><span class="txt">Devices on this network<small>Off stops the link and closes its port</small></span><span class="knob"></span></button>
+            <p id="ph-help" data-i18n-html="settings.phones.help"></p>
+            <button class="opt" id="ph-enable"><span class="txt" data-i18n="settings.phones.enable"><small data-i18n="settings.phones.enableNote"></small></span><span class="knob"></span></button>
           </div>
           <div class="plist" id="ph-list"></div>
         </div>
       </section>
       <section class="pane" data-sec="binds" hidden>
-        <h3>Keybinds</h3>
+        <h3 data-i18n="settings.tab.binds"></h3>
         <div class="health warn" id="binds-lost" hidden><i></i><div class="txt"><b></b><p></p></div></div>
         <div class="health" id="bind-health"><i></i><div class="txt"><b></b><p></p></div></div>
         <div class="rows">
-          <button class="act" id="act-restore" hidden><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Restore my binds<small id="restore-note"></small></span></button>
-          <button class="act" id="act-keep" hidden><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Keep them as they are<small>I changed them myself</small></span></button>
-          <button class="act" id="act-binds"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Reload my binds<small id="binds-note">Default binds</small></span></button>
-          <button class="act" id="act-install"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Add the console's binds to the game<small>Then pick "edge-cockpit" in Control Profiles</small></span></button>
-          <button class="act" id="act-admin"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Run as administrator<small>Only if the game runs as administrator</small></span></button>
+          <button class="act" id="act-restore" hidden><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.binds.restore"><small id="restore-note"></small></span></button>
+          <button class="act" id="act-keep" hidden><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.binds.keep"><small data-i18n="settings.binds.keepNote"></small></span></button>
+          <button class="act" id="act-binds"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.binds.reload"><small id="binds-note" data-i18n="settings.binds.defaultBinds"></small></span></button>
+          <button class="act" id="act-install"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.binds.install"><small data-i18n="settings.binds.installNote"></small></span></button>
+          <button class="act" id="act-admin"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.binds.admin"><small data-i18n="settings.binds.adminNote"></small></span></button>
         </div>
       </section>
       <section class="pane" data-sec="profile" hidden>
-        <h3>Profile</h3>
-        <p class="lead">One file with your settings, plate order, ship roles and keyboard binds, to move to another PC or keep as a backup. It lives in Documents\Edge Cockpit\profile.json.</p>
+        <h3 data-i18n="settings.tab.profile"></h3>
+        <p class="lead" data-i18n="settings.profile.lead"></p>
         <div class="rows">
-          <button class="act" id="act-save"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Save profile<small>Writes profile.json, replacing the last one</small></span></button>
-          <button class="act" id="act-load"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Load profile<small>Applies profile.json and adds its binds to the game's Control Profiles</small></span></button>
+          <button class="act" id="act-save"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.profile.save"><small data-i18n="settings.profile.saveNote"></small></span></button>
+          <button class="act" id="act-load"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.profile.load"><small data-i18n="settings.profile.loadNote"></small></span></button>
         </div>
       </section>
       <section class="pane" data-sec="about" hidden>
-        <h3>About</h3>
+        <h3 data-i18n="settings.tab.about"></h3>
         <div class="about">
           <aside class="updates" id="updates">
             <h4>Edge Cockpit <span id="version"></span></h4>
-            <p class="upd-state" id="upd-state">Checks for updates while you are not playing</p>
+            <p class="upd-state" id="upd-state" data-i18n="settings.about.checks"></p>
             <div class="notes" id="upd-notes" hidden></div>
-            <button class="act" id="act-update" hidden><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Install and restart<small id="upd-size">Takes a few seconds</small></span></button>
+            <button class="act" id="act-update" hidden><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.about.install"><small id="upd-size" data-i18n="settings.about.installNote"></small></span></button>
           </aside>
           <aside class="updates report">
-            <h4>Something wrong?</h4>
-            <p class="upd-state">Report a problem saves a report file and opens the bug form on GitHub, filled in. Nothing leaves this PC unless you post it. The file is plain text: read it first if you like.</p>
-            <p class="upd-state">It holds the app, Windows and game versions, your screens and their scale, the keybind check, your settings and the last 300 Game.log lines the console read, with your handle, other players' names, ID numbers and addresses taken out.</p>
-            <button class="act" id="act-report"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt">Report a problem<small>Saves Documents\Edge Cockpit\report.txt</small></span></button>
+            <h4 data-i18n="settings.about.wrong"></h4>
+            <p class="upd-state" data-i18n="settings.about.reportLead"></p>
+            <p class="upd-state" data-i18n="settings.about.reportHolds"></p>
+            <button class="act" id="act-report"><svg class="i" viewBox="0 0 24 24"></svg><span class="txt" data-i18n="settings.about.report"><small data-i18n="settings.about.reportNote"></small></span></button>
           </aside>
-          <p class="fine">Hold the EDGE COCKPIT title for 2 seconds to see performance. Unofficial fan project, not affiliated with Cloud Imperium Games. Ship outlines and renders from FleetYards.net. Commodity prices reported by players on UEX (uexcorp.space). Licensed under GPL-3.0 or later.</p>
+          <p class="fine" data-i18n="settings.about.fine"></p>
         </div>
       </section>
     </div>
@@ -202,35 +202,35 @@
   <div class="banner" id="banner" role="alert"></div>
   <div class="recap" id="recap" role="dialog" aria-labelledby="rc-title" hidden>
     <div class="rc-card">
-      <small>Session recap</small><h3 id="rc-title"><span id="rc-time"></span> in the verse</h3>
+      <small data-i18n="recap.title"></small><h3 id="rc-title"></h3>
       <div class="rc-stats" id="rc-stats"></div>
       <div class="rc-lists" id="rc-lists"></div>
-      <div class="upd-btns"><button class="go" id="rc-close">Done</button></div>
+      <div class="upd-btns"><button class="go" id="rc-close" data-i18n="common.done"></button></div>
     </div>
   </div>
   <div class="setup" id="setup" role="dialog" aria-labelledby="su-title" hidden>
     <div class="su-card">
-      <small id="su-count">Setup</small><h3 id="su-title">Set up Edge Cockpit</h3>
+      <small id="su-count" data-i18n="setup.label"></small><h3 id="su-title" data-i18n="setup.title"></h3>
       <div class="su-rows" id="su-rows"></div>
-      <div class="su-foot"><p class="su-test" id="su-test"></p><div class="upd-btns"><button class="later" id="su-key">Test a key</button><button class="go" id="su-done">Done</button></div></div>
+      <div class="su-foot"><p class="su-test" id="su-test"></p><div class="upd-btns"><button class="later" id="su-key" data-i18n="setup.testKey"></button><button class="go" id="su-done" data-i18n="common.done"></button></div></div>
     </div>
   </div>
   <div class="setup legend" id="legend" role="dialog" aria-labelledby="lgd-title" hidden>
     <div class="su-card lgd-card">
-      <small>Controls</small><h3 id="lgd-title">How the keys work</h3>
+      <small data-i18n="legend.label"></small><h3 id="lgd-title" data-i18n="legend.title"></h3>
       <div class="lgd-rows" id="lgd-rows"></div>
-      <div class="su-foot"><p class="su-test">Open this again from the ? at the top of the status screen.</p><div class="upd-btns"><button class="go" id="lgd-done">Got it</button></div></div>
+      <div class="su-foot"><p class="su-test" data-i18n="legend.again"></p><div class="upd-btns"><button class="go" id="lgd-done" data-i18n="legend.gotIt"></button></div></div>
     </div>
   </div>
   <div class="upd-prompt" id="upd-prompt" role="dialog" aria-labelledby="upd-p-title" hidden>
     <div class="upd-card">
-      <small>Update ready</small><h3 id="upd-p-title"></h3>
+      <small data-i18n="update.ready"></small><h3 id="upd-p-title"></h3>
       <div class="notes" id="upd-p-notes"></div>
-      <div class="upd-btns"><button class="later" id="upd-later">Later</button><button class="go" id="upd-now">Update now</button></div>
-      <p class="upd-fine">Takes a few seconds and the console restarts. Never offered while Star Citizen is running.</p>
+      <div class="upd-btns"><button class="later" id="upd-later" data-i18n="update.later"></button><button class="go" id="upd-now" data-i18n="update.now"></button></div>
+      <p class="upd-fine" data-i18n="update.fine"></p>
     </div>
   </div>
-  <div class="wipe" id="wipe" hidden><b>Cleaning</b><span id="wipe-left">Touches are off for 15 s</span><small>Hold anywhere for 1 s to end it now</small></div>
+  <div class="wipe" id="wipe" hidden><b data-i18n="wipe.title"></b><span id="wipe-left" data-i18n="wipe.left"></span><small data-i18n="wipe.end"></small></div>
   <div class="toast" id="toast" role="status"><span id="toast-text"></span><button id="toast-act" hidden></button></div>
 </div>
 <div class="dark" id="dark" hidden></div>

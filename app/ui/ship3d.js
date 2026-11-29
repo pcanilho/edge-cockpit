@@ -4,6 +4,8 @@
 // Paint is the user's pick: the game doesn't say which one is on the ship. Nothing is bundled:
 // models and textures come from FleetYards the first time and are kept in the browser cache.
 // It draws only when something changes (a drag, a new value), never in a loop.
+import { tr } from './lib/i18n.js';
+
 const CACHE = 'ec-models-v1';
 let lib = null;
 async function three() {
@@ -36,11 +38,11 @@ const forget = url => caches.open(CACHE).then(c => c.delete(url)).catch(() => {}
 
 /** What the view says when the model can't be shown. Every line fits the Edge in full. */
 function why(e) {
-  if (e.kind === 'http') return `FleetYards didn't send the 3D model (error ${e.status})`;
-  if (e.kind === 'file') return 'The 3D model file from FleetYards couldn\'t be read';
-  if (e.kind === 'gpu') return 'This screen\'s graphics can\'t draw 3D';
-  if (e.kind === 'lost') return 'The graphics driver reset the 3D view';
-  return navigator.onLine ? 'The 3D model download from FleetYards stopped' : 'Offline: the 3D model loads once you\'re online';
+  if (e.kind === 'http') return tr('s3.http', { status: e.status });
+  if (e.kind === 'file') return tr('s3.file');
+  if (e.kind === 'gpu') return tr('s3.gpu');
+  if (e.kind === 'lost') return tr('s3.lost');
+  return navigator.onLine ? tr('s3.stopped') : tr('s3.offline');
 }
 
 const VERT = 'varying vec3 n;varying vec3 v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}';
@@ -52,7 +54,7 @@ export function view(host) {
   canvas.className = 's3-canvas';
   host.prepend(canvas);
   const retry = document.createElement('button');
-  retry.className = 's3-retry'; retry.type = 'button'; retry.textContent = 'Retry';
+  retry.className = 's3-retry'; retry.type = 'button'; retry.textContent = tr('s3.retry');
   host.append(retry);
   const st = { yaw: 40, pitch: 22, zoom: 1.9 };
   let ctx = null, want = {}, shown = {}, frame = 0, failed = null;
@@ -63,7 +65,7 @@ export function view(host) {
   };
   /** Tries the model again: after Retry, or when the connection comes back after a download failed. */
   const again = () => {
-    if (ctx?.lost) { status('Restoring the graphics…'); ctx.r.forceContextRestore(); return; }
+    if (ctx?.lost) { status(tr('s3.restoring')); ctx.r.forceContextRestore(); return; }
     failed = null; set({});
   };
   retry.addEventListener('click', again);
@@ -167,7 +169,7 @@ export function view(host) {
     if (typeof next.hull === 'number') next = { ...next, hull: Math.round(next.hull * 100) / 100 };
     if (Object.keys(next).every(k => want[k] === next[k]) && shown.url === want.url && ctx?.ship) return;
     want = { ...want, ...next };
-    if (!want.url) { status('No 3D model for this ship on FleetYards'); return; }
+    if (!want.url) { status(tr('s3.none')); return; }
     // A model that failed waits for Retry (or the connection coming back): the live stream calls
     // this many times a second, and each call must not download or parse it again.
     if (failed && failed.url === want.url) return;
@@ -179,7 +181,7 @@ export function view(host) {
         if (want.url === shown.loading) return;
         const url = trying = want.url;
         shown.loading = url;
-        status('Loading the 3D model…');
+        status(tr('s3.loading'));
         const m = await load(url);
         if (want.url !== url) { if (shown.loading === url) shown.loading = null; return; }
         if (ctx.ship) { ctx.group.remove(ctx.ship); ctx.ship.traverse(o => { o.geometry?.dispose(); }); }

@@ -116,7 +116,8 @@
         sendRaw({ t: 'ping', at: performance.now() });
       } else if (m.t === 'denied') {
         if (m.why === 'unknown') save(null);
-        phone.error = m.why === 'code' ? 'That code did not match. Check Settings › Devices on the PC.' : null;
+        // Why pairing failed, as a word the phone client turns into text (see ph.pair.err).
+        phone.error = m.why === 'code' ? 'code' : null;
         setState('pair');
       } else if (m.t === 'pong') {
         lastPong = performance.now();
@@ -133,8 +134,10 @@
     };
     ws.onclose = () => {
       clearInterval(pingTimer);
-      for (const [, p] of pending) p.fail(new Error('link down'));
+      // This file is a classic script: the text table comes in through a dynamic import.
+      const failed = [...pending.values()];
       pending.clear();
+      if (failed.length) import('./lib/i18n.js').then(({ tr }) => { for (const p of failed) p.fail(new Error(tr('link.down'))); });
       if (phone.state !== 'pair') setState('offline');
       // A denied pairing closes the link: open a fresh one for the next try.
       setTimeout(connect, phone.state === 'pair' ? 300 : Math.min(5000, 500 * 2 ** retry++));
@@ -142,7 +145,7 @@
   }
 
   function invoke(cmd, args = {}) {
-    if (!linked) return Promise.reject(new Error('Only in the app'));
+    if (!linked) return import('./lib/i18n.js').then(({ tr }) => Promise.reject(new Error(tr('common.onlyInApp'))));
     const call = { t: 'call', n: ++n, cmd, args };
     return new Promise((ok, fail) => {
       pending.set(call.n, { ok, fail });

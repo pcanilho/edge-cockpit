@@ -24,6 +24,7 @@ By contributing you agree that your work is released under [GPL-3.0-or-later](LI
 - **Tests.** New behaviour comes with tests, and a bug fix comes with a test that fails without it. Rust tests live next to the code in `app/src-tauri/src` (`cargo test`), the Game.log reader, role pages and ship lookup in `app/test/*.test.js` (`npm test`), and the rendered console in `app/test/ui.mjs` (`npm run test:ui`).
 - **No warnings.** `cargo clippy -- -D warnings` must be clean, and CI fails on any warning.
 - **Style.** Format Rust with `cargo fmt`. UI code is plain HTML, CSS and JS with no framework and no remote code. Every label must fit on every page; `npm run test:ui` checks it.
+- **Words.** Text the console shows lives in `app/ui/locales/en.js`; code looks it up with `tr('key')` from `app/ui/lib/i18n.js`. Game action and key names stay in the layout. `npm test` fails on a missing or unused key.
 - **Keys.** `layouts/star-citizen.json` is the source of truth for every key. Change it there, not in the generated files.
 - **Dependencies.** Keep them few. New crates must pass `cargo deny check` (licences, advisories, sources).
 - **User-visible changes** get a line under **Unreleased** in [CHANGELOG.md](CHANGELOG.md).

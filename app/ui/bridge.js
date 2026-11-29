@@ -1,6 +1,8 @@
 // The link to the Rust side. Outside the app (a browser preview) it falls back to a
 // stand-in that logs keys and can play a short demo of Game.log lines.
 
+import { tr } from './lib/i18n.js';
+
 const tauri = window.__TAURI__;
 
 export const inApp = !!tauri;
@@ -16,7 +18,7 @@ export async function sendKey(spec, mode, ms, anywhere) {
   sent?.(performance.now() - (mode === 'tap' ? Math.min(5000, Math.max(30, ms ?? 60)) : 0));
 }
 // Outside the app (UI tests, mocks) a page may supply its own readings.
-export const perf = () => tauri ? tauri.core.invoke('perf') : window.xfdTestPerf ? Promise.resolve(window.xfdTestPerf) : Promise.reject(new Error('Only in the app'));
+export const perf = () => tauri ? tauri.core.invoke('perf') : window.xfdTestPerf ? Promise.resolve(window.xfdTestPerf) : Promise.reject(new Error(tr('common.onlyInApp')));
 
 export async function wheel(clicks, anywhere) {
   if (!tauri) { (window.__keys ||= []).push({ wheel: clicks, t: performance.now() }); return; }
@@ -31,8 +33,8 @@ export const pastLogs = () => tauri ? tauri.core.invoke('past_logs') : Promise.r
 export const userShips = () => tauri ? tauri.core.invoke('user_ships') : Promise.resolve(null);
 // Outside the app (UI tests, mocks) a page may supply its own actionmaps.xml.
 export const readBinds = () => tauri ? tauri.core.invoke('read_binds') : Promise.resolve(window.xfdTestBinds ?? null);
-export const installBinds = () => tauri ? tauri.core.invoke('install_binds') : Promise.reject(new Error('Only in the app'));
-const onlyInApp = () => Promise.reject(new Error('Only in the app'));
+export const installBinds = () => tauri ? tauri.core.invoke('install_binds') : Promise.reject(new Error(tr('common.onlyInApp')));
+const onlyInApp = () => Promise.reject(new Error(tr('common.onlyInApp')));
 export const saveProfile = json => tauri ? tauri.core.invoke('save_profile', { json }) : onlyInApp();
 export const loadProfile = () => tauri ? tauri.core.invoke('load_profile') : Promise.resolve(null);
 export const savePageFile = (name, json) => tauri ? tauri.core.invoke('save_page', { name, json }) : onlyInApp();

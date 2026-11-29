@@ -7,6 +7,8 @@
 // A rail along the bottom (the side, held sideways) steps through the views; swipes count
 // only on the rail, since the plates have sliders and levers of their own.
 
+import { tr } from './lib/i18n.js';
+
 const $ = id => document.getElementById(id);
 const PAD = { x: 16, top: 44, bottom: 20 };
 const GAP = 8;
@@ -308,9 +310,9 @@ export function previewPlate(plate, aw, ah, host) {
 // ---------- the phone screen ----------
 
 // Short names, so a rail label stays on one line with its view number.
-const NAMES = { status: 'Status', power: 'Power', role: 'Role', flight: 'Flight', gear: 'Gear', commodities: 'Prices', 'comms and map': 'Comms' };
+const NAMES = { status: tr('ph.name.status'), power: tr('ph.name.power'), role: tr('ph.name.role'), flight: tr('ph.name.flight'), gear: tr('ph.name.gear'), commodities: tr('ph.name.prices'), 'comms and map': tr('ph.name.comms') };
 const keyOf = el => el.id === 'status' ? 'status' : el.dataset.slot || el.querySelector(':scope > .title')?.textContent.trim().toLowerCase() || 'plate';
-const nameOf = el => NAMES[keyOf(el)] || el.querySelector(':scope > .title')?.textContent.trim() || el.querySelector(':scope > .rtitle span')?.textContent.trim() || 'Plate';
+const nameOf = el => NAMES[keyOf(el)] || el.querySelector(':scope > .title')?.textContent.trim() || el.querySelector(':scope > .rtitle span')?.textContent.trim() || tr('ed.plate');
 
 let probe = null;
 /** The screen's safe area (notch, home bar), read through a probe since env() doesn't reach JS. */
@@ -397,7 +399,7 @@ function paintMini() {
   const txt = id => { const e = $(id); return e && !e.closest('[hidden]') ? e.textContent.trim() : ''; };
   const where = txt('where-name'), note = txt('where-note') || txt('qt-name'), obj = txt('mission-obj'), mt = txt('mission-text');
   if (!where && !obj) return false;
-  mini.innerHTML = (where ? `<div><small>Location</small><b></b><span class="qt"></span></div>` : '') + (obj ? `<div><small>Mission</small><b></b><span></span></div>` : '');
+  mini.innerHTML = (where ? `<div><small>${tr('ph.location')}</small><b></b><span class="qt"></span></div>` : '') + (obj ? `<div><small>${tr('ph.mission')}</small><b></b><span></span></div>` : '');
   const blocks = mini.querySelectorAll('div');
   let k = 0;
   if (where) { blocks[k].querySelector('b').textContent = where; blocks[k].querySelector('span').textContent = note; k++; }
@@ -498,10 +500,10 @@ export function init(c) {
   document.body.classList.add('phone');
   const chrome = document.createElement('div');
   chrome.className = 'ph-chrome';
-  chrome.innerHTML = `<header class="ph-top" id="ph-top"><span class="ph-link" id="ph-link"><i></i><span id="ph-link-t">LINK</span></span>
+  chrome.innerHTML = `<header class="ph-top" id="ph-top"><span class="ph-link" id="ph-link"><i></i><span id="ph-link-t">${tr('ph.link')}</span></span>
     <span class="ph-pin" id="ph-pin" hidden><svg class="i" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="ph-pin-name"></span></span>
     <span class="ph-ship" id="ph-ship"></span>
-    <button class="ph-gear" id="ph-gear" aria-label="This device"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></header>
+    <button class="ph-gear" id="ph-gear" aria-label="${tr('ph.thisDevice')}"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button></header>
     <div class="ph-mini" id="ph-mini" hidden></div>
     <nav class="ph-rail" id="ph-rail"></nav>`;
   document.body.appendChild(chrome);
@@ -517,7 +519,7 @@ export function paintTop({ state, rtt, ship }) {
   const l = $('ph-link');
   if (!l) return;
   l.dataset.state = state;
-  $('ph-link-t').textContent = state === 'ok' ? (rtt != null ? `LINK ${rtt} ms` : 'LINK') : state === 'offline' ? 'NO LINK' : 'LINKING';
+  $('ph-link-t').textContent = state === 'ok' ? (rtt != null ? tr('ph.linkMs', { rtt }) : tr('ph.link')) : state === 'offline' ? tr('ph.noLink') : tr('ph.linking');
   if (ship !== undefined) $('ph-ship').textContent = ship || '';
 }
 
@@ -530,11 +532,11 @@ export function linkScreen(state, error) {
     pairEl = document.createElement('div');
     pairEl.className = 'ph-pair';
     pairEl.innerHTML = `<img class="logo" src="icon-192.png" alt=""><h1>EDGE <span>COCKPIT</span></h1>
-      <div class="ph-pairing"><h2>Pair this device</h2><p>Enter the code shown in Settings › Devices on the PC.</p>
+      <div class="ph-pairing"><h2>${tr('ph.pair.title')}</h2><p>${tr('ph.pair.enter')}</p>
         <div class="digits">${'<i></i>'.repeat(6)}</div><p class="err" id="ph-err"></p>
-        <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button class="k" data-k="c">Clear</button><button data-k="0">0</button><button class="k" data-k="b">Back</button></div>
-        <p class="hint">On a phone, add it to your home screen (Share › Add to Home Screen) to open it full screen.</p></div>
-      <div class="ph-wait"><h2 id="ph-wait-t">Looking for the PC</h2><p>Edge Cockpit must be running, with Devices on in Settings, on the same network.</p></div>`;
+        <div class="pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => `<button data-k="${n}">${n}</button>`).join('')}<button class="k" data-k="c">${tr('keyboard.clear')}</button><button data-k="0">0</button><button class="k" data-k="b">${tr('ph.pair.back')}</button></div>
+        <p class="hint">${tr('ph.pair.hint')}</p></div>
+      <div class="ph-wait"><h2 id="ph-wait-t">${tr('ph.pair.looking')}</h2><p>${tr('ph.pair.running')}</p></div>`;
     document.body.appendChild(pairEl);
     pairEl.querySelectorAll('.pad button').forEach(b => b.addEventListener('click', () => {
       ctx?.tick?.('tap');
@@ -546,8 +548,8 @@ export function linkScreen(state, error) {
   }
   pairEl.hidden = state === 'ok';
   pairEl.dataset.state = state;
-  $('ph-err').textContent = error || '';
-  $('ph-wait-t').textContent = state === 'offline' ? 'The PC is out of reach' : 'Looking for the PC';
+  $('ph-err').textContent = error ? tr(`ph.pair.err.${error}`) : '';
+  $('ph-wait-t').textContent = state === 'offline' ? tr('ph.pair.outOfReach') : tr('ph.pair.looking');
   paintDigits();
 }
 function paintDigits() {
@@ -556,9 +558,9 @@ function paintDigits() {
 
 // ---------- this phone's settings ----------
 
-const PLATE_OPTS = [['swipe', 'All'], ['status', 'Status'], ['power', 'Power'], ['role', 'Role'], ['flight', 'Flight'], ['gear', 'Gear']];
+const PLATE_OPTS = [['swipe', tr('ph.all')], ...['status', 'power', 'role', 'flight', 'gear'].map(k => [k, tr(`ph.name.${k}`)])];
 let sheet = null;
-const ONOFF = [['on', 'On'], ['off', 'Off']];
+const ONOFF = [['on', tr('common.on')], ['off', tr('common.off')]];
 /** This phone's own settings: its plate, Copy or Move, touch feedback, unpair. */
 export function openSettings({ set, opts, setOpt, vibrates }) {
   if (!sheet) {
@@ -567,19 +569,19 @@ export function openSettings({ set, opts, setOpt, vibrates }) {
     document.body.appendChild(sheet);
   }
   const seg = (name, list, v) => `<span class="seg" data-seg="${name}">${list.map(([k, l]) => `<button data-v="${k}" class="${k === v ? 'cur' : ''}">${l}</button>`).join('')}</span>`;
-  sheet.innerHTML = `<div class="ph-card"><button class="close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-    <small>This device</small><h3>${(me.name || 'Device').replace(/[<>&]/g, '')}</h3>
-    <h4>Shows</h4>${seg('plate', PLATE_OPTS, me.plate)}
-    <p class="note">All shows every plate: the whole console when the screen is big enough, otherwise one at a time with the rail. A plate keeps this device on it.</p>
-    <h4>On the PC's screen</h4>${seg('mode', [['copy', 'Copy'], ['move', 'Move']], me.mode)}
-    <p class="note">Move takes the plate off the PC's screen while this device is connected.</p>
-    <h4>Feedback</h4>
-    <div class="fb-row"><span>Mute all</span>${seg('mute', ONOFF, opts.mute ? 'on' : 'off')}</div>
-    <div class="fb-row"><span>Click sound</span>${seg('sound', ONOFF, opts.sound ? 'on' : 'off')}</div>
-    <div class="fb-row"><span>Alert sound</span>${seg('alertSound', ONOFF, opts.alertSound ? 'on' : 'off')}</div>
-    ${vibrates ? `<div class="fb-row"><span>Vibration</span>${seg('vibrate', ONOFF, opts.vibrate ? 'on' : 'off')}</div>
-    <p class="note">A short buzz under your finger on every press. On iPhone, one light tick when you lift your finger.</p>` : ''}
-    <div class="row"><button class="act" id="ph-unpair">Unpair this device</button></div></div>`;
+  sheet.innerHTML = `<div class="ph-card"><button class="close" aria-label="${tr('common.close')}"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <small>${tr('ph.thisDevice')}</small><h3>${(me.name || tr('ph.device')).replace(/[<>&]/g, '')}</h3>
+    <h4>${tr('ph.set.shows')}</h4>${seg('plate', PLATE_OPTS, me.plate)}
+    <p class="note">${tr('ph.set.showsNote')}</p>
+    <h4>${tr('ph.set.onPc')}</h4>${seg('mode', [['copy', tr('ph.set.copy')], ['move', tr('ph.set.move')]], me.mode)}
+    <p class="note">${tr('ph.set.moveNote')}</p>
+    <h4>${tr('ph.set.feedback')}</h4>
+    <div class="fb-row"><span>${tr('ph.set.mute')}</span>${seg('mute', ONOFF, opts.mute ? 'on' : 'off')}</div>
+    <div class="fb-row"><span>${tr('ph.set.click')}</span>${seg('sound', ONOFF, opts.sound ? 'on' : 'off')}</div>
+    <div class="fb-row"><span>${tr('ph.set.alert')}</span>${seg('alertSound', ONOFF, opts.alertSound ? 'on' : 'off')}</div>
+    ${vibrates ? `<div class="fb-row"><span>${tr('ph.set.vibration')}</span>${seg('vibrate', ONOFF, opts.vibrate ? 'on' : 'off')}</div>
+    <p class="note">${tr('ph.set.buzz')}</p>` : ''}
+    <div class="row"><button class="act" id="ph-unpair">${tr('ph.set.unpair')}</button></div></div>`;
   sheet.hidden = false;
   sheet.querySelector('.close').addEventListener('click', () => { sheet.hidden = true; });
   sheet.querySelectorAll('.seg').forEach(sg => sg.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {

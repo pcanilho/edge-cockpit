@@ -7,6 +7,8 @@
 // community log readers see in 4.x builds; any line that names a player is only
 // counted when it names you.
 
+import { tr, tro } from './i18n.js';
+
 export const PATTERNS = {
   // CVehicleMovementBase::SetDriver: Local client node [204721322607] granted control token for 'DRAK_Clipper_771690342710' [771690342710]
   seat: /CVehicleMovementBase::(SetDriver|ClearDriver):.*?control token for '([^']+)'/,
@@ -97,17 +99,18 @@ export const PATTERNS = {
 };
 
 // What the game's network and crash codes mean, from community log readers (sc-log-tracker).
-export const DROP_CODES = {
-  30000: 'connection timed out', 30013: 'the server crashed', 30015: 'signed in somewhere else', 30024: 'game services stopped answering',
-  30028: 'idle too long', 41045: 'timed out joining', 41058: 'player lookup failed', 41070: 'timed out loading your character',
-  64004: 'server could not place you', 64008: 'server could not place you', 64010: 'location lookup timed out',
-  67001: 'server database unreachable', 70003: 'sign-in timed out', 70006: 'game files failed the check',
-};
-export const CRASH_KINDS = {
-  STATUS_CRYENGINE_GPU_CRASH: 'graphics driver crash', STATUS_CRYENGINE_OUT_OF_SYSMEM: 'out of memory',
-  STATUS_CRYENGINE_WATCH_DOG: 'the game hung', EXCEPTION_ACCESS_VIOLATION: 'game bug', EXCEPTION_BREAKPOINT: 'game bug',
-  STATUS_CRYENGINE_FATAL_ERROR: 'fatal engine error',
-};
+const words = (o, ns) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, tr(`${ns}.${v}`)]));
+export const DROP_CODES = words({
+  30000: 'timedOut', 30013: 'serverCrashed', 30015: 'signedInElsewhere', 30024: 'servicesStopped',
+  30028: 'idle', 41045: 'joinTimedOut', 41058: 'lookupFailed', 41070: 'characterTimedOut',
+  64004: 'cantPlace', 64008: 'cantPlace', 64010: 'locationTimedOut',
+  67001: 'database', 70003: 'signInTimedOut', 70006: 'filesFailed',
+}, 'drop.code');
+export const CRASH_KINDS = words({
+  STATUS_CRYENGINE_GPU_CRASH: 'gpu', STATUS_CRYENGINE_OUT_OF_SYSMEM: 'memory',
+  STATUS_CRYENGINE_WATCH_DOG: 'hung', EXCEPTION_ACCESS_VIOLATION: 'bug', EXCEPTION_BREAKPOINT: 'bug',
+  STATUS_CRYENGINE_FATAL_ERROR: 'fatal',
+}, 'drop.crash');
 
 /** Game builds this panel was tested on. A different major version shows an "untested" badge. */
 export const TESTED_MAJOR = 4;
@@ -320,8 +323,8 @@ export const untested = state => !!state.build?.branch && Number(version(state.b
 /** 'Stanton1_Lorville' -> 'Lorville', 'RR_HUR_LEO' -> 'RR HUR LEO' */
 // Location ids are internal names: Stanton1_Lorville, AsteroidClusterBase_Nyx_Social_Keeger_001.
 const SYSTEMS = /^(Stanton|Pyro|Nyx)\d*[a-z]?$/i;
-const KINDS = { AsteroidClusterBase: 'Asteroid base', AsteroidBase: 'Asteroid base', RestStop: 'Rest stop', RR: 'Rest stop', Outpost: 'Outpost',
-  Station: 'Station', LandingZone: '', LZ: '', Social: '', Hangar: '', Habs: '', Shop: '' };
+const KINDS = { AsteroidClusterBase: tr('place.asteroidBase'), AsteroidBase: tr('place.asteroidBase'), RestStop: tr('place.restStop'), RR: tr('place.restStop'), Outpost: tr('place.outpost'),
+  Station: tr('place.station'), LandingZone: '', LZ: '', Social: '', Hangar: '', Habs: '', Shop: '' };
 /** { name, kind, system, body } of a location id, for people: Keeger, Asteroid base, Nyx.
  *  body is the planet's number in its system when the id says (Stanton1_Lorville: 1). */
 export function place(id) {
@@ -559,8 +562,8 @@ export const minutes = t => (t.start && t.end ? Math.max(0, Math.round((Date.par
 /** Who a log names as the cause, for people: a player's handle, "an NPC" for spawned AI, null when unknown. */
 export function culprit(name, me) {
   if (!name || /^unknown$/i.test(name)) return null;
-  if (me && name === me.name) return 'yourself';
-  if (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(name)) return 'an NPC';
+  if (me && name === me.name) return tr('log.yourself');
+  if (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(name)) return tr('log.npc');
   return name;
 }
 
@@ -568,61 +571,68 @@ export function culprit(name, me) {
 export function alertsFor(a, b) {
   if (b.menu || a.menu) return [];
   const out = [];
-  if (b.crime > a.crime) out.push({ kind: 'crime', text: `CrimeStat ${b.crime}`, tone: 'bad' });
-  else if (a.crime > 0 && b.crime === 0) out.push({ kind: 'crime', text: 'CrimeStat cleared', tone: 'good' });
-  if (b.armistice && !a.armistice) out.push({ kind: 'armistice', text: 'Armistice zone · weapons safe', tone: 'good' });
-  else if (a.armistice && !b.armistice) out.push({ kind: 'armistice', text: 'Leaving armistice', tone: 'warn' });
+  if (b.crime > a.crime) out.push({ kind: 'crime', text: tr('law.crime', { level: b.crime }), tone: 'bad' });
+  else if (a.crime > 0 && b.crime === 0) out.push({ kind: 'crime', text: tr('alerts.crimeCleared'), tone: 'good' });
+  if (b.armistice && !a.armistice) out.push({ kind: 'armistice', text: tr('alerts.armistice'), tone: 'good' });
+  else if (a.armistice && !b.armistice) out.push({ kind: 'armistice', text: tr('alerts.leavingArmistice'), tone: 'warn' });
   if (b.seated && b.wrecked > a.wrecked && b.ship === a.ship) {
     const who = culprit(b.wreckedBy, b.me);
-    out.push({ kind: 'wreck', text: `${b.wrecked >= 2 ? 'Ship destroyed' : 'Ship disabled'}${who ? ` by ${who}` : ''}`, tone: 'bad' });
+    out.push({ kind: 'wreck', text: who ? tr(b.wrecked >= 2 ? 'alerts.destroyedBy' : 'alerts.disabledBy', { who }) : tr(b.wrecked >= 2 ? 'chips.destroyed' : 'chips.disabled'), tone: 'bad' });
   }
-  if (b.hurt > a.hurt) { const i = b.injuries[b.injuries.length - 1]; if (i) out.push({ kind: 'injury', text: `${cap(i.limb)} injured · tier ${i.tier}`, tone: 'warn' }); }
-  if (b.restricted && !a.restricted) out.push({ kind: 'restricted', text: 'Restricted area · leave or the ship is impounded', tone: 'warn' });
-  if (b.impounded > a.impounded) out.push({ kind: 'impounded', text: 'Ship impounded', tone: 'warn' });
-  if (b.lowFuel && !a.lowFuel) out.push({ kind: 'fuel', text: 'Low fuel', tone: 'warn' });
+  if (b.hurt > a.hurt) { const i = b.injuries[b.injuries.length - 1]; if (i) out.push({ kind: 'injury', text: tr('alerts.injured', { limb: cap(i.limb), tier: i.tier }), tone: 'warn' }); }
+  if (b.restricted && !a.restricted) out.push({ kind: 'restricted', text: tr('alerts.restricted'), tone: 'warn' });
+  if (b.impounded > a.impounded) out.push({ kind: 'impounded', text: tr('alerts.impounded'), tone: 'warn' });
+  if (b.lowFuel && !a.lowFuel) out.push({ kind: 'fuel', text: tr('chips.lowFuel'), tone: 'warn' });
   const p = b.partyEv;
   if (p && p.n !== a.partyEv?.n) {
-    if (p.what === 'invite') out.push({ kind: 'party', text: `Party invite from ${p.who}`, tone: 'good' });
-    if (p.what === 'qt') out.push({ kind: 'party', text: `${p.who} is jumping to you`, tone: 'good' });
-    if (p.what === 'calibrated') out.push({ kind: 'party', text: 'Party jump calibrated', tone: 'good' });
+    if (p.what === 'invite') out.push({ kind: 'party', text: tr('alerts.partyInvite', { who: p.who }), tone: 'good' });
+    if (p.what === 'qt') out.push({ kind: 'party', text: tr('alerts.partyJumping', { who: p.who }), tone: 'good' });
+    if (p.what === 'calibrated') out.push({ kind: 'party', text: tr('alerts.partyCalibrated'), tone: 'good' });
   }
-  if (b.refinery && b.refinery.n !== a.refinery?.n) out.push({ kind: 'refinery', text: `Refinery job done · ${b.refinery.place}`, tone: 'good' });
-  if (b.jump && b.jumps > a.jumps) out.push({ kind: 'jump', text: `Entered ${b.jump.to}`, tone: 'good' });
+  if (b.refinery && b.refinery.n !== a.refinery?.n) out.push({ kind: 'refinery', text: tr('alerts.refinery', { place: b.refinery.place }), tone: 'good' });
+  if (b.jump && b.jumps > a.jumps) out.push({ kind: 'jump', text: tr('alerts.entered', { system: b.jump.to }), tone: 'good' });
   const ha = a.hangar, hb = b.hangar;
-  if (hb?.status === 'granted' && ha?.status !== 'granted') out.push({ kind: 'hangar', text: 'Hangar assigned', tone: 'good' });
-  if (hb?.status === 'called' && hb.lift === 'up' && ha?.lift !== 'up') out.push({ kind: 'hangar', text: `Ship ready · ${hangarName(hb, b.me)}`, tone: 'good' });
+  if (hb?.status === 'granted' && ha?.status !== 'granted') out.push({ kind: 'hangar', text: tr('hangar.assigned'), tone: 'good' });
+  if (hb?.status === 'called' && hb.lift === 'up' && ha?.lift !== 'up') out.push({ kind: 'hangar', text: tr('alerts.shipReady', { hangar: hangarName(hb, b.me) }), tone: 'good' });
   return out;
 }
 
 const cap = t => t.charAt(0).toUpperCase() + t.slice(1);
-const ordinal = n => `${n}${[, 'st', 'nd', 'rd'][(n % 100 >> 3 ^ 1) && n % 10] || 'th'}`;
 
 /** Why the game threw you out, for people: "Disconnected · connection timed out", or null. */
 export function droppedText(d) {
   if (!d) return null;
-  if (d.crash) return `Game crashed${CRASH_KINDS[d.kind] ? ` · ${CRASH_KINDS[d.kind]}` : ''}`;
-  return `Disconnected · ${DROP_CODES[d.code] || `error ${d.code}`}`;
+  if (d.crash) return CRASH_KINDS[d.kind] ? tr('drop.crashedWhy', { why: CRASH_KINDS[d.kind] }) : tr('drop.crashed');
+  return tr('drop.disconnected', { why: DROP_CODES[d.code] || tr('drop.error', { code: d.code }) });
 }
 
 /** A hangar's name for people: "XL Hangar" for your own (the game says "Name's XL Hangar"), else as logged. */
 export function hangarName(h, me) {
   const a = (h?.area || '').trim();
-  if (!a) return 'Hangar';
+  if (!a) return tr('hangar.hangar');
   const own = me && a.startsWith(`${me.name}'s`) ? a.slice(me.name.length + 2).trim() : a.replace(/^\S+'s\s+/, '');
-  return own || 'Hangar';
+  return own || tr('hangar.hangar');
 }
 
 /** The hangar chip's text, or null: what the log says about the ship you called or the hangar you were given. */
 export function hangarText(state) {
   const h = state.hangar;
   if (!h) return null;
-  if (h.status === 'queued') return `Queue ${ordinal(h.place)}${h.wait ? ` · ≤ ${h.wait >= 90 ? `${Math.round(h.wait / 60)} min` : `${Math.round(h.wait)} s`}` : ''}`;
-  if (h.status === 'granted') return h.lift === 'lowering' ? 'Landed · lift going down' : 'Hangar assigned';
+  if (h.status === 'queued') {
+    const place = tro('hangar.place', h.place);
+    return h.wait ? tr('hangar.queueWait', { place, wait: h.wait >= 90 ? tr('hangar.mins', { n: Math.round(h.wait / 60) }) : tr('hangar.secs', { n: Math.round(h.wait) }) }) : tr('hangar.queue', { place });
+  }
+  if (h.status === 'granted') return h.lift === 'lowering' ? tr('hangar.landed') : tr('hangar.assigned');
   const name = hangarName(h, state.me);
-  return { rising: `${name} · lift rising`, up: `${name} · ship ready`, lowering: `${name} · lift going down` }[h.lift] || `${name} · ship called`;
+  return tr(`hangar.lift.${{ rising: 'rising', up: 'up', lowering: 'lowering' }[h.lift] || 'called'}`, { name });
+}
+/** Whether the hangar chip says your hangar or ship is ready (green) rather than on its way. */
+export function hangarReady(state) {
+  const h = state.hangar;
+  return !!h && (h.status === 'granted' ? h.lift !== 'lowering' : h.status !== 'queued' && h.lift === 'up');
 }
 
-const REGIONS = { use: 'US East', usw: 'US West', euw: 'EU West', euc: 'EU Central', eun: 'EU North', apse: 'Asia Pacific', aps: 'Asia Pacific', apne: 'Asia', aus: 'Australia', sa: 'South America' };
+const REGIONS = words({ use: 'use', usw: 'usw', euw: 'euw', euc: 'euc', eun: 'eun', apse: 'apac', aps: 'apac', apne: 'asia', aus: 'aus', sa: 'sa' }, 'region');
 /** A shard id as people say it: pub_euw1b_13165946_150 is { region: 'EU West', n: '150' }. */
 export function shardName(id) {
   const m = /^[a-z]+_([a-z]+)\d*[a-z]?_\d+_(\d+)$/.exec(id || '');
@@ -630,33 +640,35 @@ export function shardName(id) {
   return { region: REGIONS[m[1]] || m[1].toUpperCase(), n: m[2] };
 }
 
-const downText = d => [d.by ? `by ${culpritOrNull(d.by)}` : null, d.weapon ? weaponName(d.weapon) : null].filter(Boolean).join(' · ');
-const culpritOrNull = by => (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(by) ? 'an NPC' : by);
+const downText = d => [d.by ? tr('log.byWho', { who: culpritOrNull(d.by) }) : null, d.weapon ? weaponName(d.weapon) : null].filter(Boolean).join(' · ');
+const culpritOrNull = by => (/^(PU_|NPC_|AIModule|Kopion|Shipjacker)|_\d{4,}$/i.test(by) ? tr('log.npc') : by);
 /** A weapon or ship entity name for people: KLWE_LaserRepeater_S3_1234 is "Laser Repeater S3". */
 export const weaponName = w => w.replace(/_\d+$/, '').replace(/^[A-Z]{3,5}_/, '').replace(/_/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2');
 
+// A queue line names the queue once: "Hangar queue · Queue 3rd" reads "Hangar queue 3rd".
+const QUEUE_TWICE = `${tr('log.hangarQueueOnce')} · ${tr('hangar.queue', { place: '' }).trim()}`;
 /** What changed from state a to b that belongs on the Log page: [{ kind, text, tone }]. */
 export function logFor(a, b) {
   const out = alertsFor(a, b).filter(e => e.kind !== 'armistice' && e.kind !== 'injury');
-  if (b.shard && b.shard !== a.shard) { const s = shardName(b.shard); out.push({ kind: 'shard', text: `Joined ${[s.region, s.n && `shard ${s.n}`].filter(Boolean).join(' · ')}`, tone: 'info' }); }
+  if (b.shard && b.shard !== a.shard) { const s = shardName(b.shard); out.push({ kind: 'shard', text: tr('log.joined', { shard: [s.region, s.n && tr('log.shardN', { n: s.n })].filter(Boolean).join(' · ') }), tone: 'info' }); }
   if (b.dropped && (b.dropped.n !== a.dropped?.n || b.dropped.kind !== a.dropped?.kind)) out.push({ kind: 'dropped', text: droppedText(b.dropped), tone: 'warn' });
   if (b.menu) return out;
-  if (b.down && !a.down) { const t = b.downedBy ? downText(b.downedBy) : ''; out.push({ kind: 'down', text: `Downed${t ? ` ${t}` : ''}`, tone: 'bad' }); }
-  if (b.downedBy?.hospital && b.downedBy.hospital !== a.downedBy?.hospital) out.push({ kind: 'respawn', text: `Respawn at ${placeName(b.downedBy.hospital) || b.downedBy.hospital}`, tone: 'info' });
-  if (b.downedBy?.ejected && b.downedBy.ejected !== a.downedBy?.ejected) out.push({ kind: 'eject', text: `Thrown clear of the wreck of ${shipName(shipModel(b.downedBy.ejected))}`, tone: 'warn' });
-  if (b.qtArrived && b.qtArrived !== a.qtArrived) out.push({ kind: 'qt', text: `Quantum arrived · ${b.qtArrived.replace(/_/g, ' ')}`, tone: 'info' });
-  if (b.stored && b.stored.n !== a.stored?.n) out.push({ kind: 'stored', text: `${shipName(b.stored.ship)} stored`, tone: 'good' });
-  for (const i of b.hurt > a.hurt ? b.injuries.filter(x => !a.injuries.includes(x)) : []) out.push({ kind: 'injury', text: `${cap(i.severity)} injury · ${i.limb} · tier ${i.tier}`, tone: 'warn' });
-  if (b.healed > a.healed) out.push({ kind: 'medbed', text: 'Treated in a med bed', tone: 'good' });
-  if (b.private !== a.private) out.push({ kind: 'private', text: b.private ? 'Entered private property' : 'Left private property', tone: 'info' });
-  if (a.restricted && !b.restricted) out.push({ kind: 'restricted', text: 'Left the restricted area', tone: 'info' });
-  if (b.hangar?.status === 'queued' && (a.hangar?.status !== 'queued' || a.hangar.place !== b.hangar.place)) out.push({ kind: 'hangar', text: `Hangar queue · ${hangarText(b)}`.replace('Hangar queue · Queue', 'Hangar queue'), tone: 'info' });
+  if (b.down && !a.down) { const t = b.downedBy ? downText(b.downedBy) : ''; out.push({ kind: 'down', text: t ? tr('log.downedHow', { how: t }) : tr('log.downedBy'), tone: 'bad' }); }
+  if (b.downedBy?.hospital && b.downedBy.hospital !== a.downedBy?.hospital) out.push({ kind: 'respawn', text: tr('log.respawnAt', { place: placeName(b.downedBy.hospital) || b.downedBy.hospital }), tone: 'info' });
+  if (b.downedBy?.ejected && b.downedBy.ejected !== a.downedBy?.ejected) out.push({ kind: 'eject', text: tr('log.thrownClearWreck', { ship: shipName(shipModel(b.downedBy.ejected)) }), tone: 'warn' });
+  if (b.qtArrived && b.qtArrived !== a.qtArrived) out.push({ kind: 'qt', text: tr('log.qtArrived', { place: b.qtArrived.replace(/_/g, ' ') }), tone: 'info' });
+  if (b.stored && b.stored.n !== a.stored?.n) out.push({ kind: 'stored', text: tr('log.shipStored', { ship: shipName(b.stored.ship) }), tone: 'good' });
+  for (const i of b.hurt > a.hurt ? b.injuries.filter(x => !a.injuries.includes(x)) : []) out.push({ kind: 'injury', text: tr('log.injury', { severity: cap(i.severity), limb: i.limb, tier: i.tier }), tone: 'warn' });
+  if (b.healed > a.healed) out.push({ kind: 'medbed', text: tr('log.medBed'), tone: 'good' });
+  if (b.private !== a.private) out.push({ kind: 'private', text: b.private ? tr('log.enteredPrivate') : tr('log.leftPrivate'), tone: 'info' });
+  if (a.restricted && !b.restricted) out.push({ kind: 'restricted', text: tr('log.leftRestricted'), tone: 'info' });
+  if (b.hangar?.status === 'queued' && (a.hangar?.status !== 'queued' || a.hangar.place !== b.hangar.place)) out.push({ kind: 'hangar', text: tr('log.hangarQueue', { queue: hangarText(b) }).replace(QUEUE_TWICE, tr('log.hangarQueueOnce')), tone: 'info' });
   const p = b.partyEv;
   if (p && p.n !== a.partyEv?.n) {
-    const t = { online: `${p.who} online`, offline: `${p.who} offline`, calibrating: `Party jump calibrating${p.who ? ` · ${p.who}` : ''}`, joined: 'Joined a party', left: 'Left the party' }[p.what];
-    if (t) out.push({ kind: 'party', text: p.what === 'online' || p.what === 'offline' ? `Party · ${t}` : t, tone: 'info' });
+    const t = { online: () => tr('log.partyOnline', { who: p.who }), offline: () => tr('log.partyOffline', { who: p.who }), calibrating: () => (p.who ? tr('chips.partyOf', { n: p.who }) : tr('chips.party')), joined: () => tr('log.partyJoined'), left: () => tr('log.partyLeft') }[p.what];
+    if (t) out.push({ kind: 'party', text: t(), tone: 'info' });
   }
-  if (b.seated && b.ship && (!a.seated || a.ship !== b.ship)) out.push({ kind: 'seat', text: `Took the seat of ${shipName(b.ship)}`, tone: 'info' });
+  if (b.seated && b.ship && (!a.seated || a.ship !== b.ship)) out.push({ kind: 'seat', text: tr('log.tookSeat', { ship: shipName(b.ship) }), tone: 'info' });
   return out;
 }
 
@@ -668,9 +680,9 @@ export const WATCH_MS = 3 * 60_000, WATCH_KEYS = 10;
 export function missingLines({ kinds, loadedAt, shipKeys }, now) {
   const miss = [];
   if (loadedAt && now - loadedAt > WATCH_MS) {
-    if (!kinds.has('me')) miss.push('your character');
-    if (!kinds.has('session')) miss.push('joining a server');
+    if (!kinds.has('me')) miss.push(tr('patch.character'));
+    if (!kinds.has('session')) miss.push(tr('patch.joining'));
   }
-  if (shipKeys >= WATCH_KEYS && !kinds.has('seat')) miss.push('boarding a ship');
+  if (shipKeys >= WATCH_KEYS && !kinds.has('seat')) miss.push(tr('patch.boarding'));
   return miss;
 }

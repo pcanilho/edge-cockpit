@@ -3,6 +3,8 @@
 // Plates keep their widths, so any order fills the console exactly. The role plate also
 // offers the other role modules, so a ship page can carry, say, the mining module.
 
+import { tr } from './lib/i18n.js';
+
 export const DEFAULT = ['power', 'role', 'flight', 'gear'];
 const LEFT = 382, GAP = 6, HOLD_MS = 550;
 
@@ -60,14 +62,14 @@ function start(root) {
   for (const p of plates) {
     const grab = document.createElement('div');
     grab.className = 'grab';
-    grab.innerHTML = `<span>${p.dataset.slot === 'role' ? 'Role module' : p.querySelector('.title')?.textContent || ''}</span><small>Drag to move</small>`;
+    grab.innerHTML = `<span>${p.dataset.slot === 'role' ? tr('arrange.roleModule') : p.querySelector('.title')?.textContent || ''}</span><small>${tr('arrange.drag')}</small>`;
     p.appendChild(grab);
     drag(root, p, grab);
     if (p.dataset.slot === 'role' && ctx.modules) modules(grab);
   }
   bar = document.createElement('div');
   bar.className = 'arrange-bar';
-  bar.innerHTML = `<span>Arrange the ${ctx.roleName()} console</span><button data-a="reset">Reset</button>${ctx.onNew ? '<button data-a="import">Import</button><button data-a="new">New blank page</button><button data-a="dup" class="accent">Duplicate &amp; edit</button>' : ''}<button data-a="done" class="primary">Done</button>`;
+  bar.innerHTML = `<span>${tr('arrange.title', { role: ctx.roleName() })}</span><button data-a="reset">${tr('arrange.reset')}</button>${ctx.onNew ? `<button data-a="import">${tr('arrange.import')}</button><button data-a="new">${tr('arrange.newBlank')}</button><button data-a="dup" class="accent">${tr('arrange.dup')}</button>` : ''}<button data-a="done" class="primary">${tr('common.done')}</button>`;
   bar.addEventListener('pointerup', e => {
     const a = e.target.closest('button')?.dataset.a;
     if (a === 'reset') { ctx.tick('tap'); place(root, DEFAULT); picked = ctx.stockModule(); paintModules(root); }
