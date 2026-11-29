@@ -11,6 +11,7 @@ mod game;
 mod keys;
 mod phone;
 mod tailor;
+mod scan;
 mod telemetry;
 mod world;
 #[cfg(windows)]
@@ -183,6 +184,46 @@ async fn send_key(app: &App, spec: String, mode: String, ms: Option<u64>, anywhe
         let _ = (app, mode, ms, chord);
         Err("not-windows".into())
     }
+}
+
+/// The one-tap signature read: what the tap found, every exact fit, when, and how long the
+/// grab of the screen strip took.
+#[derive(Serialize, Clone, Debug)]
+struct ScanResult {
+    outcome: scan::Outcome,
+    fits: Vec<scan::Fit>,
+    at: u64,
+    grab_ms: u32,
+}
+
+fn decode_now() -> ScanResult {
+    let at = world::now_ms();
+    #[cfg(windows)]
+    {
+        let t = std::time::Instant::now();
+        if let Some((img, h)) = win::grab_scan_strip() {
+            let grab_ms = t.elapsed().as_millis() as u32;
+            let outcome = scan::read(&img, h, |v| !scan::fits(v).is_empty());
+            let fits = match outcome {
+                scan::Outcome::Value { value, .. } => scan::fits(value),
+                _ => Vec::new(),
+            };
+            return ScanResult { outcome, fits, at, grab_ms };
+        }
+    }
+    ScanResult { outcome: scan::Outcome::NoGame, fits: Vec::new(), at, grab_ms: 0 }
+}
+
+/// Decode signature: one grab of the scan strip on the player's tap, read on a worker thread.
+/// Every screen (this PC's and the devices') gets the result.
+#[tauri::command]
+async fn scan_decode(handle: AppHandle) -> Result<ScanResult, String> {
+    let r = tauri::async_runtime::spawn_blocking(decode_now).await.map_err(|e| e.to_string())?;
+    let _ = handle.emit("scan", &r);
+    if let Ok(v) = serde_json::to_value(&r) {
+        handle.state::<App>().phones.broadcast("scan", v);
+    }
+    Ok(r)
 }
 
 /// The game link's last update, for a UI that just started listening.
@@ -1423,6 +1464,7 @@ impl phone::Host for PhoneHost {
                 "history_load" => to_value(history_load(h.clone())).map_err(|e| e.to_string()),
                 "get_prefs" => to_value(get_prefs(h.clone(), app)).map_err(|e| e.to_string()),
                 "world_prices" => to_value(world_prices(h.clone(), app).await?).map_err(|e| e.to_string()),
+                "scan_decode" => to_value(scan_decode(h.clone()).await?).map_err(|e| e.to_string()),
                 "world_status" => to_value(world_status(app).await?).map_err(|e| e.to_string()),
                 "world_chart" => to_value(world_chart(h.clone(), app).await?).map_err(|e| e.to_string()),
                 "wake_screen" => {
@@ -1510,7 +1552,7 @@ fn main() {
             get_prefs, set_pref, wake_screen, sleep_screen, check_update, install_update, perf,
             displays, set_display, fix_touch, refit, identify_screens, night_backlight, report_issue, report_info, save_report, world_prices, world_status, world_chart,
             phones_view, phones_enable, phones_set, phones_forget, share,
-            telemetry_now, game_action, telemetry_setup, telemetry_enable, telemetry_record
+            telemetry_now, game_action, telemetry_setup, telemetry_enable, telemetry_record, scan_decode
         ])
         .setup(|app| {
             let handle = app.handle().clone();

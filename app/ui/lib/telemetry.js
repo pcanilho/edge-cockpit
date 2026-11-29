@@ -14,6 +14,14 @@ const avail = a => a?.enabled ? !!a.active : undefined;
  * `vehicle` and `weapons`. Doors, port locks, lock rotation, look ahead, scan mode, mining
  * mode, auto precision and the gun group aren't sent, so they never appear.
  */
+/** The seat operator's mode (ActorOperatorMode): only the ones the console acts on. */
+export const OP = { inactive: 1, flight: 2, scanning: 6, mining: 7, salvage: 11 };
+/** The operator mode the game sent (5.0 and later), or null. */
+export function operatorMode(live) {
+  const m = live?.actor?.state?.operator_mode;
+  return m > 0 ? m : null;
+}
+
 export function switchesOf(live) {
   const out = {};
   const v = live?.vehicle, w = live?.weapons;
@@ -39,6 +47,9 @@ export function switchesOf(live) {
     if (mode === 1 || mode === 2) out.navmode = mode === 1 ? 'nav' : 'scm';
   }
   if (w?.settings) { out.gimbal = !!w.settings.gimbals_locked; out.stagger = !!w.settings.staggered_fire; }
+  // 5.0: the operator mode lights Scan mode, and Mining mode or Salvage mode. 4.10 doesn't send it.
+  const op = operatorMode(live);
+  if (op) { out.scan = op === OP.scanning; out.industrial = op === OP.mining || op === OP.salvage; }
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
   return out;
 }

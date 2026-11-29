@@ -8,6 +8,7 @@
 // only on the rail, since the plates have sliders and levers of their own.
 
 import { tr } from './lib/i18n.js';
+import * as sig from './signature.js';
 
 const $ = id => document.getElementById(id);
 const PAD = { x: 16, top: 44, bottom: 20 };
@@ -343,6 +344,13 @@ export function layout() {
   if (!ctx) return;
   const a = area();
   document.body.classList.toggle('ph-land', a.land);
+  // The Signature screen is its own: the decode key, its readout and the recent list.
+  const only = me.plate === 'signature';
+  document.body.classList.toggle('sig-only', only);
+  let sp = document.querySelector('body > .sig-phone');
+  if (only && !sp) document.body.appendChild(sp = sig.phoneScreen());
+  if (sp) sp.hidden = !only;
+  if (only) { if (mini) mini.hidden = true; return; }
   const plates = [$('status'), ...$('console').querySelectorAll(':scope > .plate')];
   for (const p of plates) { unfold(p); p.classList.remove('ph-on'); }
   const now = ctx.current?.() ?? null;
@@ -558,7 +566,7 @@ function paintDigits() {
 
 // ---------- this phone's settings ----------
 
-const PLATE_OPTS = [['swipe', tr('ph.all')], ...['status', 'power', 'role', 'flight', 'gear'].map(k => [k, tr(`ph.name.${k}`)])];
+const PLATE_OPTS = [['swipe', tr('ph.all')], ...['status', 'power', 'role', 'flight', 'gear', 'signature'].map(k => [k, tr(`ph.name.${k}`)])];
 let sheet = null;
 const ONOFF = [['on', tr('common.on')], ['off', tr('common.off')]];
 /** This phone's own settings: its plate, Copy or Move, touch feedback, unpair. */
@@ -590,6 +598,6 @@ export function openSettings({ set, opts, setOpt, vibrates }) {
     if (['mute', 'sound', 'alertSound', 'vibrate'].includes(name)) setOpt(name, v === 'on');
     else set(name === 'plate' ? v : null, name === 'mode' ? v : null);
   })));
-  sheet.querySelector('.seg[data-seg=mode]').classList.toggle('off', me.plate === 'swipe' || me.plate === 'status');
+  sheet.querySelector('.seg[data-seg=mode]').classList.toggle('off', ['swipe', 'status', 'signature'].includes(me.plate));
   sheet.querySelector('#ph-unpair').addEventListener('click', () => { sheet.hidden = true; window.__EC_PHONE__?.forget(); });
 }

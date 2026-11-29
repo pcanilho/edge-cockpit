@@ -743,3 +743,76 @@ pub fn windows_version() -> String {
     let ubr = nt_version_value("UBR").map(|u| format!(".{u}")).unwrap_or_default();
     format!("{name} {release} (build {build}{ubr})").replace("  ", " ")
 }
+
+/// The game window when it is the one in front (or was, just before the panel took the
+/// foreground), for the one-tap signature read.
+fn game_window() -> Option<HWND> {
+    let game = GAME_PID.load(Ordering::SeqCst);
+    unsafe {
+        let mut w = GetForegroundWindow();
+        if !w.0.is_null() && pid_of(w) == std::process::id() {
+            w = hwnd(LAST_OTHER.load(Ordering::SeqCst));
+        }
+        if w.0.is_null() || !IsWindow(Some(w)).as_bool() {
+            return None;
+        }
+        let pid = pid_of(w);
+        (pid != 0 && (pid == game || exe_of_pid(pid).is_some_and(|e| is_game(&e)))).then_some(w)
+    }
+}
+
+/// One copy of the scan strip from the screen where the game window is (only that strip,
+/// a few hundred kilobytes; the game is not touched or paused). (picture, game height).
+pub fn grab_scan_strip() -> Option<(crate::scan::Img, usize)> {
+    use windows::Win32::Foundation::{POINT, RECT};
+    use windows::Win32::Graphics::Gdi::{
+        BitBlt, ClientToScreen, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GetDC, ReleaseDC, SelectObject,
+        BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, SRCCOPY,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::GetClientRect;
+    let w = game_window()?;
+    unsafe {
+        let mut rc = RECT::default();
+        GetClientRect(w, &mut rc).ok()?;
+        let (cw, ch) = (rc.right - rc.left, rc.bottom - rc.top);
+        if cw < 320 || ch < 240 {
+            return None;
+        }
+        let mut origin = POINT::default();
+        let _ = ClientToScreen(w, &mut origin);
+        let (x, y, sw, sh) = crate::scan::strip(cw, ch);
+        let screen = GetDC(None);
+        let mem = CreateCompatibleDC(Some(screen));
+        let info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: sw,
+                biHeight: -sh, // top-down rows
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+        let out = match CreateDIBSection(Some(mem), &info, DIB_RGB_COLORS, &mut bits, None, 0) {
+            Ok(bmp) if !bits.is_null() => {
+                let old = SelectObject(mem, bmp.into());
+                let ok = BitBlt(mem, 0, 0, sw, sh, Some(screen), origin.x + x, origin.y + y, SRCCOPY).is_ok();
+                let img = ok.then(|| {
+                    let raw = std::slice::from_raw_parts(bits as *const u8, (sw * sh * 4) as usize);
+                    let px = raw.chunks_exact(4).map(|p| [p[2], p[1], p[0]]).collect();
+                    crate::scan::Img { w: sw as usize, h: sh as usize, px }
+                });
+                SelectObject(mem, old);
+                let _ = DeleteObject(bmp.into());
+                img
+            }
+            _ => None,
+        };
+        let _ = DeleteDC(mem);
+        ReleaseDC(None, screen);
+        out.map(|i| (i, ch as usize))
+    }
+}

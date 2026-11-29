@@ -26,7 +26,7 @@ const CODE_TRIES: u32 = 5;
 /// Game.log lines kept for a phone that connects later (the console's own filter keeps it small).
 const LOG_KEEP: usize = 20_000;
 /// What a phone may show: a plate of the ship page, or any plate with a swipe.
-pub const PLATES: [&str; 6] = ["swipe", "status", "power", "role", "flight", "gear"];
+pub const PLATES: [&str; 7] = ["swipe", "status", "power", "role", "flight", "gear", "signature"];
 
 #[derive(Serialize, Deserialize, Clone)]
 pub struct Phone {
@@ -235,7 +235,7 @@ impl Phones {
             .iter()
             .map(|p| PhoneView { id: p.id.clone(), name: p.name.clone(), plate: p.plate.clone(), mode: p.mode.clone(), online: online.contains(p.id.as_str()), seen: p.seen })
             .collect();
-        let moved = list.iter().filter(|p| p.online && p.mode == "move" && p.plate != "swipe" && p.plate != "status").map(|p| p.plate.clone()).collect();
+        let moved = list.iter().filter(|p| p.online && p.mode == "move" && !matches!(p.plate.as_str(), "swipe" | "status" | "signature")).map(|p| p.plate.clone()).collect();
         View {
             enabled: g.enabled,
             // The QR also carries the code (after #, so it never reaches the server as a path):

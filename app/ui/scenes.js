@@ -5,6 +5,7 @@ import { plate, placard, label, keycap, rocker, toggle, onOff, onOffKey, rotary,
 import { lefts, unset } from './lib/custom.js';
 import { isTele, scene as teleScene } from './telepages.js';
 import { tr } from './lib/i18n.js';
+import * as sig from './signature.js';
 
 let K;
 export const init = ctx => { K = ctx; };
@@ -131,14 +132,15 @@ function crew() {
 function mining() {
   return [
     wheelKnob(259, 116, 200, { title: tr('scenes.laserPower') }),
+    sig.key(182, 432, 150, 172), sig.readout(340, 432, 292, 172),
     keycap(254, 610, 310, 76, 'Mining mode', { fs: 14, lc: 'var(--cyan)' }),
     keycap(20, 60, 150, 110, 'Scan mode', { fs: 13, lc: 'var(--cyan)' }), keycap(20, 178, 150, 110, 'Ping', { fs: 13 }),
     keycap(20, 296, 150, 100, 'Lock rotation', { fs: 12 }), keycap(20, 404, 150, 100, 'Operator mode', { fs: 12 }),
     keycap(20, 512, 150, 84, 'Clear pins', { fs: 12 }), keycap(20, 604, 150, 82, 'Loading area', { fs: 12 }),
     placard(648, 54, tr('scenes.modules')),
-    ...[1, 2, 3].map(m => keycap(648, 80 + (m - 1) * 84, 150, 76, `Module ${m}`, { fs: 13, lc: 'var(--cyan)' })),
-    keycap(648, 332, 150, 76, 'Perm. module', { label: tr('scenes.permanentModule'), fs: 12, icon: false }),
-    keycap(648, 416, 150, 84, 'Laser type', { fs: 13 }),
+    ...[1, 2, 3].map(m => keycap(648, 80 + (m - 1) * 80, 150, 76, `Module ${m}`, { fs: 13, lc: 'var(--cyan)' })),
+    keycap(648, 320, 150, 76, 'Perm. module', { label: tr('scenes.permanentModule'), fs: 12, icon: false }),
+    keycap(648, 404, 150, 96, 'Laser type', { label: tr('scenes.fractureOrExtract'), fs: 12 }),
     placard(648, 512, tr('scenes.jettison'), 'red'), guard(648, 536, 150, 150, 'Jettison cargo'),
   ];
 }
@@ -147,12 +149,13 @@ function salvage() {
   return [
     dial(409, 330, {
       bezel: 236, centreR: 74, centre: 'Focus all',
-      rings: [{ r0: 86, r1: 200, keys: [{ label: 'Fracture', a0: -44, a1: 44 }, { label: 'Fire right', a0: 46, a1: 134 }, { label: 'Disintegrate', a0: 136, a1: 224 }, { label: 'Fire left', a0: 226, a1: 314 }] }],
+      rings: [{ r0: 86, r1: 200, keys: [{ label: 'Fracture', text: tr('scenes.fireFracture'), a0: -44, a1: 44 }, { label: 'Fire right', text: tr('scenes.rightHead'), a0: 46, a1: 134 }, { label: 'Disintegrate', text: tr('scenes.fireDisintegrate'), a0: 136, a1: 224 }, { label: 'Fire left', text: tr('scenes.leftHead'), a0: 226, a1: 314 }] }],
     }),
     keycap(20, 60, 150, 110, 'Salvage mode', { fs: 13, lc: 'var(--cyan)' }),
-    keycap(20, 178, 150, 100, 'Head gimbal', { fs: 12 }), keycap(20, 286, 150, 100, 'Reset gimbal', { fs: 12 }),
+    keycap(20, 178, 150, 100, 'Head gimbal', { label: tr('scenes.gimbalMode'), fs: 12 }), keycap(20, 286, 150, 100, 'Reset gimbal', { fs: 12 }),
     keycap(20, 394, 150, 100, 'Focus fracture', { fs: 12 }), keycap(20, 502, 150, 84, 'Scan mode', { fs: 12 }), keycap(20, 594, 150, 92, 'Lock rotation', { fs: 12 }),
-    slider(666, 66, 112, 420, { title: tr('scenes.beamSpacing'), onStep: s => K.wheel(s, null), colour: 'var(--hold)' }),
+    slider(666, 66, 112, 290, { title: tr('scenes.beamSpacing'), onStep: s => K.wheel(s, null), colour: 'var(--hold)' }),
+    sig.key(648, 398, 150, 128, { compact: true, fs: 12 }),
     placard(648, 534, tr('scenes.jettison'), 'red'), guard(648, 558, 150, 128, 'Jettison cargo'),
     keycap(200, 600, 200, 86, 'Ping', { fs: 13 }), keycap(418, 600, 200, 86, 'Operator mode', { fs: 13 }),
   ];
@@ -251,8 +254,8 @@ function logPage() {
     card('lg-down', 24, 46, 520, 150, tr('log.lastDowned')), card('lg-where', 556, 46, 520, 150, tr('log.where')),
     card('lg-ref', 24, 204, 520, 150, tr('log.refinery')), card('lg-ships', 556, 204, 520, 150, tr('log.ships')),
     screen(24, 362, 1052, 318, '<div class="hbar" id="lg-hbar"></div><table id="lg-past"></table><div class="note" id="lg-past-note"></div>', 'past hist')),
-  add(list, screen(24, 46, 1018, 96, stats, 'stats'), screen(24, 154, 1018, 526, `<span class="seg" id="lg-tabs"><button data-lgtab="timeline" class="cur">${tr('people.tab.timeline')}</button><button data-lgtab="people">${tr('people.tab.people')}</button></span><span class="seg" id="lg-prange" hidden></span>`
-    + '<span class="note" id="lg-people-note" hidden></span><ol id="lg-list"></ol><table id="lg-people" hidden></table>', 'list'))];
+  add(list, screen(24, 46, 1018, 96, stats, 'stats'), screen(24, 154, 1018, 526, `<span class="seg" id="lg-tabs"><button data-lgtab="timeline" class="cur">${tr('people.tab.timeline')}</button><button data-lgtab="people">${tr('people.tab.people')}</button><button data-lgtab="finds">${tr('finds.tab')}</button></span><span class="seg" id="lg-prange" hidden></span>`
+    + '<span class="note" id="lg-people-note" hidden></span><ol id="lg-list"></ol><table id="lg-people" hidden></table><table id="lg-finds" class="lg-finds" hidden></table>', 'list'))];
 }
 
 // ================= verse =================

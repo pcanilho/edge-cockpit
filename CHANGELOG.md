@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+- **Decode signature.** Scan a rock and tap Decode signature on the Mining page: the console reads the scan number once from the game window and shows what it is, such as 12,810 = 4,270 × 3 Iron, with one rock drawn for each rock. Only exact fits from the community table show (from SC Signature); when two minerals fit, both show, and when the number can't be read, nothing is guessed. A mining ship gets ship minerals, on foot or in a ground vehicle deposits, a salvage ship debris. Reading takes a few milliseconds on your PC; nothing runs between taps, and nothing is saved or sent. The game neither sends nor logs the number, so this is the one place the console reads the screen: see the note in the README.
+- **What it sells for.** A ship mineral shows the best refined price per SCU in your system, from the UEX prices the Verse page uses.
+- **Signature on a phone.** Set a device to Signature for its own screen: a big Decode key, the readout and your recent decodes.
+- **Finds on the Log page.** A Finds tab keeps each mineral or deposit you decoded with where the game log put you, over a week, a month or a year. Readings with two answers aren't counted.
+- **Salvage page.** Decode signature sits under a shorter beam slider, with the answer on the key. The beam wheel says Fire fracture, Fire disintegrate, Left head and Right head, and Head gimbal is Gimbal mode.
+- **Mining page.** Laser type is now Fracture or extract, which is what it switches.
+- **Operator mode, when the game sends it.** 5.0's telemetry schema says when you are scanning, mining or salvaging. The console reads it to light Scan mode and, in a mining ship, open its page, but no build sends it yet.
+
 ## 0.12.0
 
 - **Now GPL-3.0-or-later.** Copies you pass on, changed or not, must come with their source under the same licence. 0.11.6 and earlier stay MIT.
