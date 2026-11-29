@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Now GPL-3.0-or-later.** Copies you pass on, changed or not, must come with their source under the same licence. 0.11.6 and earlier stay MIT.
+
 ## 0.11.6
 
 - **Approach hands your page back when you get out.** Leave the pilot seat after landing and Follow game moves on straight away, to On foot or wherever it would go now, instead of staying on Approach.
