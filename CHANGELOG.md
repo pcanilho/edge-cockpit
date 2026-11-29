@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **Cruise control shows its state.** The key (was Cruise throttle) lights ON or OFF from the game link: 4.10 sends it. On the Telemetry Systems page, cruise off read Unavailable; it now reads Off.
+- **Light amplification on the Flight page**, as an ON and OFF switch with the game's state, in Chat window's place (Chat stays on Map and On foot).
+- **The missile count is gone.** It started at 2 and counted your presses, but the game never says how many missiles are armed. Arm more missiles and Reset armed stay.
+- **Operator mode keys on Multi-crew.** Flight, Guns, Scan and Quantum set the mode straight instead of one key that cycles through them unseen. The edge-cockpit control profile binds them; reload it in game. If a game build sends the operator mode, these keys, Scan mode and Missile mode light to follow it. No build does yet.
+- **On foot, Consume and Heal target warn you.** They turn amber, or red, with the reading when thirst, hunger or health runs low, at the same steps as the status card.
+- **Words in full**: Gravity compensation, Wind compensation, Light amplification, Missile mode, Weapons, Shields and Engines to maximum, Quantum actions. Power throttle (was Throttle) says it is the power plant's, not the flight throttle. Lock pin 1 to 3 (was Lock 1 to 3) are the game's own names. Pages, slots and key swaps saved under the old names keep working.
 ## 0.12.0
 
 - **Now GPL-3.0-or-later.** Copies you pass on, changed or not, must come with their source under the same licence. 0.11.6 and earlier stay MIT.

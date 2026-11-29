@@ -1153,9 +1153,12 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => window.xfd.show('flight'));
   const fl = await pg.evaluate(() => ({
     esp: document.querySelector('#console [data-k="ESP"] .lvt')?.textContent,
+    cruise: document.querySelector('#console [data-k="Cruise control"] .lvt')?.textContent,
     locks: [...document.querySelectorAll('#console .tgl.dual')].find(e => /door locks/i.test(e.textContent))?.className,
   }));
   if (fl.esp !== 'OFF') problems.push(`telemetry: ESP lamp reads ${fl.esp}`);
+  // The Prospector, landed, sends cruise control empty: off, which a lamp can say.
+  if (fl.cruise !== 'OFF') problems.push(`telemetry: Cruise control lamp reads ${fl.cruise}`);
   // A key with no keyboard bind still works when the game takes its action: GAME on the cap, not unbound.
   const noEsp = `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_movement"><action name="v_ifcs_toggle_esp"><rebind input="kb1_ "/></action></actionmap></ActionProfiles></ActionMaps>`;
   const gb = await pg.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); const h = window.xfd.bindHealth(); return { game: h.game, missing: h.missing, kb: document.querySelector('#console [data-k="ESP"] .kb')?.textContent, chip: !document.getElementById('binds-chip').hidden }; }, noEsp);
@@ -1185,6 +1188,13 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.waitForTimeout(100);
   const vit = await pg.evaluate(() => [...document.querySelectorAll('#tlm .vit span')].map(s => { let e = s.nextElementSibling; while (e && e.tagName !== 'EM') e = e.nextElementSibling; return s.textContent + (e?.textContent || '').replace(/\s+/g, ''); }));
   if (vit.length !== 8 || !vit.includes('Hunger73%')) problems.push(`telemetry vitals: ${JSON.stringify(vit)}`);
+  // Fine thirst: Consume stays plain. Low: it takes the caution colour and says why.
+  const plain = await pg.evaluate(() => document.querySelector('#console [data-k="Consume"]')?.className);
+  if (/v-(caution|warning)/.test(plain || '')) problems.push(`telemetry: Consume coloured with nothing low: ${plain}`);
+  const dry = structuredClone(foot); dry.live.actor.vitals.thirst.current = 22;
+  const cue = await pg.evaluate(u => { window.xfd.telemetry(u); const n = document.querySelector('#console [data-k="Consume"]'); return { cls: n?.className, text: n?.querySelector('.vread')?.textContent }; }, dry);
+  if (!/v-caution/.test(cue.cls || '') || cue.text !== 'Thirst 22 %') problems.push(`telemetry: low thirst on Consume: ${JSON.stringify(cue)}`);
+  await pg.evaluate(u => window.xfd.telemetry(u), foot);
   // With a mission, a location with its system map and an injury, the card still ends above its edge.
   await pg.evaluate(() => window.xfd.feed(['<RequestLocationInventory> Player[Argoneth] requested inventory for Location[Stanton4_NewBabbage]']));
   await pg.waitForTimeout(150);

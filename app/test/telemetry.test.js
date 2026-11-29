@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { switchesOf, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame } from '../ui/lib/telemetry.js';
+import { switchesOf, keyLamps, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame } from '../ui/lib/telemetry.js';
+import { Keys, RENAMED } from '../ui/lib/renamed.js';
 
 const U = JSON.parse(readFileSync(new URL('./fixtures/telemetry-prospector.json', import.meta.url)));
 const live = U.live;
@@ -118,4 +119,29 @@ test('a ring gauge glows as one group, not one blur per lit segment', async () =
   assert.equal(s.match(/filter="url\(#gx-gl\)"/g).length, 1);
   assert.equal(s.match(/<path /g).length, 40);
   assert.equal(ring(100, 100, 80, 0, { title: 'Hull', c: '#0f0', glow: true }).includes('filter='), false);
+});
+
+test('cruise control lights from the game, and operator mode keys only when it is sent', () => {
+  const galaxy = JSON.parse(readFileSync(new URL('./fixtures/telemetry-galaxy-410.json', import.meta.url))).live;
+  // 4.10 in flight with cruise on; the 5.0 Prospector, landed, sends it empty: off.
+  assert.deepEqual(keyLamps(galaxy), { cruise: true });
+  assert.deepEqual(keyLamps(live), { cruise: false });
+  assert.deepEqual(keyLamps({}), {});
+  // No recording carries the operator mode yet: nothing lights until it comes.
+  const scanning = { ...live, actor: { ...live.actor, state: { ...live.actor.state, operator_mode: 6 } } };
+  assert.deepEqual(keyLamps(scanning), { cruise: false, op_flight: false, op_guns: false, missile: false, op_scan: true, op_quantum: false });
+});
+
+test('a key saved under its old name still finds the renamed key', () => {
+  const keys = new Keys([['Cruise control', { label: 'Cruise control' }]]);
+  assert.equal(keys.get('Cruise throttle')?.label, 'Cruise control');
+  assert.ok(keys.has('Cruise throttle'));
+  assert.equal([...keys.values()].length, 1);
+  assert.equal(keys.get('Nothing'), undefined);
+  // Every new name is in the layout.
+  const layout = readFileSync(new URL('../../layouts/star-citizen.json', import.meta.url), 'utf8');
+  for (const [old, now] of Object.entries(RENAMED)) {
+    assert.ok(layout.includes(`"label": "${now}"`), now);
+    assert.ok(!layout.includes(`"label": "${old}"`), old);
+  }
 });
