@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **People on the Log page.** A People tab next to Timeline lists the players Game.log names around you: party members, the owner of a ship you board, who downed you or your ship, and who you downed. Each row says how you met, when you last saw them and in how many sessions, from this log and the game's log backups. NPCs are left out.
+- **Mark a player Hostile or Friendly** with a tap (tap again to change or clear), kept on this PC. When the log names a hostile player again, for example a party invite or a hit on your ship, a red banner says so. The game doesn't log who is nearby, so it can only tell you once they act.
+
 ## 0.11.6
 
 - **Approach hands your page back when you get out.** Leave the pilot seat after landing and Follow game moves on straight away, to On foot or wherever it would go now, instead of staying on Approach.

@@ -11,8 +11,8 @@ export const PATTERNS = {
   // CVehicleMovementBase::SetDriver: Local client node [204721322607] granted control token for 'DRAK_Clipper_771690342710' [771690342710]
   seat: /CVehicleMovementBase::(SetDriver|ClearDriver):.*?control token for '([^']+)'/,
   // 4.10 no longer logs SetDriver when you sit down, but the ship's crew channel says you
-  // boarded: Added notification "You have joined channel 'Aegis Sabre Firebird : Argoneth'.
-  crew: /You have (joined|left) (?:the )?channel '(.+?) : [^']+'/,
+  // boarded: Added notification "You have joined channel 'Aegis Sabre Firebird : Argoneth'. The name after the colon is the ship's owner.
+  crew: /You have (joined|left) (?:the )?channel '(.+?) : ([^']+)'/,
   // The ship's navigation, while you fly it: ... | NOT AUTH | AEGS_Sabre_Firebird_932943782879[932943782879]|CSCItemNavigation::GetStarmapRouteSegmentData|
   nav: /\| ([A-Z]{3,5}_\w+?)_\d{6,}\[\d+\]\|CSCItemNavigation::GetStarmapRouteSegmentData/,
   armistice: /\b(Entering|Leaving) Armistice Zone\b/,
@@ -190,7 +190,7 @@ export function parseLine(line) {
   m = PATTERNS.nav.exec(line);
   if (m) return { type: 'seat', seated: true, ship: m[1], id: /\[(\d+)\]\|CSCItemNavigation/.exec(line)?.[1] || null };
   m = PATTERNS.crew.exec(line);
-  if (m) return { type: 'seat', seated: m[1] === 'joined', ship: shipClass(m[2]), board: true };
+  if (m) return { type: 'seat', seated: m[1] === 'joined', ship: shipClass(m[2]), board: true, owner: m[3] };
   m = PATTERNS.armistice.exec(line);
   if (m) return { type: 'armistice', inside: m[1] === 'Entering' };
   m = PATTERNS.qtTarget.exec(line);

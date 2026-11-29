@@ -649,6 +649,19 @@ body.is-dark #stage { visibility: hidden; }
 .logp .list li time { font: 600 13px/1 var(--hud); color: var(--dim); }
 .logp .list li i { width: 9px; height: 9px; border-radius: 50%; background: var(--cyan); align-self: center; }
 .logp .list li i.bad { background: var(--danger); } .logp .list li i.good { background: var(--ok); } .logp .list li i.warn { background: var(--hold); }
+.logp .list #lg-tabs { position: static; display: inline-flex; margin-bottom: 10px; }
+.logp .list #lg-tabs button { height: 44px; }
+.logp .list .note { position: absolute; right: 28px; top: 36px; font: 500 12px/1.4 var(--body); color: var(--muted); }
+.logp .list table { position: static; width: 100%; border-collapse: collapse; table-layout: fixed; font: 500 15px/1.25 var(--body); color: var(--ink); }
+.logp .list th { padding: 8px 0; text-align: left; font: 700 10px/1 var(--hud); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+.logp .list td { padding: 10px 10px 10px 0; border-top: 1px solid #ffffff10; vertical-align: top; }
+.logp .list td:first-child { color: var(--paint); font-weight: 700; overflow-wrap: anywhere; }
+.logp .list td small { display: block; position: static; margin: 3px 0 0; font: 500 13px/1.35 var(--body); letter-spacing: 0; text-transform: none; color: var(--muted); }
+.logp .list td.empty { border: 0; color: var(--muted); }
+.logp .list th:nth-child(1) { width: 22%; } .logp .list th:nth-child(2) { width: 44%; } .logp .list th:nth-child(3) { width: 14%; } .logp .list th:nth-child(4) { width: 9%; }
+.logp .list .mk { min-width: 0; height: 36px; padding: 0 12px; border-radius: 7px; border: 1px solid #ffffff1c; font: 700 11px/1 var(--hud); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.logp .list .mk.hostile { color: var(--danger); border-color: color-mix(in oklab, var(--danger) 55%, transparent); background: color-mix(in oklab, var(--danger) 10%, transparent); }
+.logp .list .mk.friendly { color: var(--paint); }
 .logp .stats { display: grid; grid-template-columns: repeat(5, 1fr); padding: 0 8px; }
 .logp .stats div { position: static; display: flex; flex-direction: column; justify-content: center; padding-left: 20px; border-left: 1px solid #ffffff10; }
 .logp .stats div:first-child { border: 0; }

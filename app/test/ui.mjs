@@ -197,6 +197,21 @@ for (const id of ids) {
   await checkLabels('log with past sessions');
   for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log with past sessions: ${t}`);
   if (shots) await page.screenshot({ path: join(shots, 'log-past.png') });
+  // People: the backup names Kaboos_Raider (downed you) and NovaRider (party); a tap marks hostile.
+  await page.click('#lg-tabs button[data-lgtab=people]');
+  await page.waitForTimeout(150);
+  const ppl = await page.evaluate(() => [...document.querySelectorAll('#lg-people td:first-child')].map(td => td.textContent));
+  if (!ppl.includes('Kaboos_Raider') || !ppl.includes('NovaRider') || ppl.some(n => /^PU_/.test(n))) problems.push(`people shows ${JSON.stringify(ppl)}`);
+  await page.click('#lg-people button[data-who="Kaboos_Raider"]');
+  await page.waitForTimeout(100);
+  if (!(await page.evaluate(() => document.querySelector('#lg-people button[data-who="Kaboos_Raider"]')?.classList.contains('hostile')))) problems.push('people: tap did not mark hostile');
+  await checkLabels('log people');
+  for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log people: ${t}`);
+  if (shots) await page.screenshot({ path: join(shots, 'log-people.png') });
+  await page.click('#lg-people button[data-who="Kaboos_Raider"]');
+  await page.click('#lg-people button[data-who="Kaboos_Raider"]');
+  await page.click('#lg-tabs button[data-lgtab=timeline]');
+  await page.waitForTimeout(100);
   // The cards full: a whole session (downed, shard, ships) still fits them.
   const pg = await browser.newPage({ viewport: { width: 2560, height: 720 } });
   await pg.addInitScript(TEXT_CHECK);
