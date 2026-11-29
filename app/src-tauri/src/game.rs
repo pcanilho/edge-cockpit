@@ -1,6 +1,8 @@
 //! Finding Star Citizen on disk, following its Game.log and reading the player's binds.
 
+use std::borrow::Cow;
 use std::fs::{self, File};
+use std::sync::OnceLock;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
@@ -160,8 +162,9 @@ impl Tail {
         let tail = parts.pop().unwrap_or_default();
         let (lines, open) = join_notices(&parts);
         // A notice still waiting for its last line is read again with the next poll.
+        let kept = lines.into_iter().filter(|l| relevant(l)).map(Cow::into_owned).collect();
         self.rest = parts[open..].iter().map(|l| format!("{l}\n")).collect::<String>() + tail;
-        lines.into_iter().filter(|l| relevant(l)).collect()
+        kept
     }
 }
 
@@ -169,15 +172,15 @@ const NOTICE: &str = "Added notification \"";
 /// A HUD notice can run over several lines: "Added notification \"Party", then
 /// "<time> Name connected.: \" [3] to queue ...". Joins each into one line, the
 /// continuations' text without their timestamps. Returns the lines and the index of
-/// a notice not finished yet (parts.len() when none).
-fn join_notices(parts: &[&str]) -> (Vec<String>, usize) {
+/// a notice not finished yet (parts.len() when none). Lines left as they are are borrowed.
+fn join_notices<'a>(parts: &[&'a str]) -> (Vec<Cow<'a, str>>, usize) {
     let closed = |l: &str| l.contains("\" [");
     let mut out = vec![];
     let mut i = 0;
     while i < parts.len() {
         let l = parts[i];
         if !l.find(NOTICE).is_some_and(|at| !closed(&l[at..])) {
-            out.push(l.to_string());
+            out.push(Cow::Borrowed(l));
             i += 1;
             continue;
         }
@@ -190,12 +193,12 @@ fn join_notices(parts: &[&str]) -> (Vec<String>, usize) {
                     joined.push(' ');
                     joined.push_str(strip_stamp(c));
                 }
-                out.push(joined);
+                out.push(Cow::Owned(joined));
                 i += n + 2;
             }
             None if parts.len() - i - 1 < MAX_NOTICE_LINES => return (out, i),
             _ => {
-                out.push(l.to_string());
+                out.push(Cow::Borrowed(l));
                 i += 1;
             }
         }
@@ -242,8 +245,10 @@ const MARKERS: &[&str] = &[
     "Sending SShopBuyRequest", "Sending SShopSellRequest", "CreateMissionObjectiveMarker",
 ];
 
+/// Whether the panel reads a line: one pass over it for all markers at once.
 pub fn relevant(line: &str) -> bool {
-    MARKERS.iter().any(|m| line.contains(m))
+    static FIND: OnceLock<aho_corasick::AhoCorasick> = OnceLock::new();
+    FIND.get_or_init(|| aho_corasick::AhoCorasick::new(MARKERS).expect("markers build")).is_match(line)
 }
 
 /// The game's earlier logs (…\LIVE\logbackups\*.log), newest first: at most `max`, none older
@@ -261,10 +266,16 @@ pub fn backups(channel: &Path, max: usize, days: u64) -> Vec<PathBuf> {
     files.into_iter().take(max).map(|(_, p)| p).collect()
 }
 
-/// The lines of a whole log the console reads (see `relevant`).
+/// The lines of a whole log the console reads (see `relevant`), notices over several lines
+/// joined as the live log reads them.
 pub fn relevant_lines(path: &Path) -> Vec<String> {
     let Ok(bytes) = fs::read(path) else { return vec![] };
-    String::from_utf8_lossy(&bytes).lines().filter(|l| relevant(l)).map(str::to_string).collect()
+    let text = String::from_utf8_lossy(&bytes);
+    let parts: Vec<&str> = text.lines().collect();
+    let (mut lines, open) = join_notices(&parts);
+    // A notice the log never finished: its lines as they are.
+    lines.extend(parts[open..].iter().map(|l| Cow::Borrowed(*l)));
+    lines.into_iter().filter(|l| relevant(l)).map(Cow::into_owned).collect()
 }
 
 #[cfg(test)]
@@ -351,6 +362,9 @@ mod tests {
         let (out, open) = join_notices(&lines);
         assert_eq!(open, lines.len());
         assert!(out.iter().any(|l| l.contains("Armistice")));
+        // A log backup read whole joins them too.
+        fs::write(&p, "<t> [Notice] <SHUDEvent_OnNotification> Added notification \"Party\r\n<t> NovaRider connected.: \" [3] to queue.\r\n<t> noise\r\nEntering Armistice Zone\r\n").unwrap();
+        assert_eq!(relevant_lines(&p), ["<t> [Notice] <SHUDEvent_OnNotification> Added notification \"Party NovaRider connected.: \" [3] to queue.", "Entering Armistice Zone"]);
         fs::remove_dir_all(dir).ok();
     }
 
