@@ -2,7 +2,7 @@
 // follows Game.log for the status display, the moods and the pages.
 import { GLYPHS } from './lib/glyphs.js';
 import { met, meet, peopleOf, merge, listOf as peopleList, howText, lastText, nextMark } from './lib/people.js';
-import { parseLine, reduce, lawless, EMPTY, version, sessionsOf, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, culprit, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
+import { parseLine, reduce, lawless, EMPTY, version, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, culprit, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
 import { pageFor, pageById } from './lib/pages.js';
 import { lookup } from './lib/ships.js';
 import * as bridge from './bridge.js';
@@ -23,6 +23,7 @@ import * as tele from './lib/telemetry.js';
 import * as tp from './telepages.js';
 import * as approach from './lib/approach.js';
 import { reportText, issueBody } from './lib/report.js';
+import * as history from './lib/history.js';
 
 const $ = id => document.getElementById(id);
 // On a phone (link.js set this up), the console shows one plate at a time.
@@ -567,6 +568,8 @@ function repaint() {
 // what the game reports get a lamp, and the status display shows the game's instruments. What
 // the game doesn't send keeps the classic behaviour. With telemetry off, nothing changes.
 const teleOn = () => link.link === 'live' && opts.layout !== 'classic';
+/** Your aUEC balance while the game link is live and sends it, else null (the game left it out of Game.log in 2025). */
+const balance = () => { const b = link.link === 'live' ? link.live?.actor?.state?.uec_balance : null; return b == null ? null : Number(b); };
 let teleKeys = new Set();           // state keys whose value came from the game
 const holdoff = {};                 // key -> until when the game's value waits
 const HOLDOFF_MS = 800;
@@ -579,6 +582,7 @@ function gameBinds() {
 function applyTelemetry(u) {
   if (u) link = u;
   if (onPhone) return;
+  noteBalance();
   const want = {};
   if (teleOn()) {
     Object.assign(want, tele.switchesOf(link.live));
@@ -1903,43 +1907,177 @@ function fitMakerName() {
 const hhmm = ts => ts ? new Date(ts).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
 const shipLabel = m => lookup(shipsDb.ships, overrides.ships, m)?.name || shipName(m);
 const lastRow = kind => logRows.find(r => r.kind === kind);
-// ---------- past sessions: the game's own log backups, read once per Game.log ----------
-let past = null, pastLoading = false;
-// People: players the log named, from this Game.log (people) and the backups (pastPeople). Marks are yours, kept on this PC.
-let people = {}, pastPeople = {}, peopleSid = null, logTab = 'timeline';
-const marks = () => store.get('people-marks', {});
-async function loadPast() {
-  if (pastLoading) return;
-  pastLoading = true;
-  const logs = await bridge.pastLogs().catch(() => []);
-  past = logs.flatMap(l => sessionsOf(l.lines)).sort((a, b) => b.start.localeCompare(a.start));
-  pastPeople = logs.map(l => peopleOf(l.lines)).reduce(merge, {});
-  pastLoading = false;
+// ---------- history: each session's log, kept by the app so it outlives the game's backups ----------
+// The PC reads every log backup once (a year back), keeps what each said in history.json, and adds
+// balance changes the game link sends. A phone only shows it.
+let hist = null, histLoading = false, histSaveTimer = 0, histVer = 0, histGen = 0;
+let histView = { tab: store.get('log-tab', 'sessions'), range: store.get('log-range', 'week'), page: 0 };
+const HIST_ROWS = 4;
+async function loadHistory() {
+  if (histLoading) return;
+  histLoading = true;
+  const gen = histGen, stale = () => gen !== histGen;
+  const saved = history.load(await bridge.historyLoad().catch(() => null));
+  if (!stale()) {
+    // Balance changes that came while the history was not loaded yet.
+    hist = pendingMoney.length ? { ...saved, money: [...saved.money, ...pendingMoney] } : saved;
+    if (pendingMoney.length) { pendingMoney = []; saveHistory(); }
+    histVer++;
+    paintLog();
+    // Backups not read yet, newest first, a few at a time so the console stays responsive.
+    for (let i = 0; !onPhone && i < 100; i++) {
+      const logs = await bridge.pastLogs({ skip: Object.keys(hist.logs), days: 366, max: 6 }).catch(() => []);
+      if (stale() || !logs.length) break;
+      for (const l of logs) hist = history.addLog(hist, l.name, l.lines);
+      histVer++;
+      saveHistory(0);
+      paintLog();
+      await new Promise(r => setTimeout(r, 300));
+      if (stale()) break;
+    }
+  }
+  histLoading = false;
+  histVer++;
+  // A new Game.log while reading: start again with its backups.
+  if (stale()) hist = null;
   paintLog();
 }
+// People: players the log named, from this Game.log (people) and the last 30 days of backups (pastPeople). Marks are yours, kept on this PC.
+let people = {}, pastPeople = null, pastPeopleLoading = false, peopleSid = null, logTab = 'timeline';
+const marks = () => store.get('people-marks', {});
+async function loadPastPeople() {
+  if (pastPeopleLoading) return;
+  pastPeopleLoading = true;
+  const logs = await bridge.pastLogs().catch(() => []);
+  pastPeople = logs.map(l => peopleOf(l.lines)).reduce(merge, {});
+  pastPeopleLoading = false;
+  paintLog();
+}
+function saveHistory(delay = 3000) {
+  if (onPhone || !hist) return;
+  clearTimeout(histSaveTimer);
+  const h = hist;
+  histSaveTimer = setTimeout(() => { histSaveTimer = 0; bridge.historySave(JSON.stringify(hist || h)).catch(() => {}); }, delay);
+}
+/** Saves now what waits to be saved (before the history is read again). */
+function flushHistory() {
+  if (!histSaveTimer || !hist) return;
+  clearTimeout(histSaveTimer); histSaveTimer = 0;
+  bridge.historySave(JSON.stringify(hist)).catch(() => {});
+}
+// Balance changes while the game link is live: the first balance of each link is where counting starts.
+let lastBalance = null, pendingMoney = [];
+function noteBalance() {
+  const b = balance();
+  if (b == null) { if (lastBalance != null) { lastBalance = null; if (current === 'log') paintLog(); } return; }
+  if (onPhone || b === lastBalance) return;
+  const at = new Date().toISOString(), where = game.location ? placeName(game.location) : null;
+  if (hist) {
+    const next = history.addBalance(hist, lastBalance, b, at, where);
+    if (next !== hist) { hist = next; histVer++; saveHistory(); }
+  } else if (lastBalance != null) pendingMoney = history.addBalance({ money: pendingMoney }, lastBalance, b, at, where).money;
+  lastBalance = b;
+  if (current === 'log') paintLog();
+}
+
+const span = m => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
+const count = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const aUEC = n => Math.round(n).toLocaleString('en-US');
+const signed = n => `${n > 0 ? '+' : n < 0 ? '−' : ''}${aUEC(Math.abs(n))}`;
+function dayTime(iso) {
+  const d = new Date(iso), now = new Date(), days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86_400_000);
+  const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+  return `${days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString([], days < 7 ? { weekday: 'long' } : { day: 'numeric', month: 'short' })} ${t}`;
+}
+const dayOnly = iso => dayTime(iso).replace(/ \d\d:\d\d$/, '');
+const RANGE_TEXT = { week: 'Last 7 days', month: 'Last 30 days', year: 'Last 12 months' };
+const STATUS_TEXT = { active: 'Not finished', complete: 'Completed', failed: 'Failed', withdrawn: 'Withdrawn' };
+const WHAT_TEXT = { down: 'Downed', disabled: 'Ship disabled', destroyed: 'Ship destroyed' };
+
+/** The History card's table: { head: [[label, cls, width]], rows: [[cells]], foot, empty }. */
+function historyTable(v, now) {
+  const esc = controls.esc;
+  const current = session.start ? history.digest(session) : null;
+  const list = history.sessions(hist, v.range, now, current);
+  const when = RANGE_TEXT[v.range];
+  switch (v.tab) {
+    case 'combat': {
+      const ev = history.combat(list);
+      return { head: [['When', '', '22%'], ['What', '', '22%'], ['By', '', '28%'], ['Ship', '', '']],
+        rows: ev.map(e => [dayTime(e.at), WHAT_TEXT[e.what], [e.by, e.weapon].filter(Boolean).join(' · ') || '–', e.ship ? shipLabel(e.ship) : '–'].map(esc)),
+        foot: `${when}: ${count(list.reduce((n, s) => n + s.deaths, 0), 'time', 'times')} downed, ${count(ev.filter(e => e.what === 'destroyed').length, 'ship', 'ships')} destroyed${list.some(s => s.kills) ? `, ${count(list.reduce((n, s) => n + s.kills, 0), 'kill', 'kills')}` : ''} · the game stopped logging kills in 2026`,
+        empty: 'Nothing downed you or your ship in this time.' };
+    }
+    case 'contracts': {
+      const c = history.contracts(list);
+      return { head: [['Contract', '', '44%'], ['Taken', 'r', '10%'], ['Completed', 'r', '13%'], ['Failed', 'r', '10%'], ['Withdrawn', 'r', '13%'], ['Last', 'r', '']],
+        rows: c.map(r => [esc(r.title), r.taken, r.complete, r.failed, r.withdrawn, esc(dayOnly(r.last))]),
+        foot: `${when}: ${count(c.reduce((n, r) => n + r.taken, 0), 'contract', 'contracts')} taken, ${c.reduce((n, r) => n + r.complete, 0)} completed · by the name the game gives each`,
+        empty: 'No contract in this time.' };
+    }
+    case 'money': {
+      const m = history.money(hist, v.range, now);
+      const b = balance();
+      return { head: [['When', '', '26%'], ['Change', 'r', '20%'], ['Balance', 'r', '22%'], ['Where', '', '']],
+        rows: m.rows.map(x => [esc(dayTime(x.at)), signed(x.delta), aUEC(x.balance), esc(x.place || '–')]),
+        foot: `${when}: earned ${aUEC(m.earned)}, spent ${aUEC(m.spent)} aUEC · from the game link, counted only while it is live`,
+        empty: b == null && !onPhone ? 'Your balance comes from the game link. Turn it on in Settings, Game link, and changes show here.' : 'No change to your balance in this time.' };
+    }
+    case 'ships': {
+      const sh = history.ships(list);
+      return { head: [['Ship', '', '34%'], ['Flown', 'r', '13%'], ['Sessions', 'r', '12%'], ['Disabled', 'r', '12%'], ['Destroyed', 'r', '13%'], ['Last flown', 'r', '']],
+        rows: sh.map(r => [esc(shipLabel(r.ship)), r.min ? span(r.min) : '–', r.sessions, r.disabled, r.destroyed, r.last ? esc(dayOnly(r.last)) : '–']),
+        foot: `${when}: every ship you took a seat in, from Game.log · loadouts are not in the log`,
+        empty: 'No ship in this time.' };
+    }
+    default: {
+      // Injuries, as the game stopped logging kills in 2026, unless a session shown logs one.
+      const kills = list.some(t => t.kills);
+      return { head: [['Started', '', '24%'], ['Played', '', '13%'], [kills ? 'Kills' : 'Injuries', 'r', '11%'], ['Downed', 'r', '11%'], ['Contracts', 'r', '12%'], ['Ships', '', '']],
+        rows: list.map(t => [esc(dayTime(t.start)), span(t.min), kills ? t.kills : t.injuries, t.deaths, t.missions, esc(t.ships.map(m => shipLabel(m)).join(', ') || '–')]),
+        foot: `${when}: ${list.length} ${list.length === 1 ? 'session' : 'sessions'}, ${span(list.reduce((n, t) => n + t.min, 0))} played · kept by Edge Cockpit from the game's log backups`,
+        empty: 'No session in this time. The game keeps each finished session\'s log, and Edge Cockpit reads it.' };
+    }
+  }
+}
+const histSeg = (items, cur, attr) => `<span class="seg">${items.map(([v, l]) => `<button data-${attr}="${v}" class="${v === cur ? 'cur' : ''}">${l}</button>`).join('')}</span>`;
+let histKey = '';
 function paintPast() {
   if (!$('lg-past')) return;
-  if (!past) { loadPast(); return; }
-  const esc = controls.esc;
-  const span = m => (m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}` : `${m} min`);
-  const day = iso => {
-    const d = new Date(iso), now = new Date(), days = Math.round((new Date(now.toDateString()) - new Date(d.toDateString())) / 86_400_000);
-    const t = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
-    return `${days === 0 ? 'Today' : days === 1 ? 'Yesterday' : d.toLocaleDateString([], days < 7 ? { weekday: 'short' } : { day: 'numeric', month: 'short' })} ${t}`;
-  };
-  const week = past.filter(t => Date.now() - Date.parse(t.start) < 7 * 86_400_000).reduce((n, t) => n + minutes(t), 0);
-  $('lg-past-note').textContent = past.length ? `From the game's log backups · last 7 days: ${span(week)} played` : '';
-  // Like the cards above: injuries, as the game stopped logging kills in 2026, unless a session shown does log one.
-  const shown = past.slice(0, 5), kills = shown.some(t => t.kills);
-  const rows = shown.map(t => `<tr><td>${esc(day(t.start))}</td><td>${esc(span(minutes(t)))}</td><td>${kills ? t.kills : t.injuries}</td><td>${t.deaths}</td><td>${t.missions}</td><td>${esc(t.ships.map(m => shipLabel(m)).join(', ') || '–')}</td></tr>`).join('');
-  $('lg-past').innerHTML = `<tr><th>Started</th><th>Played</th><th>${kills ? 'Kills' : 'Injuries'}</th><th>Downed</th><th>Missions</th><th>Ships</th></tr>`
-    + (rows || '<tr><td class="empty" colspan="6">No earlier sessions yet. The game keeps each finished session\'s log, and they show here.</td></tr>');
+  if (!hist) { loadHistory(); return; }
+  const v = histView, now = Date.now();
+  const key = `${histVer}|${v.tab}|${v.range}|${v.page}|${session.start}|${session.end}|${balance() == null}`;
+  if (key === histKey && $('lg-hbar').childElementCount) return;
+  histKey = key;
+  const t = historyTable(v, now);
+  const pages = Math.max(1, Math.ceil(t.rows.length / HIST_ROWS));
+  v.page = Math.min(v.page, pages - 1);
+  $('lg-hbar').innerHTML = histSeg([['sessions', 'Sessions'], ['combat', 'Combat'], ['contracts', 'Contracts'], ['money', 'Money'], ['ships', 'Ships']], v.tab, 'ht')
+    + '<span class="sp"></span>' + histSeg([['week', 'Week'], ['month', 'Month'], ['year', 'Year']], v.range, 'hr');
+  const rows = t.rows.slice(v.page * HIST_ROWS, (v.page + 1) * HIST_ROWS);
+  $('lg-past').innerHTML = `<tr>${t.head.map(([h, c, w]) => `<th class="${c}"${w ? ` style="width:${w}"` : ''}>${h}</th>`).join('')}</tr>`
+    + (rows.length ? rows.map(r => `<tr>${r.map((x, i) => `<td class="${t.head[i][1]}${typeof x === 'string' && /^[+−]/.test(x) ? (x[0] === '+' ? ' plus' : ' minus') : ''}">${x}</td>`).join('')}</tr>`).join('')
+      : `<tr><td class="empty" colspan="${t.head.length}">${histLoading && v.tab !== 'money' ? 'Reading the game\'s log backups' : t.empty}</td></tr>`);
+  $('lg-past-note').innerHTML = `<span>${t.foot}</span>${pages > 1 ? `<span class="pager hpg"><button class="pg" data-hp="-1" aria-label="Previous">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-hp="1" aria-label="Next">›</button></span>` : ''}`;
+  if (onPhone) phone.repainted([$('lg-past').closest('.past')]);
+}
+document.addEventListener('pointerup', historyTap);
+function historyTap(e) {
+  const b = e.target.closest('button');
+  if (!b || !b.closest('.past')) return;
+  const d = b.dataset;
+  if (d.ht) { histView = { ...histView, tab: d.ht, page: 0 }; store.set('log-tab', d.ht); }
+  else if (d.hr) { histView = { ...histView, range: d.hr, page: 0 }; store.set('log-range', d.hr); }
+  else if (d.hp) histView = { ...histView, page: Math.max(0, histView.page + Number(d.hp)) };
+  else return;
+  tick('tap');
+  paintPast();
 }
 const PEOPLE_ROWS = 7;
 /** The People tab: who the log named, how you met, when, in how many sessions, and your mark. */
 function paintPeople() {
   const esc = controls.esc, mk = marks();
-  const all = peopleList(merge(pastPeople, people));
+  const all = peopleList(merge(pastPeople || {}, people));
   const day = iso => {
     if (!iso) return '';
     const d = new Date(iso), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
@@ -1963,6 +2101,7 @@ function paintPeople() {
 }
 function paintLog() {
   if (current !== 'log' || !$('lg-list')) return;
+  if (pastPeople === null) loadPastPeople();
   paintPast();
   const tabs = $('lg-tabs');
   if (!tabs.dataset.wired) {
@@ -1999,6 +2138,11 @@ function paintLog() {
   $('lg-deaths').textContent = session.deaths;
   $('lg-missions').textContent = session.missions;
   $('lg-ships-n').textContent = session.ships.length;
+  // Your balance, while the game link is live and sends it.
+  const bal = balance();
+  $('lg-bal').textContent = bal == null ? '' : aUEC(bal);
+  $('lg-bal').parentElement.hidden = bal == null;
+  $('lg-bal').closest('.stats').classList.toggle('six', bal != null);
   $('lg-list').innerHTML = logRows.length
     // Newest first, as many rows as the list holds whole.
     ? logRows.slice(0, 9).map(e => `<li><time>${hhmm(e.ts)}</time><i class="${e.tone}"></i><span>${esc(e.text)}</span></li>`).join('')
@@ -2096,7 +2240,7 @@ function onLog({ lines, live, reset }) {
   if (reset) recent = [];
   recent = recent.concat(lines).slice(-RECENT_MAX);
   // A new Game.log means a new channel or a restart: its binds may differ too.
-  if (reset) { past = null; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; people = {}; peopleSid = null; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
+  if (reset) { flushHistory(); histKey = ''; hist = null; histGen++; pastPeople = null; placeSeen = { at: 0, moved: false }; chartFix = null; game = { ...EMPTY }; session = { ...NEW_TALLY }; lastSeq = 0; logRows = []; people = {}; peopleSid = null; watch = newWatch(); if (bridge.inApp) { reloadBinds(); loadUserShips(); } }
   for (const line of lines) {
     const ev = parseLine(line);
     const was = game;
@@ -2431,7 +2575,7 @@ editor.init({
   remove: id => window.xfd.deletePage(id),
 });
 chart.init({ game: () => game, fix: () => chartFix, bridge, current: () => current });
-world.init({ showOnChart: name => { chart.show(name); show('chart'); }, fire, keyHint: k => bindOf(k), game: () => game, location: () => ({ id: placeSeen.id || game.location, ...placeSeen }), store, bridge, raise, tick, hhmm, current: () => current, painted: els => { if (onPhone) phone.repainted(els); } });
+world.init({ showOnChart: name => { chart.show(name); show('chart'); }, fire, ship: () => (game.ship ? shipLabel(game.ship) : null), balance, keyHint: k => bindOf(k), game: () => game, location: () => ({ id: placeSeen.id || game.location, ...placeSeen }), store, bridge, raise, tick, hhmm, current: () => current, painted: els => { if (onPhone) phone.repainted(els); } });
 perf.init({ hold: document.querySelector('#mfd .brand'), parent: $('mfd'), perf: bridge.perf, tick });
 bridge.onKeySent(perf.keySent);
 const prefs = await bridge.getPrefs().catch(() => ({ autostart: false, screen_off: false, backlight: null, version: '' }));

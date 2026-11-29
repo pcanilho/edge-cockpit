@@ -66,6 +66,10 @@ pub struct Market {
     pub quotes: Vec<Quote>,
     /// Commodity name to its UEX kind (Metal, Gas, Vice…), for the search chips.
     pub kinds: HashMap<String, String>,
+    /// Ship name as UEX writes it ("Drake Cutlass Black") to its cargo grid in SCU (0 for no
+    /// hold), for routes sized to your hold.
+    #[serde(default)]
+    pub holds: HashMap<String, u32>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -122,6 +126,19 @@ pub struct CommodityRow {
     name: String,
     #[serde(default)]
     kind: Option<String>,
+}
+
+#[derive(Deserialize, Clone)]
+pub struct VehicleRow {
+    #[serde(default)]
+    name_full: Option<String>,
+    #[serde(default, deserialize_with = "or_zero")]
+    scu: f64,
+}
+
+/// Ship names to cargo grids in SCU, 0 for a ship with no hold.
+pub fn holds(rows: &[VehicleRow]) -> HashMap<String, u32> {
+    rows.iter().filter_map(|v| Some((v.name_full.clone()?.trim().to_string(), v.scu.round() as u32))).collect()
 }
 
 #[derive(Deserialize)]
@@ -221,6 +238,7 @@ struct Lists {
     at: u64,
     terminals: Vec<Terminal>,
     commodities: Vec<CommodityRow>,
+    holds: HashMap<String, u32>,
 }
 
 #[derive(Default)]
@@ -258,7 +276,12 @@ async fn fetch_market(cache: &Cache) -> Result<Market, String> {
         None => {
             let terminals: Vec<Terminal> = parse_uex(&get(&format!("{UEX}/terminals")).await?, "terminals")?;
             let commodities: Vec<CommodityRow> = parse_uex(&get(&format!("{UEX}/commodities")).await?, "commodities")?;
-            let l = Lists { at: now, terminals, commodities };
+            // Hold sizes only size the routes: without them the page still has its prices.
+            let holds = match get(&format!("{UEX}/vehicles")).await.and_then(|b| parse_uex::<VehicleRow>(&b, "vehicles")) {
+                Ok(v) => holds(&v),
+                Err(_) => HashMap::new(),
+            };
+            let l = Lists { at: now, terminals, commodities, holds };
             *cache.lists.lock().unwrap() = Some(l.clone());
             l
         }
@@ -269,7 +292,7 @@ async fn fetch_market(cache: &Cache) -> Result<Market, String> {
         return Err("UEX sent no prices for the live game".into());
     }
     let kinds = lists.commodities.into_iter().filter_map(|c| Some((c.name, c.kind?))).collect();
-    Ok(Market { fetched: now, offline: false, places, quotes, kinds })
+    Ok(Market { fetched: now, offline: false, places, quotes, kinds, holds: lists.holds })
 }
 
 /// Fresh prices when the last ones are 30 minutes old; on a network failure the last
@@ -561,6 +584,15 @@ mod tests {
         assert_eq!((places[1].planet.as_deref(), places[1].moon.as_deref()), (Some("Hurston"), Some("Aberdeen")));
     }
 
+    #[test]
+    fn holds_by_full_name() {
+        let v: Vec<VehicleRow> = parse_uex(br#"{"status":"ok","data":[
+          {"name_full":"Drake Cutlass Black","scu":46},{"name_full":"Aegis Gladius","scu":0},
+          {"name_full":"MISC Hull C","scu":4608},{"name_full":null,"scu":8},{"name_full":"RSI Aurora MR","scu":null}]}"#, "vehicles").unwrap();
+        let h = holds(&v);
+        assert_eq!((h["Drake Cutlass Black"], h["Aegis Gladius"], h.get("RSI Aurora MR")), (46, 0, Some(&0)));
+        assert_eq!(h.len(), 4);
+    }
 
     #[test]
     fn chart_orders_and_parents() {
@@ -625,6 +657,8 @@ mod tests {
         let a18 = p.places.iter().position(|x| x.name == "Area 18").unwrap();
         let gold = p.quotes.iter().find(|q| q.place == a18 && q.name == "Gold");
         eprintln!("{} quotes, {} kinds; Gold at Area 18: {gold:?}", p.quotes.len(), p.kinds.len());
+        eprintln!("{} ship holds; Drake Cutlass Black: {:?}", p.holds.len(), p.holds.get("Drake Cutlass Black"));
+        assert!(p.holds.values().any(|&n| n > 0));
         eprintln!("{} bytes as JSON", serde_json::to_vec(&p).unwrap().len());
         // WORLD_DUMP=path keeps what the console would get, for UI previews.
         if let Ok(path) = std::env::var("WORLD_DUMP") {

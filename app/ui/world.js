@@ -170,16 +170,17 @@ const seg = (items, cur, attr) => `<span class="seg">${items.map(([v, l]) => `<b
 
 function paintMarket(head, body, foot, now) {
   const w = where();
-  const sys = cm.mode === 'find' ? (cm.sys || w.sys || 'Stanton') : w.sys;
+  const sys = cm.mode === 'find' || cm.mode === 'ship' ? (cm.sys || w.sys || 'Stanton') : w.sys;
   const src = !market ? `<b>${marketErr ? 'No prices' : 'Prices from UEX'}</b>${marketErr ? 'Could not reach UEX' : 'Loading'}`
     : market.offline ? `<b>Offline · saved prices</b>Saved at ${K.hhmm(market.fetched)}, ${W.inMinutes(now - market.fetched)} ago`
       : `<b>Prices from UEX</b>Reported by players · fetched ${K.hhmm(market.fetched)}`;
-  head.innerHTML = seg([['here', 'Here'], ['nearby', 'Nearby'], ['find', 'Find']], cm.mode, 'mode')
-    + (cm.mode === 'find' ? seg(W.SYSTEMS.map(s => [s, s]), sys, 'sys') : seg([['buy', 'Buy here'], ['sell', 'Sell here']], cm.side, 'side'))
+  head.innerHTML = seg([['here', 'Here'], ['nearby', 'Nearby'], ['find', 'Find'], ['ship', 'Your ship']], cm.mode, 'mode')
+    + (cm.mode === 'find' || cm.mode === 'ship' ? seg(W.SYSTEMS.map(s => [s, s]), sys, 'sys') : seg([['buy', 'Buy here'], ['sell', 'Sell here']], cm.side, 'side'))
     + `<div class="upd">${src}</div>`;
   foot.innerHTML = '';
   if (!market) { body.innerHTML = `<div class="cm-off"><b>${marketErr ? 'No prices yet' : 'Loading prices'}</b><p>${marketErr ? 'UEX could not be reached. Prices show once it answers.' : 'From UEX, reported by players'}</p></div>`; return; }
   if (cm.mode === 'find') return paintFind(body, foot, sys, now);
+  if (cm.mode === 'ship') return paintShip(body, foot, sys, now);
   const unknown = w.i < 0;
   if (unknown && w.loc.id) {
     body.innerHTML = `<div class="cm-off"><b>No trade terminal at ${esc(placeName(w.loc.id))}</b><p>UEX lists no commodity prices for this place. Find shows any commodity.</p></div>`;
@@ -213,6 +214,30 @@ function paintMarket(head, body, foot, now) {
   foot.innerHTML = `<div class="lab">aUEC per SCU, best report per place this week.<br>Older than 2 days in grey. Tap a row to see where else.</div>${pages > 1 ? pager(pages) : ''}`;
 }
 const pager = pages => `<div class="pager wpg"><button class="pg" data-pg="-1" aria-label="Previous">‹</button><span><b>${cm.page + 1}</b> / ${pages}</span><button class="pg" data-pg="1" aria-label="Next">›</button></div>`;
+
+// Your ship: runs sized to the ship you fly, what your balance buys (from the game link) and the stock.
+function paintShip(body, foot, sys, now) {
+  const ship = K.ship?.() || null, hold = W.holdOf(market, ship), balance = K.balance?.() ?? null;
+  const off = (b, p) => { body.innerHTML = `<div class="cm-off"><b>${b}</b><p>${p}</p></div>`; };
+  if (!ship) return off('No ship yet', 'Take the pilot seat of a ship, and its hold sizes these runs.');
+  if (hold === null) return off(`No hold size for ${esc(ship)}`, 'UEX does not list this ship. Here and Nearby still show prices per SCU.');
+  if (hold === 0) return off(`${esc(ship)} has no cargo hold`, 'Fly a ship with a hold to see runs for it.');
+  const rows = W.shipRoutes(market, sys, hold, balance);
+  const pages = Math.max(1, Math.ceil(rows.length / W.ROWS));
+  cm.page = Math.min(cm.page, pages - 1);
+  const shown = rows.slice(cm.page * W.ROWS, (cm.page + 1) * W.ROWS);
+  const cell = (x, l) => {
+    const a = W.age(x.at, now);
+    return `<td class="${a.old ? 'old' : ''}" data-l="${esc(l)}"><b>${fmt(x.price)} <span class="age">· ${a.text}</span></b><p>${esc(market.places[x.place].name)}</p></td>`;
+  };
+  const why = r => r.limit === 'hold' ? 'Full hold' : r.limit === 'balance' ? `Balance buys ${fmt(r.load)} of ${fmt(hold)}` : `${fmt(r.load)} SCU in stock`;
+  const tr = r => `<tr data-c="${esc(r.name)}"><td class="n">${esc(r.name)}</td>${cell(r.buy, 'Buy at')}${cell(r.sell, 'Sell at')}<td class="ld" data-l="Load"><b>${fmt(r.load)} SCU</b><p>${why(r)}</p></td><td class="r p">+${fmt(r.run)}</td></tr>`;
+  const bal = balance == null ? 'balance not sent, so full holds' : `${fmt(balance)} aUEC balance from the game link`;
+  body.innerHTML = `<div class="cm-at"><b>${esc(ship)}</b><span>${fmt(hold)} SCU hold · ${bal} · ${esc(sys)}</span></div>`
+    + (rows.length ? `<table class="ys"><thead><tr><th class="c1">Commodity</th><th class="c2">Buy at</th><th class="c3">Sell at</th><th class="c4">Load</th><th class="r">Profit per run</th></tr></thead><tbody>${shown.map(tr).join('')}</tbody></table>`
+      : `<div class="cm-off in"><b>No run pays in ${esc(sys)}</b><p>${balance === 0 ? 'Your balance buys no cargo.' : 'No price reported this week pays more at another place.'}</p></div>`);
+  foot.innerHTML = `<div class="lab">aUEC per SCU from UEX, reported by players. Load is your hold, cut to your balance and the stock reported.<br>Distance and fuel are not counted. Tap a row to see where else.</div>${pages > 1 ? pager(pages) : ''}`;
+}
 
 function paintFind(body, foot, sys, now) {
   if (cm.pick) {
@@ -250,7 +275,7 @@ function marketTap(e) {
   else if (d.back) { cm.pick = null; }
   else if (d.chart) { K.showOnChart?.(cm.pick); return; }
   else if (d.inv) { locate(b); return; }
-  else if (d.c) { if (cm.mode !== 'find') cm = { ...cm, mode: 'find', sys: where().sys }; cm.pick = d.c; }
+  else if (d.c) { if (cm.mode !== 'find') cm = { ...cm, mode: 'find', sys: cm.mode === 'ship' ? cm.sys || where().sys : where().sys }; cm.pick = d.c; }
   else return;
   paint();
 }
