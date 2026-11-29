@@ -1,6 +1,5 @@
 // Which role a ship has, from layouts/ships.json plus the player's own overrides.
 
-export const KIT = ['missiles', 'qed', 'emp', 'tractor'];
 
 /** Normalise one override value: 'mining' or { role, has, name }. */
 function normalise(v) {
