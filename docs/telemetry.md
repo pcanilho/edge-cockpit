@@ -58,6 +58,10 @@ Frame: `3: vehicle`, `4: weapons`, `6: actor`, `8: turret`. Each section counts 
 
 Not sent, so never shown: door open and lock state (in the schema, empty in 5.0 PTU), port locks, flashlight, auto precision, the gun group, death and respawn. The game also refuses door, lock and port commands; your keys still work for those.
 
+## Waiting on the game
+
+Rock and scan signatures. The scan number shows only on the HUD. Neither 4.10 nor 5.0 sends it in the stream (5.0 only reports that you are in scanning or mining mode), and Game.log does not log it. Reading it off the screen is not clearly allowed, so the console does not. Check each patch's schema: once a signature value is sent, it gets its own phone screen and a panel on the Mining page.
+
 ## Recordings
 
 Settings > Game link > Record telemetry saves up to ten minutes of the stream to `Documents\Edge Cockpit\telemetry-<time>.sctl`:
