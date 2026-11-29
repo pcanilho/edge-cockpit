@@ -111,3 +111,11 @@ test('vitals take a colour only past their marks', async () => {
   assert.equal(bodyStep(31), 'warning');
   assert.equal(bodyStep(null), '');
 });
+
+test('a ring gauge glows as one group, not one blur per lit segment', async () => {
+  const { ring } = await import('../ui/lib/gauges.js');
+  const s = ring(100, 100, 80, 60, { title: 'Shields', c: '#0cf', glow: true });
+  assert.equal(s.match(/filter="url\(#gx-gl\)"/g).length, 1);
+  assert.equal(s.match(/<path /g).length, 40);
+  assert.equal(ring(100, 100, 80, 0, { title: 'Hull', c: '#0f0', glow: true }).includes('filter='), false);
+});

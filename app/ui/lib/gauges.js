@@ -131,7 +131,13 @@ export function gmeter(cx, cy, r, g) {
 export function ring(cx, cy, r, pct, o) {
   const segs = 40, A0 = -135, A1 = 135, step = (A1 - A0) / segs, lit = Math.round(pct / 100 * segs);
   let s = `<g><circle cx="${cx}" cy="${cy}" r="${r + 16}" fill="#040b10" stroke="#ffffff10" stroke-width="2"/>`;
-  for (let i = 0; i < segs; i++) { const on = i < lit; s += `<path d="${arc(cx, cy, r - 6, A0 + i * step + .8, A0 + (i + 1) * step - .8)}" stroke="${on ? o.c : '#13212b'}" stroke-width="${o.sw || 18}" fill="none" ${on && o.glow ? 'filter="url(#gx-gl)"' : ''}/>`; }
+  // The lit segments glow as one group: one blur per gauge, not one per segment.
+  let lighted = '';
+  for (let i = 0; i < segs; i++) {
+    const seg = `<path d="${arc(cx, cy, r - 6, A0 + i * step + .8, A0 + (i + 1) * step - .8)}" stroke="${i < lit ? o.c : '#13212b'}" stroke-width="${o.sw || 18}" fill="none"/>`;
+    if (i < lit) lighted += seg; else s += seg;
+  }
+  if (lighted) s += o.glow ? `<g filter="url(#gx-gl)">${lighted}</g>` : lighted;
   // Where a reading changes colour: short marks just outside the scale.
   for (const m of o.marks || []) { const a = A0 + m / 100 * (A1 - A0), [x0, y0] = P(cx, cy, r + 5, a), [x1, y1] = P(cx, cy, r + 14, a); s += `<line x1="${f1(x0)}" y1="${f1(y0)}" x2="${f1(x1)}" y2="${f1(y1)}" stroke="${C.paint}" stroke-width="3" opacity=".75"/>`; }
   if (o.halo) s += `<circle cx="${cx}" cy="${cy}" r="${r + 10}" fill="none" stroke="${o.c}" stroke-width="2" opacity=".8" filter="url(#gx-gl2)"/>`;
