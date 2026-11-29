@@ -57,7 +57,8 @@ export function view(host) {
   retry.className = 's3-retry'; retry.type = 'button'; retry.textContent = tr('s3.retry');
   host.append(retry);
   const st = { yaw: 40, pitch: 22, zoom: 1.9 };
-  let ctx = null, want = {}, shown = {}, frame = 0, failed = null;
+  const SOON = 250;
+  let ctx = null, want = {}, shown = {}, frame = 0, later = 0, drawn = 0, failed = null;
   /** A message over the view; `again` also shows Retry. */
   const status = (msg, again = false) => {
     host.dataset.msg = msg || ''; host.toggleAttribute('data-fail', again);
@@ -90,9 +91,16 @@ export function view(host) {
     ctx = { T, r, scene, group, hemi, sun, rim, shell, ring, cam: new T.PerspectiveCamera(28, 1, 0.1, 5000), ship: null, mats: [], size: null, base: new Map(), paints: new Map() };
   }
   /** Draws once on the next frame, however many changes came in. */
-  const draw = () => { if (!frame) frame = requestAnimationFrame(paint); };
+  const draw = () => { clearTimeout(later); later = 0; if (!frame) frame = requestAnimationFrame(paint); };
+  /** Draws for a live reading that moves often (the shield glow): at most every SOON ms, the
+   *  latest value last. Each draw is a whole render of the model on the GPU the game also uses. */
+  const drawSoon = () => {
+    if (frame || later) return;
+    const wait = drawn + SOON - performance.now();
+    if (wait <= 0) draw(); else later = setTimeout(draw, wait);
+  };
   function paint() {
-    frame = 0;
+    frame = 0; drawn = performance.now();
     if (!ctx?.ship || ctx.lost) return;
     const { T, r, cam, size } = ctx, w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
@@ -131,6 +139,8 @@ export function view(host) {
     if (!ship) return;
     // Materials change only with the paint, the hull or the power: redoing them recompiles shaders.
     const look = `${shown.gen}|${want.paint}|${want.hull}|${want.power}`;
+    const changed = look !== shown.look || want.landed !== shown.landed;
+    shown.landed = want.landed;
     if (look !== shown.look) { shown.look = look; await looks(); }
     const s = want.shield ?? 0;
     ctx.shell.visible = s > 0;
@@ -139,7 +149,8 @@ export function view(host) {
     ctx.ring.visible = !!want.landed;
     const rr = Math.max(size.x, size.z) * 0.55;
     ctx.ring.scale.set(rr, rr, 1); ctx.ring.position.y = -size.y / 2 - 0.05;
-    draw();
+    // A new look shows at once; the shield glow alone waits its turn.
+    if (changed) draw(); else drawSoon();
   }
   async function looks() {
     const { T, ship } = ctx;
@@ -163,10 +174,10 @@ export function view(host) {
   }
   /** What to show: { url, paint, shield, hull, power, landed }; only what changed is redone. */
   async function set(next) {
-    // The glow in steps of 5 % and the hull tint in whole percent are all the eye sees; a reading
-    // that moves less draws nothing, so a fight doesn't redraw the model ten times a second.
+    // The glow and the hull tint in steps of 5 % are all the eye sees; a reading that moves less
+    // draws nothing, so a fight doesn't redraw the model ten times a second.
     if (typeof next.shield === 'number') next = { ...next, shield: Math.round(next.shield * 20) / 20 };
-    if (typeof next.hull === 'number') next = { ...next, hull: Math.round(next.hull * 100) / 100 };
+    if (typeof next.hull === 'number') next = { ...next, hull: Math.round(next.hull * 20) / 20 };
     if (Object.keys(next).every(k => want[k] === next[k]) && shown.url === want.url && ctx?.ship) return;
     want = { ...want, ...next };
     if (!want.url) { status(tr('s3.none')); return; }
