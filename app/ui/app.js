@@ -2130,7 +2130,7 @@ function paintPeople() {
     + (pages > 1 ? `<span class="pager hpg"><button class="pg" data-pp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-pp="1" aria-label="${tr('wd.next')}">›</button></span>` : '');
   const rows = all.slice(v.page * PEOPLE_ROWS, (v.page + 1) * PEOPLE_ROWS).map(p => {
     const m = mk[p.name] || null;
-    return `<tr><td>${esc(p.name)}</td><td>${esc(howText(p))}<small>${esc(lastText(p.last, shipLabel))}</small></td><td>${esc(day(p.last?.ts))}</td><td>${p.sessions.length || 1}</td>`
+    return `<tr><td>${esc(p.name)}</td><td>${esc(howText(p))}<small>${esc(lastText(p.last, shipLabel))}</small></td><td>${esc(day(p.last?.ts))}<small class="pp-n">${esc(trn('people.sessions', p.sessions.length || 1))}</small></td><td>${p.sessions.length || 1}</td>`
       + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? tr('people.mark.hostile') : m === 'friendly' ? tr('people.mark.friendly') : tr('people.mark.none')}</button></td></tr>`;
   }).join('');
   $('lg-people').innerHTML = `<tr><th>${tr('people.col.player')}</th><th>${tr('people.col.how')}</th><th>${tr('people.col.last')}</th><th>${tr('people.col.sessions')}</th><th>${tr('people.col.mark')}</th></tr>`
