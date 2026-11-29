@@ -61,7 +61,7 @@ export function view(host) {
   let ctx = null, want = {}, shown = {}, frame = 0, later = 0, drawn = 0, failed = null;
   /** A message over the view; `again` also shows Retry. */
   const status = (msg, again = false) => {
-    host.dataset.state = msg || ''; host.toggleAttribute('data-fail', again);
+    host.dataset.msg = msg || ''; host.toggleAttribute('data-fail', again);
     const n = host.querySelector('.s3-msg'); if (n) n.textContent = msg || '';
   };
   /** Tries the model again: after Retry, or when the connection comes back after a download failed. */
