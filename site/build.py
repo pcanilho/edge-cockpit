@@ -20,12 +20,12 @@ from datetime import datetime
 from pathlib import Path
 
 REPO = "https://github.com/pcanilho/edge-cockpit"
+# Microsoft Store product ID (Partner Center > Product identity > Store ID). Empty hides the Store badge.
+STORE_ID = "9N40T11TSHC1"
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 FONTS = {"chakra-petch": [600, 700], "inter": [400, 500, 600], "jetbrains-mono": [500]}
-# Microsoft Store product ID (Partner Center > Product identity > Store ID). Empty hides the Store badge.
-STORE_ID = "9N40T11TSHC1"
-IMAGES = ["panel", "panel-telemetry", "panel-armistice", "panel-mining", "panel-signature", "panel-alert", "panel-settings", "panel-log", "panel-world", "panel-chart", "panel-editor", "panel-gauges", "phone-flight", "phone-power", "phone-role", "social-preview"]
+IMAGES = ["panel", "panel-telemetry", "panel-armistice", "panel-mining", "panel-signature", "panel-alert", "panel-settings", "panel-log", "panel-world", "panel-chart", "panel-editor", "panel-gauges", "panel-welcome", "phone-flight", "phone-power", "phone-role", "social-preview"]
 
 
 def release_fields(path):
