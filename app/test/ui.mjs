@@ -66,7 +66,7 @@ if (shots) await mkdir(shots, { recursive: true });
 async function checkLabels(where, sheet = false, pg = page) {
   const found = await pg.evaluate(sheet => {
     const out = [];
-    const FRAMES = '.su-row, .su-foot, .su-card, .cap, .placard, .screen, .rbtn, .qbtn, .corner, .chip, .under, .cover, .chan, .softkeys .well, .opt, .act, .plate, .updates, .tab, .tabs, .pane, .wd-card, .pick, .pick-search, .pick-grid';
+    const FRAMES = '.wc-tile, .wc-extra, .wc-sw, .wc-disps button, .wc-row, .wc-chip, .wc-panel, .wc-dev, .wc-tip, .wc-foot button, .wc-card, .su-row, .su-foot, .su-card, .cap, .placard, .screen, .rbtn, .qbtn, .corner, .chip, .under, .cover, .chan, .softkeys .well, .opt, .act, .plate, .updates, .tab, .tabs, .pane, .wd-card, .pick, .pick-search, .pick-grid';
     const inside = (r, f, m = -1) => r.left >= f.left + m && r.right <= f.right - m && r.top >= f.top + m && r.bottom <= f.bottom - m;
     const visible = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || e.hidden) return false; } return true; };
     const walker = document.createTreeWalker(document.getElementById('stage'), NodeFilter.SHOW_TEXT);
@@ -632,6 +632,65 @@ if (!(await page.evaluate(() => document.getElementById('legend').hidden))) prob
 await page.click('#help');
 if (await page.evaluate(() => document.getElementById('legend').hidden)) problems.push('the ? does not open the controls legend');
 await page.click('#lgd-done');
+
+// The welcome screen: three steps, nothing cut off, nothing changed by Skip, ship pages left out by Done.
+{
+  await page.evaluate(() => { window.xfdTestPhones = { enabled: false, url: 'http://192.168.1.20:47823', code: '482913', qr: '<svg viewBox="0 0 1 1"></svg>', moved: [], list: [] }; window.xfd.welcome(); });
+  await page.waitForSelector('.wc-card');
+  const step = () => page.evaluate(() => document.querySelector('.wc-head small')?.textContent);
+  const shipPages = () => page.evaluate(() => JSON.parse(localStorage.getItem('xfd-shipPages') || 'null'));
+  await checkLabels('welcome: screen');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-screen.png') });
+  await page.click('[data-kind=monitor]');
+  const disps = await page.evaluate(() => document.querySelectorAll('.wc-disps button').length);
+  if (disps !== await page.evaluate(() => window.xfdTestDisplays.list.length)) problems.push(`welcome: another monitor lists ${disps} screens`);
+  await checkLabels('welcome: another monitor');
+  await page.click('[data-a=skip]');
+  if (await page.evaluate(() => !!document.querySelector('.wc')) || await shipPages() !== null) problems.push('welcome: Skip does not close it, or changes something');
+  await page.evaluate(() => window.xfd.welcome());
+  await page.waitForSelector('.wc-card');
+  await page.click('[data-a=extra]');
+  await page.click('[data-a=next]');
+  if (await step() !== T('welcome.eyebrow', { n: 2, total: 4 })) problems.push('welcome: Next does not go to the pages');
+  await page.click('[data-mode=blank]');
+  await checkLabels('welcome: blank page');
+  await page.click('[data-page=cargo]');
+  await page.click('[data-page=medical]');
+  if (await page.evaluate(() => document.querySelectorAll('.wc-chip.on').length) !== 2) problems.push('welcome: tapping pages after a blank start does not pick them');
+  await page.click('[data-mode=every]');
+  await page.click('[data-page=cargo]');
+  await checkLabels('welcome: pages');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-pages.png') });
+  await page.click('[data-a=next]');
+  // Telemetry: one tap turns it on, and the step says so.
+  await page.evaluate(() => { window.xfdTestTelemetrySetup = { env: false, channels: [] }; });
+  await checkLabels('welcome: telemetry off');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-telemetry.png') });
+  await page.click('[data-a=tele]');
+  await page.waitForSelector('.wc-on');
+  if (![T('welcome.teleWaiting'), T('link.noAnswer', { port: 2942 })].includes(await page.evaluate(() => document.querySelector('.wc-link b').textContent))) problems.push('welcome: turning telemetry on does not show it waiting for the game');
+  await checkLabels('welcome: telemetry on');
+  await page.click('[data-a=next]');
+  await page.waitForSelector('.wc-qr svg');
+  await checkLabels('welcome: make it yours');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-yours.png') });
+  if (!(await page.evaluate(() => window.xfdTestPhones.enabled))) problems.push('welcome: Add one does not turn Devices on');
+  await page.click('[data-a=next]');
+  const left = await shipPages();
+  if (await page.evaluate(() => !!document.querySelector('.wc')) || left?.length !== 9 || left.includes('cargo')) problems.push(`welcome: Done left the wrong ship pages: ${JSON.stringify(left)}`);
+  const swipe = await page.evaluate(() => document.querySelectorAll('#shippages-seg button.cur').length);
+  if (swipe !== 9) problems.push(`Settings › Screen › Ship pages shows ${swipe} in, not 9`);
+  // Back to every page, from the welcome screen again.
+  await page.evaluate(() => window.xfd.welcome());
+  await page.waitForSelector('.wc-card');
+  await page.click('[data-a=next]');
+  await page.click('[data-mode=every]');
+  await page.click('[data-a=next]');
+  await page.click('[data-a=next]');
+  await page.click('[data-a=next]');
+  if ((await shipPages())?.length !== 10) problems.push('welcome: Every page does not bring the ship pages back');
+  await page.evaluate(() => { window.xfdTestPhones.enabled = false; });
+}
 
 // Patch watch: a session loaded long ago with no character or server line shows the chip.
 await page.evaluate(() => { window.xfd.feed(['<2020-01-01T10:00:00.000Z> <Context Establisher Done>'], false); window.xfd.feed(['nothing the console reads']); });
