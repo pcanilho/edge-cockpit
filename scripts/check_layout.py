@@ -147,14 +147,14 @@ walk(layout)
 
 # What each control sends must match how the game binds its action (4.x defaultProfile.xml):
 # the default key, the activation mode (how long or how often to press), and, where the game's
-# default is the mouse, a key from our control profile. A control that steps a value through the
+# default is a mouse button, that button (the profile never takes a default's slot). A control that steps a value through the
 # wheel (app.js STEPS) must use the game's own wheel bind, modifiers and all: the speed limiter is
 # LAlt + wheel, and the bare wheel picks weapon presets.
 DEFAULTS = {}
 for am, act, kb, mode in json.loads((ROOT / 'layouts/sc-keyboard-4x.json').read_text(encoding='utf-8'))['binds']:
     DEFAULTS.setdefault(act, []).append((am, kb.lower(), mode))
 PROFILE = set(re.findall(r'<action name="([^"]+)">\s*<rebind input="kb1_', (ROOT / 'binds/layout_edge_cockpit_exported.xml').read_text(encoding='utf-8')))
-MOUSE = re.compile(r'mouse|mwheel|maxis')
+MOUSE = re.compile(r'mwheel|maxis')
 
 
 def check_key(k):
@@ -169,6 +169,8 @@ def check_key(k):
     modes = {m for _, _, m in game}
     if game and k.get('activation', '') not in modes:
         err(f'{where}: activation {k.get("activation")!r} but the game reads {act} as {sorted(modes)}')
+    if game and act in PROFILE:
+        err(f'{where}: the control profile binds {act}, which would replace the game default {[kb for _, kb, _ in game]}')
     if not k.get('defaultKey') and act not in PROFILE:
         err(f'{where}: {act} has no default keyboard key and the control profile gives it none')
     for sub in (k.get('more') or {}).values():

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **The control profile no longer replaces game defaults.** It bound three actions whose default is a mouse button and moved the button to the mouse, which the game did not keep: Operator mode lost the middle button, Laser type lost LAlt + left button and Quantum lost the left button. The profile now only binds actions that have nothing in the Keyboard/Mouse slot, and those three keys click the game's own button. Load it with only Keyboard ticked. If you loaded an older profile, Keybinds lists any button that is still gone; bind it again in Options › Keybindings. A CI check fails any profile line on an action the game already binds.
+
 ## 0.14.0
 
 - **Welcome screen.** A new install opens on a short welcome: where the console runs (Xeneon Edge, another monitor, or only a phone or tablet), which ship pages to start with (every page, the ones you fly, or a blank page of your own in the page builder), how to turn the game's telemetry on with a live game link status, and where to change keys, build pages and pair a phone, with the pairing code right there. Skip keeps everything as it is. It shows on each start until you tick Don't show this again, and Settings › General › Welcome screen opens it any time. Installs from before it never see it on their own, and the Edge console is unchanged.

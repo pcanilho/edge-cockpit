@@ -5,8 +5,9 @@
 //! - an action they set anything for on the keyboard (a key, a mouse button, or cleared) is
 //!   left out, and the console uses their key where it is one; our own key from an earlier
 //!   load of this profile isn't theirs, so it stays;
-//! - the game's default mouse button moves to the mouse device only when they have no
-//!   mouse bind there;
+//! - our file itself never binds an action the game binds by default (scripts/check_binds.py),
+//!   so a player on the defaults loses nothing; a mouse line from an older file is dropped
+//!   when they have a mouse bind there;
 //! - a key of ours they already use for something else is swapped for a spare one, or the
 //!   action is left out when none is free.
 

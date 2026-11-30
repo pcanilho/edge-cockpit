@@ -612,9 +612,11 @@ def make_key(spec, acts, missing):
         missing.append(action)
         return None
     actionmap, kb, activation = acts[action]
-    keyboard = bool(kb) and not any(m in kb for m in ('mouse', 'mwheel', 'maxis'))
+    # A default the console can press: keys, or keys with a mouse button (Operator mode is the
+    # middle button). Only a slot the game leaves empty gets a key from our profile.
+    keyboard = bool(kb) and not any(m in kb for m in ('mwheel', 'maxis'))
     key = {'label': label, 'action': action, 'actionmap': actionmap, 'defaultKey': kb if keyboard else None,
-           'activation': activation, 'press': press, 'needsKeyboardBind': not keyboard, 'icon': glyph}
+           'activation': activation, 'press': press, 'needsKeyboardBind': not kb, 'icon': glyph}
     if span > 1:
         key['span'] = span
     if action in TOGGLES:

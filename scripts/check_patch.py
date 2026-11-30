@@ -29,7 +29,8 @@ def combo(s):
 
 
 def is_keyboard(kb):
-    return bool(kb) and not any(m in kb for m in ('mouse', 'mwheel', 'maxis'))
+    """Something sits in the Keyboard/Mouse slot by default (a key or a mouse button), so our profile must leave it alone."""
+    return bool(kb)
 
 
 def load_profile(path):

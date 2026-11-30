@@ -164,15 +164,21 @@ function parseActionmaps(text) {
   });
   return { kb, stick, mouse };
 }
-// The game keeps keys and mouse buttons in one Keyboard/Mouse slot, so where our key replaces a
-// default mouse button (quantum engage: left button) our profile puts the button on the mouse.
-const { kb: consoleBinds, mouse: consoleMouse } = parseActionmaps(consoleXml);
+// The game keeps keys and mouse buttons in one Keyboard/Mouse slot. Our profile only binds
+// actions whose slot is empty by default; where the default is a mouse button (Operator mode:
+// middle button) the console presses that button.
+const { kb: consoleBinds } = parseActionmaps(consoleXml);
+/** Keys earlier versions of our profile gave, from its '<!-- was: action key -->' lines. */
+const consoleWas = [...consoleXml.matchAll(/<!-- was: (\S+) (\S+) -->/g)].map(m => [m[1], m[2]]);
+const sameKey = (a, b) => !!a && !!b && a.split('+').sort().join('+') === b.split('+').sort().join('+');
 let mine = { kb: {}, stick: {}, mouse: {} };
+/** A bind the console can press: keys, with a mouse button last at most (no wheel or axis). */
+const pressable = v => !!v && !/mwheel|maxis/.test(v);
 function bindOf(k) {
   if (!k?.action) return null;
   if (Object.hasOwn(mine.kb, k.action)) {
     const v = mine.kb[k.action];
-    return v && !/mouse|mwheel|maxis/.test(v) ? v : null;
+    return pressable(v) ? v : null;
   }
   return k.defaultKey || consoleBinds[k.action] || null;
 }
@@ -263,9 +269,8 @@ function bindHealth() {
   const missing = [], stick = [], shared = [], mouse = [], held = [], game = [], seen = new Map();
   for (const k of byAction.values()) {
     const spec = bindOf(k);
-    // Our key took the slot of a default mouse button and the button didn't move to the mouse.
-    const button = consoleMouse[k.action];
-    if (button && Object.hasOwn(mine.kb, k.action) && spec === consoleBinds[k.action] && !mine.mouse[k.action]) mouse.push(tr('health.lostButton', { key: k.label, button: mouseText(button) }));
+    // An earlier profile of ours put a key where the game's default mouse button was.
+    if (/mouse\d/.test(k.defaultKey || '') && consoleWas.some(([a, key]) => a === k.action && sameKey(key, spec))) mouse.push(tr('health.lostButton', { key: k.label, button: mouseText(k.defaultKey) }));
     if (!spec) { (byGame(k) ? game : mine.stick[k.action] ? stick : missing).push(k.label); continue; }
     // The game fires a modifier's own action even mid-chord: right Shift alone is Lock rotation.
     const parts = spec.split('+'), lone = parts.find(p => Object.hasOwn(LONE_MODIFIERS, p));
@@ -304,7 +309,7 @@ function paintBindHealth() {
   $('binds-dot').hidden = !bad && !lost;
   return h;
 }
-const keyText = spec => (spec || '').split('+').map(p => ({ ralt: 'RAlt', lalt: 'LAlt', rctrl: 'RCtrl', lctrl: 'LCtrl', rshift: 'RShift', lshift: 'LShift', backspace: 'Bksp',
+const keyText = spec => (spec || '').split('+').map(p => p.replace(/^mouse(\d)$/, 'Mouse $1')).map(p => ({ ralt: 'RAlt', lalt: 'LAlt', rctrl: 'RCtrl', lctrl: 'LCtrl', rshift: 'RShift', lshift: 'LShift', backspace: 'Bksp',
   comma: ',', period: '.', slash: '/', backslash: '\\', semicolon: ';', apostrophe: "'", lbracket: '[', rbracket: ']', minus: '-', equals: '=' }[p] || p.toUpperCase())).join(' ');
 
 // ---------- sound ----------

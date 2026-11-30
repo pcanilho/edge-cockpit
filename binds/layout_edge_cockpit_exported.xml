@@ -1,8 +1,7 @@
 <ActionMaps version="1" optionsVersion="2" rebindVersion="2" profileName="edge-cockpit">
- <CustomisationUIHeader label="edge-cockpit" description="Edge Cockpit: keys for console actions with no default keyboard bind" image="">
+ <CustomisationUIHeader label="edge-cockpit" description="Edge Cockpit: keys for console actions with no default keyboard or mouse bind" image="">
   <devices>
    <keyboard instance="1"/>
-   <mouse instance="1"/>
   </devices>
  </CustomisationUIHeader>
  <modifiers/>
@@ -50,6 +49,9 @@
  <!-- was: v_target_unpin_selected rshift+delete -->
  <!-- was: v_target_cycle_pinned_fwd rshift+end -->
  <!-- was: emote_greet rctrl+lalt+f4 -->
+ <!-- was: v_toggle_qdrive_engagement rctrl+f6 -->
+ <!-- was: v_toggle_mining_laser_type rctrl+3 -->
+ <!-- was: v_operator_mode_cycle_forward rctrl+4 -->
  <actionmap name="spaceship_general">
   <!-- Doors -->
   <action name="v_toggle_all_doors">
@@ -202,13 +204,6 @@
    <rebind input="kb1_rctrl+n"/>
   </action>
  </actionmap>
- <actionmap name="spaceship_quantum">
-  <!-- Quantum -->
-  <action name="v_toggle_qdrive_engagement">
-   <rebind input="kb1_rctrl+f6"/>
-   <rebind input="mo1_mouse1"/>
-  </action>
- </actionmap>
  <actionmap name="spaceship_defensive">
   <!-- Panic decoy -->
   <action name="v_weapon_countermeasure_decoy_launch_panic">
@@ -249,19 +244,7 @@
    <rebind input="kb1_rctrl+np_subtract"/>
   </action>
  </actionmap>
- <actionmap name="spaceship_mining">
-  <!-- Laser type -->
-  <action name="v_toggle_mining_laser_type">
-   <rebind input="kb1_rctrl+3"/>
-   <rebind input="mo1_lalt+mouse1"/>
-  </action>
- </actionmap>
  <actionmap name="seat_general">
-  <!-- Operator mode -->
-  <action name="v_operator_mode_cycle_forward">
-   <rebind input="kb1_rctrl+4"/>
-   <rebind input="mo1_mouse3"/>
-  </action>
   <!-- Light amplification on -->
   <action name="v_light_amplification_on">
    <rebind input="kb1_rctrl+lalt+pgdn"/>
