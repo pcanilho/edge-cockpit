@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.14.0
 
 - **Welcome screen.** A new install opens on a short welcome: where the console runs (Xeneon Edge, another monitor, or only a phone or tablet), which ship pages to start with (every page, the ones you fly, or a blank page of your own in the page builder), how to turn the game's telemetry on with a live game link status, and where to change keys, build pages and pair a phone, with the pairing code right there. Skip keeps everything as it is. It shows on each start until you tick Don't show this again, and Settings › General › Welcome screen opens it any time. Installs from before it never see it on their own, and the Edge console is unchanged.
 - **Ship pages in the swipe.** Settings › General › Ship pages takes curated ship pages out of the swipe or puts them back. Following the game goes to Flight, or the first page still in, when the ship's own page is out. Devices follow the PC.
 - **Settings › General fits again.** It is three columns wide, so Setup check and How the keys work are no longer cut off at the bottom.
+- The project site is now [edge-cockpit.com](https://edge-cockpit.com/). The old address forwards there.
 
 ## 0.13.0
 
