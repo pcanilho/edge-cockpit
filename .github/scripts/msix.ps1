@@ -39,7 +39,7 @@ $esc = { param($s) [Security.SecurityElement]::Escape($s) }
 
 # resources.pri picks the right logo size for each scale.
 $pri = Join-Path ([IO.Path]::GetTempPath()) "priconfig-$([guid]::NewGuid()).xml"
-& "$bin\makepri.exe" createconfig /cf $pri /dq en-US /pv 10.0.0 /o | Out-Host
+& "$bin\makepri.exe" createconfig /cf $pri /dq en-US_pt-PT_fr-FR_de-DE_es-ES /pv 10.0.0 /o | Out-Host
 if ($LASTEXITCODE) { throw 'makepri createconfig failed' }
 & "$bin\makepri.exe" new /pr $layout /cf $pri /mn (Join-Path $layout 'AppxManifest.xml') /of (Join-Path $layout 'resources.pri') /o | Out-Host
 if ($LASTEXITCODE) { throw 'makepri new failed' }

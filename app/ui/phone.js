@@ -310,8 +310,9 @@ export function previewPlate(plate, aw, ah, host) {
 
 // ---------- the phone screen ----------
 
-// Short names, so a rail label stays on one line with its view number.
-const NAMES = { status: tr('ph.name.status'), power: tr('ph.name.power'), role: tr('ph.name.role'), flight: tr('ph.name.flight'), gear: tr('ph.name.gear'), commodities: tr('ph.name.prices'), 'comms and map': tr('ph.name.comms') };
+// Short names, so a rail label stays on one line with its view number. Plates without a slot go by
+// their title, in the console's language.
+const NAMES = { status: tr('ph.name.status'), power: tr('ph.name.power'), role: tr('ph.name.role'), flight: tr('ph.name.flight'), gear: tr('ph.name.gear'), [tr('scenes.commodities').toLowerCase()]: tr('ph.name.prices'), [tr('scenes.commsAndMap').toLowerCase()]: tr('ph.name.comms'), [tr('scenes.systemChart').toLowerCase()]: tr('ph.name.chart') };
 const keyOf = el => el.id === 'status' ? 'status' : el.dataset.slot || el.querySelector(':scope > .title')?.textContent.trim().toLowerCase() || 'plate';
 const nameOf = el => NAMES[keyOf(el)] || el.querySelector(':scope > .title')?.textContent.trim() || el.querySelector(':scope > .rtitle span')?.textContent.trim() || tr('ed.plate');
 

@@ -3,7 +3,7 @@
 // runs between taps: no timer, no capture, and the readout repaints only when an answer arrives.
 import { esc, h, icon, pressable } from './controls.js';
 import { view, addRecent, addFind, bestSell } from './lib/signature.js';
-import { tr, trf } from './lib/i18n.js';
+import { tr, trf, DATES, NUMS } from './lib/i18n.js';
 
 const tauri = () => window.__TAURI__;
 let ctx = { kind: () => null, place: () => null, system: () => null, market: () => Promise.resolve(null), tick: () => {} };
@@ -22,8 +22,8 @@ export function init(c) {
 
 const ICON = '<svg class="i" viewBox="0 0 24 24" style="width:var(--is,24px);height:var(--is,24px)"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M9 9.5 12.5 8.5 15 11 14 15 10 15.5 8.5 12.5Z"/></svg>';
 const ROCK = '<svg viewBox="0 0 16 16"><path d="M4 2.5 10.5 2 14 6.5 12.5 12.5 6 14 2 9.5Z"/></svg>';
-const num = n => Number(n).toLocaleString('en-US');
-const hhmm = t => new Date(t).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
+const num = n => Number(n).toLocaleString(NUMS);
+const hhmm = t => new Date(t).toLocaleTimeString(DATES, { hour: '2-digit', minute: '2-digit', hour12: false });
 const MANY = trf('sig.many');
 
 async function decode() {

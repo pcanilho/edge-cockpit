@@ -13,7 +13,7 @@ The package is unsigned: the Store signs MSIX packages itself, so no certificate
 
 `STORE_ID` in `site/build.py` shows the Store badge on the site; empty hides it.
 
-Listing rules: no "Star Citizen" in the title or search terms, no ship art in screenshots, privacy policy URL `https://edge-cockpit.canilho.net/privacy.html`, and a note that this is an unofficial fan app.
+Listing rules: no "Star Citizen" in the title or search terms, no ship art in screenshots, privacy policy URL `https://edge-cockpit.com/privacy.html`, and a note that this is an unofficial fan app.
 
 ## What differs in the Store copy
 

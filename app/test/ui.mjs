@@ -27,6 +27,23 @@ const server = createServer(async (req, res) => {
 const base = `http://localhost:${server.address().port}/index.html`;
 
 const browser = await chromium.launch();
+// UI_LANG=pt-PT (or fr, de, es) renders every screen in that language (the console follows the system language).
+// T('key', vars) is that language's text, for the checks that read words off the screen.
+const LANG = ['pt-PT', 'fr', 'de', 'es'].includes(process.env.UI_LANG) ? process.env.UI_LANG : 'en';
+const T = await (async () => {
+  const flat = (o, pre = '', out = new Map()) => { for (const [k, v] of Object.entries(o)) { if (typeof v === 'string') out.set(pre + k, v); else if ('other' in v) out.set(pre + k, v.other); else flat(v, pre + k + '.', out); } return out; };
+  const table = flat((await import('../ui/locales/en.js')).default);
+  if (LANG !== 'en') flat((await import(`../ui/locales/${LANG}.js`)).default, '', table);
+  return (k, vars = {}) => table.get(k).replace(/\{(\w+)\}/g, (m, n) => (n in vars ? String(vars[n]) : m));
+})();
+// A number as the console writes it, and text made safe for a RegExp.
+const N = n => n.toLocaleString(LANG === 'en' ? 'en-US' : LANG).replace(/\s/g, ' ');
+const RX = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+{
+  const locale = process.env.UI_LANG || 'en-US', ctx = browser.newContext.bind(browser), pg = browser.newPage.bind(browser);
+  browser.newContext = (o = {}) => ctx({ locale, ...o });
+  browser.newPage = (o = {}) => pg({ locale, ...o });
+}
 const page = await browser.newPage({ viewport: { width: 2560, height: 720 } });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
@@ -198,7 +215,7 @@ for (const id of ids) {
   const pastRows = await page.evaluate(() => [...document.querySelectorAll('#lg-past tr')].map(r => r.textContent));
   if (pastRows.length !== 2 || !/8 min.*Sabre Firebird/.test(pastRows[1] || '')) problems.push(`history sessions show ${JSON.stringify(pastRows)}`);
   if (!(await page.evaluate(() => JSON.parse(window.xfdTestHistory || '{}').logs?.['Game Build 1.log']?.length))) problems.push('history: the backup was not kept');
-  const tabRows = { combat: /Ship destroyed.*Kaboos_Raider.*Sabre Firebird/, contracts: /Eliminate All Hostiles\s*1/, ships: /Sabre Firebird\s*5 min\s*1\s*0\s*1/, money: /game link/ };
+  const tabRows = { combat: new RegExp(`${RX(T('hist.what.destroyed'))}.*Kaboos_Raider.*Sabre Firebird`), contracts: /Eliminate All Hostiles\s*1/, ships: /Sabre Firebird\s*5 min\s*1\s*0\s*1/, money: new RegExp(RX(T('hist.empty.noLink').split('.').pop().trim().split(' ').slice(-3).join(' '))) };
   for (const [tab, want] of Object.entries(tabRows)) {
     await page.click(`#lg-hbar [data-ht="${tab}"]`);
     await page.waitForTimeout(50);
@@ -213,7 +230,7 @@ for (const id of ids) {
   await page.click('#lg-hbar [data-hg="kind"]');
   await page.waitForTimeout(50);
   const byKind = await page.evaluate(() => document.getElementById('lg-past').innerText.replace(/\s+/g, ' '));
-  if (!/^Kind .*Kind not logged 1/i.test(byKind)) problems.push(`history contracts by kind: ${byKind}`);
+  if (!new RegExp(`^${RX(T('hist.group.kind'))} .*${RX(T('hist.unnamed.kind'))} 1`, 'i').test(byKind)) problems.push(`history contracts by kind: ${byKind}`);
   await checkLabels('log history contracts by kind');
   for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log history contracts by kind: ${t}`);
   if (shots) await page.screenshot({ path: join(shots, 'log-history-contracts-kind.png') });
@@ -239,7 +256,7 @@ for (const id of ids) {
   await page.evaluate(() => window.xfd.feed(['<2026-11-16T19:20:00.000Z> [Notice] <SHUDEvent_OnNotification> Added notification "Kaboos_Raider Party Invite Received: Accept Invitation?: " [9] to queue.'], true));
   await page.waitForTimeout(100);
   const ban = await page.evaluate(() => ({ text: document.getElementById('banner').textContent, cls: document.getElementById('banner').className }));
-  if (!/^Hostile Kaboos_Raider · Sent you a party invite$/.test(ban.text) || !/\bbad\b/.test(ban.cls)) problems.push(`people: hostile banner ${JSON.stringify(ban)}`);
+  if (ban.text !== T('people.hostileAlert', { who: 'Kaboos_Raider', what: T('people.party.invite') }).replace(/^Hostile (\S+)/, '$&') || !/\bbad\b/.test(ban.cls)) problems.push(`people: hostile banner ${JSON.stringify(ban)}`);
   await page.click('#lg-people button[data-who="Kaboos_Raider"]');
   await page.click('#lg-people button[data-who="Kaboos_Raider"]');
   await page.click('#lg-tabs button[data-lgtab=timeline]');
@@ -306,7 +323,7 @@ if (gear0) problems.push('the gear lever shows a side before it was moved');
 }
 // The speed limit slider steps the limiter with LAlt + wheel (its default bind); the bare wheel
 // would pick weapon presets. Beam spacing is read from the bare wheel.
-for (const [id, title, mods] of [['mining', 'Speed limit', 'lalt'], ['salvage', 'Beam spacing', null]]) {
+for (const [id, title, mods] of [['mining', T('scenes.speedLimit'), 'lalt'], ['salvage', T('scenes.beamSpacing'), null]]) {
   await page.evaluate(id => { window.xfd.show(id); window.__keys = []; }, id);
   const sl = await page.evaluateHandle(t => [...document.querySelectorAll('#console .slider')].find(e => e.textContent.includes(t)), title);
   const hb = await (await sl.$('.handle')).boundingBox();
@@ -342,26 +359,26 @@ for (const id of ['mining', 'cargo', 'salvage']) {
   }, [at, me]);
   await page.waitForTimeout(200);
   const txt = sel => page.$eval(sel, e => e.textContent);
-  if (!(await txt('#wd-xh')).includes('Not synced') || /\d\d:\d\d –/.test(await txt('#wd-xh'))) problems.push('world: the hangar shows times before a sync');
+  if (!(await txt('#wd-xh')).includes(T('wd.xh.notSynced')) || /\d\d:\d\d –/.test(await txt('#wd-xh'))) problems.push('world: the hangar shows times before a sync');
   if (!(await txt('#wd-cm')).includes('Area 18')) problems.push(`world: Here is not Area 18: ${(await txt('#wd-cm')).slice(0, 80)}`);
-  if (!(await txt('#wd-sv')).includes('Disrupted')) problems.push('world: the server status does not show');
+  if (!(await txt('#wd-sv')).includes(T('wd.sv.disrupted'))) problems.push('world: the server status does not show');
   await checkLabels('world here buy');
   const views = [['sell', '#wd-cmhead [data-side=sell]'], ['nearby', '#wd-cmhead [data-mode=nearby]'], ['find', '#wd-cmhead [data-mode=find]'], ['find metals', '#wd-cm [data-chip=Metals]'], ['find gold', '#wd-cm [data-c=Gold]']];
   for (const [name, sel] of views) {
     await page.click(sel);
     await checkLabels(`world ${name}`);
   }
-  if (!(await txt('#wd-cm')).includes('Cheapest to buy')) problems.push('world: Find > Gold shows no places');
+  if (!(await txt('#wd-cm')).includes(T('wd.cm.cheapestToBuy'))) problems.push('world: Find > Gold shows no places');
   if (shots) await page.screenshot({ path: join(shots, 'world-find-gold.png') });
   await page.click('#wd-xh .wsync');
   await checkLabels('world sync dialog');
   await page.click('.wdlg [data-s=o3]');
   const xh = await txt('#wd-xh');
-  if (!xh.includes('Open') || !/Closes at \d\d:\d\d/.test(xh)) problems.push(`world: after syncing on 3 green the hangar reads ${xh.slice(0, 120)}`);
+  if (!xh.includes(T('wd.xh.phase.open')) || !new RegExp(T('wd.xh.closesAt').split('<em>')[0] + '\\d\\d:\\d\\d').test(xh)) problems.push(`world: after syncing on 3 green the hangar reads ${xh.slice(0, 120)}`);
   const lit = await page.$$eval('#wd-xh > .lamps .lamp.g', l => l.length);
   if (lit !== 3) problems.push(`world: ${lit} green lights after syncing on 3`);
-  await page.click('#wd-tm .tmr:has-text("Red keycard")');
-  if (!(await txt('#wd-tm')).includes('30 min left')) problems.push('world: the red keycard timer did not start');
+  await page.click(`#wd-tm .tmr:has-text("${T('world.timer.red')}")`);
+  if (!(await txt('#wd-tm')).includes(T('wd.tm.left', { in: '30 min' }))) problems.push('world: the red keycard timer did not start');
   await checkLabels('world synced');
   const raf0 = await page.evaluate(() => window.__raf);
   await page.waitForTimeout(1500);
@@ -374,7 +391,7 @@ for (const id of ['mining', 'cargo', 'salvage']) {
 // the place Game.log named, lights a commodity Verse sends it, and gives its graphics back when closed.
 {
   await page.evaluate(() => window.xfd.show('map'));
-  await page.click('#softkeys .well:has-text("Map")');
+  await page.click(`#softkeys .well:has-text("${T('softkeys.map')}")`);
   await page.waitForTimeout(800);
   if (await page.evaluate(() => window.xfd.current()) !== 'chart') problems.push('chart: Map again does not open the chart');
   const s = await page.evaluate(() => window.xfd.chart());
@@ -395,7 +412,7 @@ for (const id of ['mining', 'cargo', 'salvage']) {
   await page.evaluate(() => window.xfd.chartGoods('Gold'));
   await page.waitForTimeout(300);
   const gold = await page.$eval('#sc-card', e => e.textContent);
-  if (!gold.includes('Gold') || !gold.includes('Sells for 31,000')) problems.push(`chart: Gold on the chart reads ${gold.slice(0, 120)}`);
+  if (!gold.includes('Gold') || !gold.includes(T('sc.sellsFor', { price: (31000).toLocaleString(LANG === 'en' ? 'en-US' : LANG) }))) problems.push(`chart: Gold on the chart reads ${gold.slice(0, 120)}`);
   await checkLabels('chart gold');
   if (shots) await page.screenshot({ path: join(shots, 'chart-gold.png') });
   await page.click('#sc-card [data-clear]');
@@ -469,11 +486,11 @@ if (health.mouse.length) problems.push(`default binds report lost mouse buttons:
 if (health.held.length) problems.push(`console binds use a modifier the game binds on its own: ${health.held.join(', ')}`);
 const doors = `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_general"><action name="v_open_all_doors"><rebind input="kb1_rctrl+rshift+f4"/></action></actionmap></ActionProfiles></ActionMaps>`;
 const oldDoors = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, doors);
-if (!oldDoors.held.some(m => /RShift F4, also locks rotation/.test(m))) problems.push(`a right Shift chord is not reported: ${oldDoors.held.join(', ')}`);
+if (!oldDoors.held.some(m => m.includes(`RShift F4, ${T('health.heldKey', { key: '', bind: '', also: T('health.lone.rshift') }).split(', ').pop().replace(')', '')}`))) problems.push(`a right Shift chord is not reported: ${oldDoors.held.join(', ')}`);
 const qdrive = mo => `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_rctrl+f6"/>${mo}</action></actionmap></ActionProfiles></ActionMaps>`;
 for (const [mo, lost] of [['', true], ['<rebind input="mo1_mouse1"/>', false]]) {
   const h = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, qdrive(mo));
-  if (lost !== h.mouse.some(m => m.startsWith('Quantum (left mouse button)'))) problems.push(`quantum's left mouse button ${lost ? 'not reported lost' : 'reported lost'} with ${mo || 'no mouse bind'}: ${h.mouse.join(', ')}`);
+  if (lost !== h.mouse.some(m => m.startsWith(`Quantum (${T('health.mouse1')})`))) problems.push(`quantum's left mouse button ${lost ? 'not reported lost' : 'reported lost'} with ${mo || 'no mouse bind'}: ${h.mouse.join(', ')}`);
 }
 await page.evaluate(async () => { window.xfdTestBinds = null; await window.xfd.reloadBinds(); });
 
@@ -498,7 +515,7 @@ if (/xmlns|ActionProfiles/.test(backupXml || '')) problems.push(`binds copy prof
 // Binds that look wiped: Keybinds warns, the chip says so, and the settings below are checked that way.
 await page.evaluate(() => { window.xfdTestBackups = { lost: true, now: 12, copies: [{ file: 'actionmaps-1763800000.xml', at: 1763800000, binds: 214 }, { file: 'actionmaps-1763700000.xml', at: 1763700000, binds: 210 }] }; return window.xfd.paintBackups(); });
 const lostUi = await page.evaluate(() => ({ card: !document.getElementById('binds-lost').hidden, restore: !document.getElementById('act-restore').hidden, keep: !document.getElementById('act-keep').hidden, chip: document.querySelector('#binds-chip span').textContent, chipShown: !document.getElementById('binds-chip').hidden }));
-if (!lostUi.card || !lostUi.restore || !lostUi.keep || !lostUi.chipShown || lostUi.chip !== 'Binds reset') problems.push(`wiped binds not shown: ${JSON.stringify(lostUi)}`);
+if (!lostUi.card || !lostUi.restore || !lostUi.keep || !lostUi.chipShown || lostUi.chip !== T('chips.bindsReset')) problems.push(`wiped binds not shown: ${JSON.stringify(lostUi)}`);
 
 await page.evaluate(() => {
   document.getElementById('sheet').hidden = false;
@@ -539,7 +556,7 @@ await page.click('#night-seg [data-v="on"]');
 await page.click('#nightlight-seg [data-v="10"]');
 await page.waitForTimeout(100);
 const nl = await page.evaluate(() => ({ cur: document.querySelector('#nightlight-seg .cur')?.dataset.v, note: document.getElementById('nightlight-note').textContent }));
-if (nl.cur !== '10' || nl.note !== 'This screen can\'t dim its backlight') problems.push(`night backlight is wrong: ${JSON.stringify(nl)}`);
+if (nl.cur !== '10' || nl.note !== T('night.cantDim')) problems.push(`night backlight is wrong: ${JSON.stringify(nl)}`);
 await page.click('#nightlight-seg [data-v="30"]');
 await page.click('#night-seg [data-v="off"]');
 await page.evaluate(() => { delete window.xfdTestBacklight; });
@@ -547,7 +564,7 @@ await page.evaluate(() => window.xfd.showSection('screen'));
 await page.waitForTimeout(100);
 const disp = await page.evaluate(() => ({ cards: [...document.querySelectorAll('#displays .disp b')].map(b => b.textContent),
   cur: document.querySelector('#displays .cur b')?.textContent, warn: !document.getElementById('touch-health').hidden }));
-if (disp.cards.join('|') !== 'Automatic|DELL U2723QE|XENEON EDGE' || disp.cur !== 'Automatic' || !disp.warn) problems.push(`display picker is wrong: ${JSON.stringify(disp)}`);
+if (disp.cards.join('|') !== `${T('displays.auto')}|DELL U2723QE|XENEON EDGE` || disp.cur !== T('displays.auto') || !disp.warn) problems.push(`display picker is wrong: ${JSON.stringify(disp)}`);
 await page.click('#displays .disp >> nth=2');
 await page.waitForTimeout(100);
 if (await page.evaluate(() => document.querySelector('#displays .cur b')?.textContent) !== 'XENEON EDGE') problems.push('picking a display does not stick');
@@ -560,7 +577,7 @@ await page.evaluate(() => window.xfd.showSection('screen'));
 await page.waitForTimeout(100);
 const fit = await page.evaluate(() => ({ row: !document.getElementById('fit-health').hidden && document.querySelector('#fit-health b').textContent,
   chip: !document.getElementById('fit-chip').hidden, notes: [...document.querySelectorAll('#displays .disp small')].map(s => s.textContent) }));
-if (fit.row !== 'The console is 1707 × 480 on a 2560 × 720 screen' || !fit.chip || !fit.notes[1].includes('150 % scale') || !fit.notes[2].includes('100 % scale')) problems.push(`screen check is wrong: ${JSON.stringify(fit)}`);
+if (fit.row !== T('fit.wrong', { gw: 1707, gh: 480, ww: 2560, wh: 720 }) || !fit.chip || !fit.notes[1].includes(T('displays.scale', { scale: 150 })) || !fit.notes[2].includes(T('displays.scale', { scale: 100 }))) problems.push(`screen check is wrong: ${JSON.stringify(fit)}`);
 await checkLabels('settings: screen too small', true);
 if (shots) await page.screenshot({ path: join(shots, 'settings-screen-fit.png') });
 await page.click('#act-refit');
@@ -570,7 +587,7 @@ await page.evaluate(() => window.xfdTestDisplays.list.forEach(d => { delete d.sc
 await page.evaluate(() => window.xfd.showSection('screen'));
 const late = new Date().getHours() >= 20 || new Date().getHours() < 7;
 if (!night.on.dim || night.on.cur !== 'on') problems.push(`night mode On does not dim: ${JSON.stringify(night.on)}`);
-if (night.auto.dim !== late || !/20:00 to 07:00/.test(night.auto.note)) problems.push(`night mode Auto is wrong: ${JSON.stringify(night.auto)}`);
+if (night.auto.dim !== late || !night.auto.note.startsWith(T('night.autoDimmed', { from: '20:00', to: '07:00' }).split(',')[0])) problems.push(`night mode Auto is wrong: ${JSON.stringify(night.auto)}`);
 if (night.off.dim || night.off.cur !== 'off') problems.push(`night mode Off still dims: ${JSON.stringify(night.off)}`);
 await page.evaluate(() => { document.getElementById('sheet').hidden = true; });
 
@@ -585,7 +602,7 @@ await page.evaluate(() => { document.getElementById('sheet').hidden = true; });
     const top = k && document.elementFromPoint(k.left + k.width / 2, k.top + k.height / 2);
     return { shown: !document.getElementById('wipe').hidden, covers: !!top?.closest('#wipe'), text: document.getElementById('wipe-left').textContent };
   });
-  if (!w.shown || !w.covers || !/^Touches are off for 1[45] s$/.test(w.text)) problems.push(`wipe lock is wrong: ${JSON.stringify(w)}`);
+  if (!w.shown || !w.covers || ![14, 15].some(n => w.text === T('wipe.leftFor', { left: n }))) problems.push(`wipe lock is wrong: ${JSON.stringify(w)}`);
   if (shots) await page.screenshot({ path: join(shots, 'wipe.png') });
   await page.mouse.move(1280, 360); await page.mouse.down(); await page.waitForTimeout(1150); await page.mouse.up();
   if (await page.evaluate(() => !document.getElementById('wipe').hidden)) problems.push('holding the wipe lock does not end it');
@@ -595,7 +612,7 @@ await page.evaluate(() => { document.getElementById('sheet').hidden = true; });
 await page.evaluate(() => window.xfd.setup());
 await page.waitForTimeout(150);
 const setup = await page.evaluate(() => [...document.querySelectorAll('#su-rows .su-row')].map(r => r.className.replace('su-row ', '') + ':' + r.querySelector('b').textContent));
-if (setup.length !== 5 || setup[0] !== 'ok:Console fills XENEON EDGE' || setup[1] !== 'warn:Touches land on another display' || !setup[4].startsWith('unknown:')) problems.push(`setup check is wrong: ${JSON.stringify(setup)}`);
+if (setup.length !== 5 || setup[0] !== `ok:${T('setup.fills', { screen: 'XENEON EDGE' })}` || setup[1] !== `warn:${T('setup.touchWrong', { name: '' }).length && T('settings.screen.touchElsewhere')}` || !setup[4].startsWith('unknown:')) problems.push(`setup check is wrong: ${JSON.stringify(setup)}`);
 await checkLabels('setup check');
 if (shots) await page.screenshot({ path: join(shots, 'setup.png') });
 await page.click('#su-done');
@@ -630,7 +647,7 @@ await page.click('#console .well >> nth=0').catch(() => {});
 await page.waitForTimeout(1200);
 const perfRows = await page.evaluate(() => [...document.querySelectorAll('#perf dd')].map(d => d.textContent));
 const perfOpen = await page.evaluate(() => !document.getElementById('perf').hidden);
-if (!perfOpen || perfRows.length !== 4 || !/fps/.test(perfRows[0]) || perfRows[1] !== '0.8 %' || !/^164 MB app/.test(perfRows[2])) problems.push(`performance overlay did not open: ${JSON.stringify(perfRows)}`);
+if (!perfOpen || perfRows.length !== 4 || !/fps/.test(perfRows[0]) || perfRows[1] !== '0.8 %' || !perfRows[2].startsWith(T('perf.app', { mb: 164 }))) problems.push(`performance overlay did not open: ${JSON.stringify(perfRows)}`);
 await checkLabels('performance overlay');
 if (shots) await page.screenshot({ path: join(shots, 'perf.png') });
 await page.evaluate(() => window.xfd.perf(false));
@@ -644,7 +661,7 @@ const BUSY = ['<Context Establisher Done>', 'Added notification "Entered Ungover
   'Added notification "New Objective: Go to Location: " [3]',
   'MissionObjectiveMarker_754[754] - Paired with NavPoint: MISSION_QT_Kaboos_928004668243[928004668243]',
   'Player has selected point MISSION_QT_Kaboos_928004668243 as their destination'];
-const busyFits = pg => pg.evaluate(() => {
+const busyFits = pg => pg.evaluate(want => {
   const s = document.getElementById('mfd').getBoundingClientRect(), out = [];
   for (const id of ['mission', 'where', 'orrery', 'auto']) {
     const e = document.getElementById(id), b = e.getBoundingClientRect();
@@ -652,9 +669,9 @@ const busyFits = pg => pg.evaluate(() => {
     else if (b.bottom > s.bottom - 4) out.push(`${id} runs off the status screen`);
   }
   const qt = document.getElementById('qt-name').textContent;
-  if (qt !== 'Quantum to Kaboos') out.push(`quantum reads "${qt}"`);
+  if (qt !== want) out.push(`quantum reads "${qt}"`);
   return out;
-});
+}, T('status.quantumTo', { place: 'Kaboos' }));
 for (const [W, H] of [[2560, 720], [360, 640], [393, 852]]) {
   const phone = W < 1000;
   const ctx = await browser.newContext({ viewport: { width: W, height: H }, hasTouch: phone, isMobile: phone });
@@ -763,7 +780,7 @@ for (const [W, H, tag] of [[393, 852, 'portrait'], [852, 393, 'landscape']]) {
   if (shots) {
     await ph.evaluate(() => window.xfd.show('light-fighter'));
     for (const view of tag === 'portrait' ? ['Flight', 'Power'] : ['Role']) {
-      await ph.evaluate(v => [...document.querySelectorAll('#ph-rail button')].find(b => b.textContent === v)?.click(), view);
+      await ph.evaluate(v => [...document.querySelectorAll('#ph-rail button')].find(b => b.textContent === v)?.click(), T(`ph.name.${view.toLowerCase()}`));
       await ph.waitForTimeout(200);
       await ph.screenshot({ path: join(shots, `phone-${view.toLowerCase()}.png`) });
     }
@@ -786,7 +803,7 @@ for (const kind of ['android', 'iphone']) {
   await ph.route(/fleetyards|fltyrd/, r => r.abort());
   await ph.goto(base + '?phone&demo=ship');
   await ph.waitForSelector('body[data-ready]');
-  await ph.evaluate(() => { window.xfd.show('flight'); [...document.querySelectorAll('#ph-rail button')].find(b => b.textContent === 'Power')?.click(); });
+  await ph.evaluate(p => { window.xfd.show('flight'); [...document.querySelectorAll('#ph-rail button')].find(b => b.textContent === p)?.click(); }, T('ph.name.power'));
   const key = (await ph.evaluateHandle(() => [...document.querySelectorAll('#console .well.key')].find(w => { const b = w.getBoundingClientRect(); return !w.querySelector('button') && b.width > 30 && w.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }))).asElement();
   const press = async () => { const b = await key.boundingBox(); await ph.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await ph.waitForTimeout(80); };
   await ph.evaluate(() => { window.__keys = []; });
@@ -819,7 +836,7 @@ for (const kind of ['edge', 'phone']) {
   await pg.route(/fleetyards|fltyrd/, r => r.abort());
   await pg.goto(base + (kind === 'phone' ? '?phone&demo=ship' : '?demo=ship'));
   await pg.waitForSelector('body[data-ready]');
-  await pg.evaluate(() => { window.xfd.show('flight'); [...document.querySelectorAll('#ph-rail button')].find(b => b.textContent === 'Power')?.click(); });
+  await pg.evaluate(p => { window.xfd.show('flight'); [...document.querySelectorAll('#ph-rail button')].find(b => b.textContent === p)?.click(); }, T('ph.name.power'));
   const noise = async () => {
     await pg.evaluate(() => { window.__tones = 0; window.__keys = []; });
     const b = await pg.evaluate(() => { const w = [...document.querySelectorAll('#console .well.key')].find(w => { const b = w.getBoundingClientRect(); return !w.querySelector('button') && b.width > 30 && w.contains(document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)); }); const r = w?.getBoundingClientRect(); return r && { x: r.x, y: r.y, width: r.width, height: r.height }; });
@@ -931,7 +948,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
     module: document.querySelector('#console .plate[data-slot="role"] .rtitle small')?.textContent,
   }));
   if (r.mine.join() !== 'Scan mode' || r.noise) problems.push(`a swapped key shows ${JSON.stringify(r)}`);
-  if (r.module !== 'Mining module') problems.push(`the role plate shows "${r.module}", not the mining module`);
+  if (r.module !== T('arrange.module', { name: T('modules.mining') })) problems.push(`the role plate shows "${r.module}", not the mining module`);
   await checkLabels('your keys', false, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'custom-keys.png') });
   // Long-press the swapped key: the picker says what's stock and offers it back.
@@ -939,7 +956,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   const b = await key.boundingBox();
   await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.waitForTimeout(800); await pg.mouse.up();
   const pick = await pg.evaluate(() => ({ open: !document.getElementById('picker').hidden, now: document.getElementById('pick-now').textContent, back: !document.getElementById('pick-clear').hidden }));
-  if (!pick.open || !pick.now.includes('Stock: Noise') || !pick.back) problems.push(`the key picker shows ${JSON.stringify(pick)}`);
+  if (!pick.open || !pick.now.includes(T('picker.stock', { key: 'Noise' })) || !pick.back) problems.push(`the key picker shows ${JSON.stringify(pick)}`);
   await checkLabels('key picker', true, pg);
   await pg.evaluate(() => document.getElementById('pick-search').dispatchEvent(new PointerEvent('pointerup')));
   for (const c of 'SCAN') await pg.evaluate(c => [...document.querySelectorAll('#pick-kb button')].find(b => b.textContent === c).dispatchEvent(new PointerEvent('pointerup')), c);
@@ -1022,11 +1039,28 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.waitForSelector('body[data-ready]');
   await pg.evaluate(() => document.fonts.ready);
   await pg.evaluate(() => window.xfd.show('light-fighter'));
-  const press = async sel => { const b = await (await pg.$(sel)).boundingBox(); await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.mouse.up(); };
+  const press = async sel => {
+    const el = await pg.$(sel);
+    await el?.scrollIntoViewIfNeeded({ timeout: 3000 }).catch(() => {});
+    // Wait until the control has settled where a finger would land (label fitting can move it).
+    let b;
+    for (let i = 0; i < 10; i++) {
+      await pg.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      b = await el?.boundingBox();
+      if (!b || await el.evaluate((e, [x, y]) => e.contains(document.elementFromPoint(x, y)), [b.x + b.width / 2, b.y + b.height / 2])) break;
+      if (i === 9) console.log(`press ${sel}: covered by ${await el.evaluate((e, [x, y]) => document.elementFromPoint(x, y)?.outerHTML.slice(0, 160), [b.x + b.width / 2, b.y + b.height / 2])}`);
+    }
+    if (!b) throw new Error(`${sel} is not on screen: ${await pg.evaluate(s => {
+      const e = document.querySelector(s), p = document.getElementById('picker');
+      const up = []; for (let n = e; n && n !== document.body; n = n.parentElement) { const c = getComputedStyle(n); if (c.display === 'none' || c.visibility === 'hidden' || n.hidden) up.push(`${n.tagName}.${n.className}#${n.id} ${c.display}/${c.visibility}`); }
+      return JSON.stringify({ found: !!e, html: e?.outerHTML.slice(0, 300), rect: e && JSON.stringify(e.getBoundingClientRect()), hiddenBy: up, picker: p.hidden ? 'closed' : document.getElementById('pick-title').textContent, note: document.querySelector('.ed-note')?.textContent, items: window.xfd.myPages?.()[0]?.plates[0].add });
+    }, sel)}`);
+    await pg.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await pg.mouse.down(); await pg.mouse.up();
+  };
   const t = await (await pg.$('#console .plate[data-slot="role"] .rtitle')).boundingBox();
   await pg.mouse.move(t.x + t.width / 2, t.y + t.height / 2); await pg.mouse.down(); await pg.waitForTimeout(700); await pg.mouse.up();
   const bar = await pg.evaluate(() => [...document.querySelectorAll('.arrange-bar button')].map(b => b.textContent));
-  if (!bar.includes('New blank page') || !bar.includes('Duplicate & edit')) problems.push(`arrange mode offers ${bar.join(', ')}`);
+  if (!bar.includes(T('arrange.newBlank')) || !bar.includes(T('arrange.dup').replace('&amp;', '&'))) problems.push(`arrange mode offers ${bar.join(', ')}`);
   await press('.arrange-bar [data-a="new"]');
   if (!(await pg.evaluate(() => window.xfd.editing()))) problems.push('New blank page did not open the editor');
   if (shots) await pg.screenshot({ path: join(shots, 'editor.png') });
@@ -1037,7 +1071,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
     await pg.mouse.move(pl.x + x, pl.y + y, { steps: 6 }); await pg.mouse.up();
   };
   // A switch: keys without a set-on / set-off pair are refused, Lights isn't.
-  await drop('On / off switch', 120, 240);
+  await drop(T('custom.type.switch'), 120, 240);
   const sw = await pg.evaluate(() => {
     const tiles = [...document.querySelectorAll('#pick-grid .pick')];
     return { open: !document.getElementById('picker').hidden, refused: tiles.filter(e => e.classList.contains('no')).length, ok: tiles.filter(e => !e.classList.contains('no')).length };
@@ -1046,23 +1080,23 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => [...document.querySelectorAll('#pick-tabs .tab')].find(t => t.dataset.g === 'systems').dispatchEvent(new PointerEvent('pointerup')));
   await checkLabels('switch picker', true, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'editor-switch-picker.png') });
-  await press('#pick-grid .pick:not(.no)');
+  await press('#pick-grid .pick:not(.no) .pn');
   // A keycap beside it.
-  await drop('Wide key', 400, 240);
-  await press('#pick-grid .pick:not(.no)');
+  await drop(T('ed.pal.wideKey'), 400, 240);
+  await press('#pick-grid .pick:not(.no) .pn');
   // A sequence: the picker asks for step 1, then step 2; a toggle with a set pair is refused.
-  await drop('Sequence', 400, 400);
+  await drop(T('custom.type.seq'), 400, 400);
   const seqPick = await pg.evaluate(() => ({ title: document.getElementById('pick-title').textContent }));
-  if (!/step 1/.test(seqPick.title)) problems.push(`a new sequence's picker shows ${JSON.stringify(seqPick)}`);
+  if (!seqPick.title.endsWith(T('ed.what.step', { n: 1 }))) problems.push(`a new sequence's picker shows ${JSON.stringify(seqPick)}`);
   await pg.evaluate(() => [...document.querySelectorAll('#pick-tabs .tab')].find(t => t.dataset.g === 'flight').dispatchEvent(new PointerEvent('pointerup')));
-  await press('#pick-grid .pick:not(.no)');
+  await press('#pick-grid .pick:not(.no) .pn');
   await pg.waitForTimeout(100);
-  if (!/step 2/.test(await pg.evaluate(() => document.getElementById('pick-title').textContent))) problems.push('a sequence does not ask for its second step');
+  if (!(await pg.evaluate(() => document.getElementById('pick-title').textContent)).endsWith(T('ed.what.step', { n: 2 }))) problems.push('a sequence does not ask for its second step');
   await pg.evaluate(() => [...document.querySelectorAll('#pick-tabs .tab')].find(t => t.dataset.g === 'flight').dispatchEvent(new PointerEvent('pointerup')));
-  await press('#pick-grid .pick:not(.no)');
+  await press('#pick-grid .pick:not(.no) .pn');
   await pg.waitForTimeout(100);
   const seqCard = await pg.evaluate(() => [...document.querySelectorAll('.ed-card .ed-row small')].map(s => s.textContent));
-  if (!seqCard.includes('Step 1') || !seqCard.includes('Step 2') || !seqCard.includes('Between steps')) problems.push(`a sequence's card shows ${seqCard.join(', ')}`);
+  if (!seqCard.includes(T('ed.row.step', { n: 1 })) || !seqCard.includes(T('ed.row.step', { n: 2 })) || !seqCard.includes(T('ed.row.between'))) problems.push(`a sequence's card shows ${seqCard.join(', ')}`);
   if (shots) await pg.screenshot({ path: join(shots, 'editor-sequence.png') });
   const saved0 = await pg.evaluate(() => JSON.parse(localStorage.getItem('xfd-pages'))[0].plates[0].add.length);
   // Try it: a press lights up but sends nothing.
@@ -1166,7 +1200,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
     decoy: document.querySelector('#console [data-k="Decoy"] .cnt')?.textContent, noise: document.querySelector('#console [data-k="Noise"] .cnt')?.textContent,
     role: document.getElementById('ship-role').textContent, chip: !document.getElementById('tele-chip').hidden,
   }));
-  if (!st.gear || st.ann !== 1 || st.amber !== 'Shields' || st.decoy !== '48' || st.noise !== '5' || !/Pilot seat · Landed · SCM spooled/.test(st.role) || !st.chip)
+  if (!st.gear || st.ann !== 1 || st.amber !== T('tele.shields') || st.decoy !== '48' || st.noise !== '5' || !st.role.includes(`${T('tele.seat.pilot')} · ${T('tele.landed')} · SCM${T('tele.spooled')}`) || !st.chip)
     problems.push(`telemetry status: ${JSON.stringify(st)}`);
   await checkLabels('telemetry mining', false, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'telemetry-mining.png') });
@@ -1182,14 +1216,14 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   // A key with no keyboard bind still works when the game takes its action: GAME on the cap, not unbound.
   const noEsp = `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_movement"><action name="v_ifcs_toggle_esp"><rebind input="kb1_ "/></action></actionmap></ActionProfiles></ActionMaps>`;
   const gb = await pg.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); const h = window.xfd.bindHealth(); return { game: h.game, missing: h.missing, kb: document.querySelector('#console [data-k="ESP"] .kb')?.textContent, chip: !document.getElementById('binds-chip').hidden }; }, noEsp);
-  if (!gb.game.includes('ESP') || gb.missing.includes('ESP') || gb.kb !== 'GAME' || gb.chip) problems.push(`telemetry: an unbound key the game takes: ${JSON.stringify(gb)}`);
+  if (!gb.game.includes('ESP') || gb.missing.includes('ESP') || gb.kb !== T('keys.bind.game') || gb.chip) problems.push(`telemetry: an unbound key the game takes: ${JSON.stringify(gb)}`);
   await pg.evaluate(async () => { window.xfdTestBinds = null; await window.xfd.reloadBinds(); });
   if (fl.locks && /\b(on|off)\b/.test(fl.locks)) problems.push('telemetry: door locks show a side the game never sent');
   await checkLabels('telemetry flight', false, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'telemetry-flight.png') });
   await pg.evaluate(() => window.xfd.show('light-fighter'));
   const gp = await pg.evaluate(() => document.querySelector('#console .guns-placard')?.textContent);
-  if (gp !== 'Guns 2/2 ready') problems.push(`telemetry: gun placard reads ${gp}`);
+  if (gp !== T('keys.gunsReady', { n: '2/2' })) problems.push(`telemetry: gun placard reads ${gp}`);
   await checkLabels('telemetry fighter', false, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'telemetry-fighter.png') });
   // Presses: through the game when it takes the action, the key when it refuses.
@@ -1214,13 +1248,13 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(u => { window.xfd.feed(['<Context Establisher Done>', 'Entering Armistice Zone']); window.xfd.telemetry(u); window.xfd.show('onfoot'); }, foot);
   await pg.waitForTimeout(100);
   const vit = await pg.evaluate(() => [...document.querySelectorAll('#tlm .vit span')].map(s => { let e = s.nextElementSibling; while (e && e.tagName !== 'EM') e = e.nextElementSibling; return s.textContent + (e?.textContent || '').replace(/\s+/g, ''); }));
-  if (vit.length !== 8 || !vit.includes('Hunger73%')) problems.push(`telemetry vitals: ${JSON.stringify(vit)}`);
+  if (vit.length !== 8 || !vit.includes(T('tele.hunger') + '73%')) problems.push(`telemetry vitals: ${JSON.stringify(vit)}`);
   // Fine thirst: Consume stays plain. Low: it takes the caution colour and says why.
   const plain = await pg.evaluate(() => document.querySelector('#console [data-k="Consume"]')?.className);
   if (/v-(caution|warning)/.test(plain || '')) problems.push(`telemetry: Consume coloured with nothing low: ${plain}`);
   const dry = structuredClone(foot); dry.live.actor.vitals.thirst.current = 22;
   const cue = await pg.evaluate(u => { window.xfd.telemetry(u); const n = document.querySelector('#console [data-k="Consume"]'); return { cls: n?.className, text: n?.querySelector('.vread')?.textContent }; }, dry);
-  if (!/v-caution/.test(cue.cls || '') || cue.text !== 'Thirst 22 %') problems.push(`telemetry: low thirst on Consume: ${JSON.stringify(cue)}`);
+  if (!/v-caution/.test(cue.cls || '') || cue.text !== `${T('tele.thirst')} 22 %`) problems.push(`telemetry: low thirst on Consume: ${JSON.stringify(cue)}`);
   await pg.evaluate(u => window.xfd.telemetry(u), foot);
   // With a mission, a location with its system map and an injury, the card still ends above its edge.
   await pg.evaluate(() => window.xfd.feed(['<RequestLocationInventory> Player[Argoneth] requested inventory for Location[Stanton4_NewBabbage]']));
@@ -1243,7 +1277,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
     window.xfdTestTelemetrySetup = null; window.xfd.showSection('link'); await new Promise(r => setTimeout(r, 100));
     return out;
   });
-  if (part[0] !== 'Turn telemetry on' || !/Not yet in PTU's user\.cfg/.test(part[1])) problems.push(`telemetry: partly on reads ${JSON.stringify(part)}`);
+  if (part[0] !== T('settings.link.turnOn') || !part[1].includes(T('link.onForNotIn', { on: '', off: T('link.channelCfg', { c: 'PTU' }) }).split('. ')[1])) problems.push(`telemetry: partly on reads ${JSON.stringify(part)}`);
   await pg.click('#layout-seg [data-v="classic"]');
   await pg.evaluate(() => { document.getElementById('sheet').hidden = true; });
   const classic = await sw();
@@ -1259,7 +1293,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   // The game answers before your character spawns: linked, with nothing claimed yet.
   await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'linked', live: { vehicle: null, weapons: null, actor: null } }), U);
   const linked = await sw();
-  if (await chip() !== 'Telemetry linked · waiting for spawn' || Object.values(linked).some(v => v !== '-')) problems.push(`telemetry: linked shows ${await chip()} ${JSON.stringify(linked)}`);
+  if (await chip() !== T('tele.chipLinked') || Object.values(linked).some(v => v !== '-')) problems.push(`telemetry: linked shows ${await chip()} ${JSON.stringify(linked)}`);
   // A real 4.10.3 LIVE frame (RSI Galaxy, flying): no shields, hull, master mode or vertical speed,
   // so the status shows only what came.
   const G = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry-galaxy-410.json'), 'utf8'));
@@ -1268,7 +1302,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => window.xfd.show('flight'));
   await pg.waitForTimeout(100);
   const g410 = await pg.evaluate(() => ({ text: document.getElementById('tlm')?.innerText.replace(/\s+/g, ' '), chip: document.getElementById('tele-chip').textContent.trim() }));
-  if (!/BOOST 100%/i.test(g410.text) || /shields|hull|vertical|radar/i.test(g410.text) || !/Speed 339 m\/s/i.test(g410.text) || g410.chip !== 'Telemetry live')
+  if (!new RegExp(`${T('tele.boost')} 100%`, 'i').test(g410.text) || /shields|hull|vertical|radar/i.test(g410.text) || !new RegExp(`${T('tele.speed')} 339 m/s`, 'i').test(g410.text) || g410.chip !== T('chips.telemetryLive'))
     problems.push(`telemetry 4.10: ${JSON.stringify(g410)}`);
   if (shots) await pg.screenshot({ path: join(shots, 'telemetry-410.png') });
   // Updates arrive ten times a second: the chip keeps the room the status screen gave it, or it blinks.
@@ -1302,8 +1336,8 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.waitForTimeout(300);
   await pg.click('#lg-hbar [data-ht="money"]');
   await pg.waitForTimeout(50);
-  const log = await pg.evaluate(() => ({ tile: document.getElementById('lg-bal').textContent, shown: !document.getElementById('lg-bal').parentElement.hidden, money: document.getElementById('lg-past').innerText.replace(/\s+/g, ' ') }));
-  if (log.tile !== '692,440' || !log.shown || !/−2,800 692,440 Bought Grin tractor · XS Mining Cart/.test(log.money) || !/\+45,000 695,240 Sold 2 SCU of cargo · Admin lt base g/.test(log.money) || /650,240/.test(log.money.replace('695,240', '')))
+  const log = await pg.evaluate(() => ({ tile: document.getElementById('lg-bal').textContent.replace(/\s/g, ' '), shown: !document.getElementById('lg-bal').parentElement.hidden, money: document.getElementById('lg-past').innerText.replace(/\s+/g, ' ') }));
+  if (log.tile !== N(692440) || !log.shown || !log.money.includes(`−${N(2800)} ${N(692440)} ${T('hist.trade.bought', { what: 'Grin tractor', shop: ' · XS Mining Cart' })}`) || !log.money.includes(`+${N(45000)} ${N(695240)} ${T('hist.trade.sold', { what: T('hist.trade.cargo', { n: 2 }), shop: ' · Admin lt base g' })}`) || log.money.replace(N(695240), '').includes(N(650240)))
     problems.push(`balance on the Log page: ${JSON.stringify(log)}`);
   await checkLabels('log money', false, pg);
   for (const t of await pg.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log money: ${t}`);
@@ -1313,7 +1347,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.click('#wd-cmhead [data-mode="ship"]');
   await pg.waitForTimeout(100);
   const ys = await pg.evaluate(() => ({ at: document.querySelector('#wd-cm .cm-at')?.innerText.replace(/\s+/g, ' '), rows: [...document.querySelectorAll('#wd-cm table.ys tbody tr')].map(r => r.innerText.replace(/\s+/g, ' ')) }));
-  if (!/RSI Galaxy 468 SCU hold · 692,440 aUEC balance/.test(ys.at || '') || ys.rows.length < 3 || !ys.rows.some(r => /Balance buys/.test(r)))
+  if (!(ys.at || '').includes(`RSI Galaxy ${T('wd.ys.line', { hold: 468, bal: T('wd.ys.balance', { n: N(692440) }), sys: '' }).replace(/ · $/, '')}`) || ys.rows.length < 3 || !ys.rows.some(r => r.includes(T('wd.ys.balanceBuys', { load: '', hold: '' }).split(' ')[0])))
     problems.push(`your ship runs: ${JSON.stringify(ys)}`);
   await checkLabels('verse your ship', false, pg);
   for (const t of await pg.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`verse your ship: ${t}`);
@@ -1453,7 +1487,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(() => window.xfd.show('tl-ship'));
   await feed(12);
   const failed = await pg.$eval('.s3', e => ({ msg: e.querySelector('.s3-msg').textContent, retry: getComputedStyle(e.querySelector('.s3-retry') || e).display }));
-  if (!/error 404/.test(failed.msg) || failed.retry !== 'block') problems.push(`3D ship: a missing model says ${JSON.stringify(failed)}`);
+  if (!failed.msg.includes(T('s3.http', { status: 404 })) || failed.retry !== 'block') problems.push(`3D ship: a missing model says ${JSON.stringify(failed)}`);
   if (asked !== 1) problems.push(`3D ship: a failed model was asked for ${asked} times, not once`);
   answer = 200;
   await pg.click('.s3-retry', { timeout: 2000 }).catch(() => problems.push('3D ship: no Retry to press'));

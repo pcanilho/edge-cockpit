@@ -1,4 +1,4 @@
-// English, the console's only language for now. Keys group text by where it shows.
+// English, the console's first language and the fallback for every other. Keys group text by where it shows.
 // {name} is filled in by the code; a { one, other } pair picks the form for a count.
 // Game action and key names from the layout are not here: they stay as the game names them.
 export default {
@@ -117,6 +117,11 @@ export default {
       profile: "Profile",
       about: "About",
       quit: "Quit",
+    },
+    language: {
+      title: "Language · Idioma",
+      note: "The console restarts in it. Ship, place and game action names stay as the game shows them",
+      auto: "As Windows",
     },
     general: {
       autostart: "Start with Windows",
@@ -455,6 +460,9 @@ export default {
     yours: "Your key",
     onCaps: "ON",
     offCaps: "OFF",
+    // The two halves of a set-on / set-off switch: printed markings, short as on a real panel.
+    pairOn: "On",
+    pairOff: "Off",
     slide: "SLIDE",
     gear: {
       nose: "NOSE",
@@ -1444,6 +1452,7 @@ export default {
       signature: "Signature",
       prices: "Prices",
       comms: "Comms",
+      chart: "System chart",
     },
     location: "Location",
     mission: "Mission",

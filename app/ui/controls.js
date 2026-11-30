@@ -200,8 +200,8 @@ export function onOffKey(x, y, w, ht, base, o = {}) {
   if (!kOn || !kOff) return keycap(x, y, w, ht, base, o);
   const el = h(`<div class="well pair fam-${K.family(kOn)} ${K.isWeapon(kOn) ? 'weapon' : ''}" style="${box(x, y, w, ht)}">
     <div class="pt">${icon(o.icon || kOn.icon, 16)}<span>${esc(o.label || pairName(kOn))}</span></div>
-    <div class="cap half a"><span class="lg">${tr('common.on')}</span><span class="led"></span></div>
-    <div class="cap half b"><span class="lg">${tr('common.off')}</span><span class="led"></span></div></div>`);
+    <div class="cap half a"><span class="lg">${tr('keys.pairOn')}</span><span class="led"></span></div>
+    <div class="cap half b"><span class="lg">${tr('keys.pairOff')}</span><span class="led"></span></div></div>`);
   const a = el.querySelector('.a'), b = el.querySelector('.b');
   a.dataset.state = JSON.stringify(kOn.state);
   b.dataset.state = JSON.stringify(kOff.state);

@@ -4,7 +4,7 @@
 import * as W from './lib/world.js';
 import { h, esc, pressable } from './controls.js';
 import { shardName, placeName } from './lib/gamelog.js';
-import { tr, trn } from './lib/i18n.js';
+import { tr, trn, NUMS } from './lib/i18n.js';
 
 let K; // app: game(), store, bridge, raise, tick, hhmm, current()
 let market = null, marketErr = null, status = null, statusAt = 0, statusErr = false, loop = null;
@@ -12,7 +12,7 @@ let cm = { mode: 'here', side: 'buy', page: 0, sys: null, chip: null, letter: nu
 let dlg = null;
 const MIN = 60_000;
 const timers = () => K.store.get('world-timers', {});
-const fmt = n => Math.round(n).toLocaleString('en-US');
+const fmt = n => Math.round(n).toLocaleString(NUMS);
 const $ = id => document.getElementById(id);
 // Opening your inventory is what makes Game.log name the place you are at.
 const INVENTORY = { label: 'Inventory', action: 'pc_pit_inventory', actionmap: 'player_choice', defaultKey: 'i', activation: '', press: 'tap', role: 'action', icon: 'crate' };

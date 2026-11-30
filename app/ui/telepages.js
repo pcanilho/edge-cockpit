@@ -7,7 +7,7 @@ import { model as fyModel, paints as fyPaints } from './outlines.js';
 import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
 import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS } from './lib/telemetry.js';
-import { group, trf } from './lib/i18n.js';
+import { group, trf, NUMS } from './lib/i18n.js';
 
 const { C, T, mono } = G;
 // The pages' words, looked up once: they repaint with every telemetry update.
@@ -437,7 +437,7 @@ function breath(live) {
 function wallet(live) {
   const b = live?.actor?.state?.uec_balance;
   return G.svg(612, 260, T(306, 60, 13, S.g.balance, { c: C.muted, ls: 4 }) + (b == null ? T(306, 140, 16, S.g.notSent, { c: C.dim, ls: 3 })
-    : mono(306, 140, String(b).length > 10 ? 54 : 72, Number(b).toLocaleString('en-US'), { c: C.amber }) + T(306, 205, 16, 'aUEC', { c: C.amber, ls: 4 })));
+    : mono(306, 140, String(b).length > 10 ? 54 : 72, Number(b).toLocaleString(NUMS), { c: C.amber }) + T(306, 205, 16, 'aUEC', { c: C.amber, ls: 4 })));
 }
 function where(live) {
   const loc = live?.actor?.state?.locomotion;
@@ -668,7 +668,7 @@ export function fieldValue(f, live) {
     case 'noise': return cm(2) == null ? null : String(cm(2));
     case 'health': return gp(vt?.health) == null ? null : gp(vt.health) + '%';
     case 'oxygen': return gp(vt?.oxygen) == null ? null : gp(vt.oxygen) + '%';
-    case 'balance': { const b = live?.actor?.state?.uec_balance; return b == null ? null : Number(b).toLocaleString('en-US') + ' aUEC'; }
+    case 'balance': { const b = live?.actor?.state?.uec_balance; return b == null ? null : Number(b).toLocaleString(NUMS) + ' aUEC'; }
   }
   return null;
 }

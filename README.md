@@ -11,7 +11,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/pcanilho/edge-cockpit?color=ffb547"></a>
 </p>
 
-A touch cockpit for Star Citizen. Presses your own keybinds without taking focus from the game, and follows `Game.log` live.
+A touch cockpit for Star Citizen. Presses your own keybinds without taking focus from the game, and follows `Game.log` live. Site and live demo: [edge-cockpit.com](https://edge-cockpit.com).
 
 Unofficial fan project, not affiliated with Cloud Imperium Games.
 
@@ -22,16 +22,16 @@ Unofficial fan project, not affiliated with Cloud Imperium Games.
 Get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N40T11TSHC1) (updates itself), or:
 
 1. Run `Edge-Cockpit-<version>-setup.exe` from the [latest release](../../releases/latest). SmartScreen warns because the exe isn't code signed: **More info** > **Run anyway**. [How to verify a download](SECURITY.md#verifying-a-download).
-2. In game: **Options > Keybindings > Advanced Controls Customization > Control Profiles**, pick **edge-cockpit**, tick **Keyboard** and **Mouse**. It only adds keys for actions you have not bound, and keeps your mouse buttons (quantum engage on the left button included). On first start a setup check shows what's ready, with a **Test a key** button.
+2. In game: **Options > Keybindings > Advanced Controls Customization > Control Profiles**, pick **edge-cockpit**, tick **Keyboard** and **Mouse**. It only adds keys for actions you have not bound, and keeps your mouse buttons (quantum engage on the left button included). Pick it again after an update that adds keys. On first start a setup check shows what's ready, with a **Test a key** button.
 
 It starts with Windows, wakes when Star Citizen starts and goes dark when you quit. Updates are offered only while you're not playing.
 
 ## Pages
 
-- **Ship**: power plate with **Flight Ready**, a role module (target dial, mining laser, salvage beam, tractor beam...), flight and gear plates. Long-press a plate's title to rearrange or swap the role module, long-press a key to swap it; both saved. On another screen, pick which plates it shows.
+- **Ship**: power plate with **Flight Ready**, a role module (target dial, mining laser, salvage beam, tractor beam, operator mode keys...), flight and gear plates. Long-press a plate's title to rearrange or swap the role module, long-press a key to swap it; both saved. On another screen, pick which plates it shows.
 - **Build your own pages**: long-press a ship page's title, then **New blank page** or **Duplicate & edit**. Drag controls from the palette onto a plate (16 px grid), tap one to pick its key, label and size. Switches take only actions with set-on and set-off binds, eject-type keys only a cover or slide. A **Sequence** key sends up to six keys in turn (for example limiter on, gear down, lights on, ATC). Undo, Try it (no keys sent), phone preview, Fit or Actual size. **Use for** picks the ships it replaces the ship page of. **Share** saves it to `Documents\Edge Cockpit\Pages`; **Import** adds one from there. A tablet or PC showing the whole console can edit it too, live on the Edge.
-- **Decode signature** (Mining and Salvage pages, or a phone set to **Signature**): scan a rock, tap, and the console reads the scan number once from the game window and says what it is, for example `12,810 = 4,270 × 3 Iron`. Only exact fits from the community table show; when two fit, both show; when the number can't be read, nothing does. A mining ship gets ship minerals, on foot or in a ground vehicle deposits, a salvage ship debris. Ship minerals show the best refined price in your system from UEX. The Log page's **Finds** tab keeps what you decoded and where, over a week, a month or a year. Nothing runs between taps.
-- **On foot**: weapon wheel, suit, comms, emotes.
+- **Decode signature** (Mining and Salvage pages, or a phone set to **Signature**): scan, tap, and the console reads the scan number once and says what it is, for example `12,810 = 4,270 × 3 Iron`. Exact fits from the community table only: both when two fit, nothing when it can't read the number. A mining ship gets ship minerals with the best refined price in your system, on foot or in a ROC (which opens the Mining page) deposits, a salvage ship debris. **Finds** on the Log page keeps what you decoded and where.
+- **On foot**: weapon wheel, suit, comms, emotes. Consume and Heal target turn amber or red when thirst, hunger or health runs low.
 - **Downed**: revive request.
 - **MFD & assists**: MFD screens, light amplification, auto precision, wind compensation, Self repair all.
 - **Map**: Starmap and route keys. Tap **Map** again for a 3D chart of your system: planets, moons, Lagrange points and gateways from UEX's list of places, not to scale. The game sends no coordinates, so the marker sits on the place `Game.log` last named. Tap a place for its stations and best trades; **Verse > Find > a commodity > Show on chart** lights where it sells best.
@@ -59,6 +59,8 @@ It starts with Windows, wakes when Star Citizen starts and goes dark when you qu
 
 The console has the same legend: tap the ? next to the clock.
 
+**Languages**: English, Português (Portugal), Français, Deutsch and Español, in **Settings > General > Language**; by default it follows Windows. Key actions, modes, ships and places keep the names the game shows.
+
 ## It follows the game
 
 From `Game.log` it opens the right page and shows your ship, mission, location, quantum target, injuries, hangar queue and alerts (restricted areas, low fuel, party invites, why the game dropped you). Behind the status display sits a render of your ship from [FleetYards.net](https://fleetyards.net), fetched once and kept. Ships from Drake, Aegis, Origin, MISC, Anvil, RSI, Crusader, Argo and Consolidated Outland get their maker's theme (**Settings > Screen**), where **Large labels** also lives. The frame goes red only for a CrimeStat or a disabled ship.
@@ -67,13 +69,13 @@ It reads your `actionmaps.xml`, so rebound keys just work. **Settings > Keybinds
 
 The scan number is only drawn on the HUD: the game doesn't send or log it. So each **Decode signature** tap copies the part of the game window around the crosshair and reads the number on your PC, with the text recognition built into Windows; nothing is saved or sent. It sends no keys and changes nothing in the game, but Cloud Imperium hasn't said whether reading the screen is allowed. Use it knowing that, or leave the key alone.
 
-The game doesn't report most switch states, so nothing is guessed: ON/OFF switches stay unlit and the gear lever stays centred until you set them. **All systems on** sets them all. Toggle-only actions are push-buttons.
+The game doesn't report most switch states, so nothing is guessed: ON/OFF switches stay unlit and the gear lever stays centred until you set them. **All systems on** sets them all. Toggle-only actions are push-buttons. The missile rack shows no count: the game doesn't say how many are armed.
 
 ## Game telemetry
 
 Star Citizen can share your ship's state with apps on your PC. **Settings > Game link > Turn telemetry on** (by hand: on 4.10 `setx GRPC_CLIENT_SERVER_ENABLED true`, a user variable; on 5.0 `server.game.telemetry.enabled=1` in the channel's `user.cfg`), then restart the RSI Launcher and the game. While it's live:
 
-- Switches show the game's own state: power, thrusters, shields, weapons, gear, VTOL, lights, decoupled, speed limiter, G-safe, ESP, proximity assist, stability, gravity and wind compensation, advanced HUD, light amplification, SCM or NAV, gimbals, staggered fire. Toggles get a lamp.
+- Switches show the game's own state: power, thrusters, shields, weapons, gear, VTOL, lights, decoupled, speed limiter, G-safe, ESP, proximity assist, stability, gravity and wind compensation, advanced HUD, light amplification, SCM or NAV, gimbals, staggered fire, cruise control. Toggles get a lamp.
 - The status display shows the ten warning lights, shields, hull, boost, speed, radar altitude and vertical speed, as far as your game version sends them (4.10 leaves out shields, hull and the altitudes); decoy and noise keys show what's left, the gun placard how many guns are ready. On foot or in EVA: your vitals.
 - On 5.0, a tap goes to the game directly when it takes the action. Anything it refuses goes out as your key. Keys you haven't bound still work this way, marked GAME. 4.10 only shares state.
 - **Telemetry** (a softkey shown only while telemetry is live) opens eight instrument pages: Ship, Instruments, Approach, Systems, Combat, Suit, Quantum and Turret. Tapes, dials and lamps draw only what the game sends; anything else reads Not sent or No reading. Approach waits until the game sends radar altitude or vertical speed, and Turret appears in a gunner seat, where it opens by itself. With Follow game on in the pilot seat, Approach also opens by itself for landing and takeoff and hands back your page once you're down, clear of the ground, or out of the seat. **Settings > Game link > Telemetry pages** hides any page. On 5.0, shields show their rate and time to empty or full, and hull the last hit.
@@ -139,7 +141,7 @@ npm run dev            # run it
 
 Browser preview (also the site's live demo): run `node scripts/sync.mjs` in `app`, then serve `app/ui` and open `index.html?demo=ship` (also `armistice`, `alert`, `downed`, `disabled`, `log`, `hangar`, or `page=mining`).
 
-After a game patch: run `scripts/check_patch.py`, `build_layout.py` and `build_binds.py` on the new `defaultProfile.xml` (or [Boxxy-Binder's AllBinds.xml](https://github.com/BoxximusPrime/Boxxy-Binder)). The ship list refreshes monthly (`refresh-ships.yml`).
+After a game patch: run `scripts/check_patch.py`, `build_layout.py` and `build_binds.py` on the new `defaultProfile.xml` (or [Boxxy-Binder's AllBinds.xml](https://github.com/BoxximusPrime/Boxxy-Binder)). `scripts/check_layout.py` (in CI) fails when a key sends an action the game doesn't bind. The ship list refreshes monthly (`refresh-ships.yml`).
 
 Release: add the version to [CHANGELOG.md](CHANGELOG.md) and `tauri.conf.json`, then run the **App** workflow with **release** ticked.
 

@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.13.0
 
+- **Français, Deutsch, Español.** Three more languages in Settings › General › Language, with the same rules as Portuguese: the console's own words are translated, the game's names stay as the game shows them, and following Windows picks the first of your Windows languages the console speaks. Every screen is checked in each language for words that don't fit.
+- **Português (Portugal).** Settings › General › Language picks English or European Portuguese, or follows Windows (the default: Windows in Portuguese opens the console in Portuguese). Everything the console writes is translated; what the game itself names stays as the game shows it: key actions, Flight, Guns and Scan, SCM and NAV, CrimeStat, ships, places and missions. Numbers and dates follow the language. Every screen is checked in both languages for words that don't fit.
 - **The speed limit slider works again.** It turned the bare mouse wheel, which in 4.x picks weapon presets; the speed limiter steps with LAlt + wheel. The slider now sends your own bind for speed limiter increase and decrease, or LAlt + wheel when you kept the default.
 - **Power throttle maximum and minimum** (hold Power throttle + or −) now go all the way. The game reads them as a double tap of F10 or F9, and the console sent one tap, which moved one step.
 - **Laser power and beam spacing** send your own bind for raising and lowering them when you moved them to keys; otherwise the wheel, as before.

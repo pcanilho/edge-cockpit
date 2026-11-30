@@ -4,14 +4,14 @@
 import * as C from './lib/chart.js';
 import { esc } from './controls.js';
 import * as W from './lib/world.js';
-import { tr } from './lib/i18n.js';
+import { tr, NUMS } from './lib/i18n.js';
 
 let K; // app: game(), fix(), bridge, current()
 let data = null, err = null, loading = null, view = null, making = null, pick = null, open = false, clock = null, failed = null;
 // Verse's prices (the Rust side keeps them 30 minutes), asked for only once a body is tapped or a
 // commodity shown; goods is the commodity Verse sent to the chart.
 let market = null, marketAsked = false, goods = null;
-const fmt = n => Math.round(n).toLocaleString('en-US');
+const fmt = n => Math.round(n).toLocaleString(NUMS);
 const $ = id => document.getElementById(id);
 
 export function init(ctx) { K = ctx; }
