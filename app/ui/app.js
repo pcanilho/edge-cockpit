@@ -7,7 +7,7 @@ import { pageFor, pageById } from './lib/pages.js';
 import { lookup } from './lib/ships.js';
 import * as bridge from './bridge.js';
 import * as controls from './controls.js';
-import { scene, init as initScenes, moduleOf, MODULE_NAMES, CUSTOM, swipeList, swipeIndex } from './scenes.js';
+import { scene, init as initScenes, moduleOf, MODULE_NAMES, CUSTOM, swipeList, swipeIndex, SWIPE, HIDDEN, swipeBase } from './scenes.js';
 import { cleanPage, refuseItem, pageForShip, FIELDS, LIVE_FIELDS, duplicate, blank as blankPage, newId } from './lib/custom.js';
 import { outline, render as shipRender } from './outlines.js';
 import { ART } from './backdrops.js';
@@ -125,12 +125,16 @@ const themeMode = v => (v === false ? 'off' : v === 'off' || THEMED.has(v) ? v :
 // Ship plates shown on this screen: all four unless you left some out (at least one stays).
 const SHIP_PLATES = ['power', 'role', 'flight', 'gear'];
 const platesMode = v => (Array.isArray(v) && v.some(x => SHIP_PLATES.includes(x)) ? SHIP_PLATES.filter(x => v.includes(x)) : SHIP_PLATES);
+// Curated ship pages in the swipe: all of them unless you left some out (none only with pages of your own).
+const shipPagesMode = v => (Array.isArray(v) ? SWIPE.filter(x => v.includes(x)) : SWIPE);
 // Night backlight in percent; 0 leaves the backlight alone.
 const nightLevel = v => [0, 10, 30, 50].includes(+v) ? +v : 30;
 const nightMode = v => (v === true ? 'on' : ['on', 'auto'].includes(v) ? v : 'off');
-const opts = { night: nightMode(store.get('night', 'off')), sound: store.get('sound', true), flash: store.get('flash', true), auto: store.get('auto', true), recap: store.get('recap', true), alertSound: store.get('alertSound', true), mute: store.get('mute', false), anywhere: store.get('anywhere', false), stack: store.get('stack', true), large: store.get('large', false), shapes: store.get('shapes', false), calm: store.get('calm', false), plates: platesMode(store.get('plates', null)), size: store.get('size', 'fit') === 'actual' ? 'actual' : 'fit', makerTheme: themeMode(store.get('makerTheme', 'auto')), vibrate: store.get('vibrate', true), nightLight: nightLevel(store.get('nightLight', 30)), layout: store.get('layout', 'telemetry') === 'classic' ? 'classic' : 'telemetry', gameSend: store.get('gameSend', true), tlHidden: [].concat(store.get('tlHidden', [])).filter(tp.isTele) };
+const opts = { night: nightMode(store.get('night', 'off')), sound: store.get('sound', true), flash: store.get('flash', true), auto: store.get('auto', true), recap: store.get('recap', true), alertSound: store.get('alertSound', true), mute: store.get('mute', false), anywhere: store.get('anywhere', false), stack: store.get('stack', true), large: store.get('large', false), shapes: store.get('shapes', false), calm: store.get('calm', false), plates: platesMode(store.get('plates', null)), shipPages: shipPagesMode(store.get('shipPages', null)), size: store.get('size', 'fit') === 'actual' ? 'actual' : 'fit', makerTheme: themeMode(store.get('makerTheme', 'auto')), vibrate: store.get('vibrate', true), nightLight: nightLevel(store.get('nightLight', 30)), layout: store.get('layout', 'telemetry') === 'classic' ? 'classic' : 'telemetry', gameSend: store.get('gameSend', true), tlHidden: [].concat(store.get('tlHidden', [])).filter(tp.isTele) };
 // The game link (see the game link section): off until the game shares its telemetry.
 let link = { link: 'off', port: 2942, actions: [], live: {} };
+/** The welcome screen's module, once it has been opened (welcome.js). */
+let welcome = null;
 /** A key the game takes through the link, so it needs no keyboard bind (5.0, taps only). */
 const byGame = k => !!k && k.role !== 'hold' && tele.viaGame(link, k, 'tap', opts.gameSend);
 /** A key the console can press: a keyboard bind, or the game takes it. */
@@ -598,6 +602,7 @@ function shared(s) {
     else for (const [k, v] of Object.entries(s.st)) { if (v === null) delete states[k]; else states[k] = v; }
     repaint();
   }
+  if (Array.isArray(s.sp) && onPhone) { opts.shipPages = shipPagesMode(s.sp); applyShipPages(); }
   if (s.page && s.page !== current) show(s.page, true);
 }
 function repaint() {
@@ -673,7 +678,7 @@ function paintGauges() {
     if (seat !== seatSeen) {
       seatSeen = seat;
       if (tp.isGunner(link.live)) { if (current !== 'tl-turret' && !opts.tlHidden.includes('tl-turret')) show('tl-turret'); }
-      else if (current === 'tl-turret' && seat) show(rolePage || lastShip);
+      else if (current === 'tl-turret' && seat) show(shownPage(rolePage || lastShip));
       // Into the pilot seat. 4.10 often logs nothing when you sit back down, so Follow game
       // would stay on On foot: the game link says which ship.
       const cls = link.live?.vehicle?.class_name;
@@ -690,7 +695,7 @@ function paintGauges() {
   // Status screens of yours that show game values follow every update.
   if (CUSTOM.has(current)) for (const node of document.querySelectorAll('#console .custom-screen.painted')) node.paint();
   if (!tp.isTele(current)) return;
-  if (!on) { show(opts.auto && lastAuto ? lastAuto : rolePage || lastShip); return; }
+  if (!on) { show(opts.auto && lastAuto ? lastAuto : shownPage(rolePage || lastShip)); return; }
   tp.paint($('console'), link.live);
 }
 // Follow game, flying from the pilot seat: Approach around the ground (lib/approach.js), then back
@@ -896,6 +901,7 @@ async function paintLink(fresh) {
     : lastPress.via === 'key' ? tr('link.pressKey', { key: lastPress.label }) : tr('link.pressRefused', { key: lastPress.label, why });
   $('rec-act').textContent = recording ? tr('link.recordStop') : tr('settings.link.record');
   $('rec-note').textContent = recording ? tr('link.recording') : live ? tr('settings.link.recordNote') : tr('link.recordWaits');
+  welcome?.refresh();
 }
 /** Settings > Game link > Telemetry pages: lit = in the swipe; dim = waiting for something the game hasn't sent. */
 function paintGaugePages() {
@@ -956,6 +962,23 @@ const theme = page => page.theme || pageById(layout, page.role?.tab || page.tab 
 const LOG_MAX = 50, LAG_MS = 45000;
 let logRows = [], lagSeen = null, lagTimer = null, liveLog = false, chartFix = null, lastMap = 'map';
 let current = 'flight', rolePage = null, lastShip = 'flight', pageAccent = '#5cc8e6', makerAccent = null;
+for (const b of SWIPE) if (!opts.shipPages.includes(b)) HIDDEN.add(b);
+current = lastShip = shownPage('flight');
+/** The page to show for one that may be out of the swipe: a left-out ship page gives way to Flight, else the first page still in. */
+function shownPage(id) {
+  const base = !CUSTOM.has(id) && swipeBase(id);
+  if (!base || !HIDDEN.has(base)) return id;
+  return HIDDEN.has('flight') ? swipeList()[0] : 'flight';
+}
+/** Takes the left-out ship pages out of the swipe, here and on every Device. */
+function applyShipPages() {
+  HIDDEN.clear();
+  for (const b of SWIPE) if (!opts.shipPages.includes(b)) HIDDEN.add(b);
+  if (!onPhone) bridge.share({ sp: opts.shipPages });
+  cache.clear();
+  const to = shownPage(current);
+  if (to !== current) show(to); else render();
+}
 const applyAccent = () => stage.style.setProperty('--accent', makerAccent || pageAccent);
 
 const K = {
@@ -1302,7 +1325,7 @@ function show(id, remote) {
 
 // Soft keys under the status display.
 const SOFT = [
-  { label: tr('softkeys.ship'), icon: 'ship', go: () => rolePage || lastShip, is: id => !!moduleOf(id) },
+  { label: tr('softkeys.ship'), icon: 'ship', go: () => shownPage(rolePage || lastShip), is: id => !!moduleOf(id) },
   { label: tr('softkeys.onFoot'), icon: 'helmet', go: () => 'onfoot', is: id => id === 'onfoot' || id === 'emotes' },
   // Again on the Map page, the Map softkey opens the system chart, and back.
   { label: tr('softkeys.map'), icon: 'map', go: () => current === 'map' ? 'chart' : current === 'chart' ? 'map' : lastMap, is: id => id === 'map' || id === 'chart' },
@@ -1338,6 +1361,7 @@ function setOpt(name, v) {
   if (APP_OPTS.includes(name)) bridge.setPref(name, v); else store.set(name, v);
   if (name === 'stack' || name === 'size') fit();
   if (name === 'plates') render();
+  if (name === 'shipPages') { applyShipPages(); paintShipPages(); }
   if (name === 'plates' || name === 'size') paintScreenOpts();
   if (name === 'makerTheme') paintStatus();
   if (name === 'vibrate' && onPhone) haptics.enable(v);
@@ -1448,6 +1472,21 @@ document.querySelectorAll('#size-seg button').forEach(b => controls.pressable(b,
     controls.pressable(b, { up: () => { if (b.dataset.v === store.get('lang', 'auto')) return; tick('toggle'); store.set('lang', b.dataset.v); location.reload(); } });
   });
 }
+// Ship pages in the swipe: each one in or out; the last one stays unless you have pages of your own.
+const shipPageName = id => tr(`shipPage.${id.replace(/-(\w)/g, (m, c) => c.toUpperCase())}`);
+$('shippages-seg').innerHTML = SWIPE.map(id => `<button data-v="${id}">${controls.esc(shipPageName(id))}</button>`).join('');
+document.querySelectorAll('#shippages-seg button').forEach(b => controls.pressable(b, { up: () => {
+  const v = b.dataset.v, on = opts.shipPages.includes(v);
+  if (on && opts.shipPages.length === 1 && !CUSTOM.size) { tick('arm'); toast(tr('shipPages.keepOne')); return; }
+  tick('toggle');
+  setOpt('shipPages', on ? opts.shipPages.filter(x => x !== v) : SWIPE.filter(x => x === v || opts.shipPages.includes(x)));
+} }));
+function paintShipPages() {
+  document.querySelectorAll('#shippages-seg button').forEach(b => b.classList.toggle('cur', opts.shipPages.includes(b.dataset.v)));
+  const out = SWIPE.length - opts.shipPages.length;
+  $('shippages-note').textContent = out ? tr('shipPages.leftOut', { n: out }) : tr('settings.general.pagesNote');
+}
+paintShipPages();
 function paintScreenOpts() {
   document.querySelectorAll('#plates-seg button').forEach(b => b.classList.toggle('cur', opts.plates.includes(b.dataset.v)));
   document.querySelectorAll('#size-seg button').forEach(b => b.classList.toggle('cur', b.dataset.v === opts.size));
@@ -1521,7 +1560,7 @@ async function reportProblem(title = 'Bug: ') {
 const acts = { 'act-binds': [() => reloadBinds().then(() => toast(tr('binds.reloaded'))), 'reload'], 'act-install': [installBinds, 'layers'],
   'act-restore': [restoreBinds, 'back'], 'act-keep': [keepBinds, 'x'], 'act-report': [() => reportProblem(), 'chat'],
   'act-admin': [bridge.runAsAdmin, 'shield'], 'act-sleep': [() => { openSheet(false); bridge.sleepScreen(); }, 'moon'],
-  'act-refit': [refit, 'reload'], 'act-update': [installUpdate, 'download'], 'act-touch': [() => bridge.fixTouch().then(ok => ok || toast(tr('touch.noSetup'))), 'hand'], 'act-save': [saveProfile, 'download'], 'act-load': [loadProfile, 'reload'], 'act-quit': [bridge.quit, 'power'], 'act-setup': [() => { openSheet(false); showSetup(); }, 'hand'], 'act-wipe': [() => { openSheet(false); wipe(true); }, 'wiper'], 'act-legend': [() => { openSheet(false); showLegend(); }, 'help'], 'act-telemetry': [toggleTelemetry, 'power'], 'act-record': [toggleRecord, 'camera'] };
+  'act-refit': [refit, 'reload'], 'act-update': [installUpdate, 'download'], 'act-touch': [() => bridge.fixTouch().then(ok => ok || toast(tr('touch.noSetup'))), 'hand'], 'act-save': [saveProfile, 'download'], 'act-load': [loadProfile, 'reload'], 'act-quit': [bridge.quit, 'power'], 'act-setup': [() => { openSheet(false); showSetup(); }, 'hand'], 'act-wipe': [() => { openSheet(false); wipe(true); }, 'wiper'], 'act-legend': [() => { openSheet(false); showLegend(); }, 'help'], 'act-welcome': [() => { openSheet(false); openWelcome(); }, 'ship'], 'act-telemetry': [toggleTelemetry, 'power'], 'act-record': [toggleRecord, 'camera'] };
 for (const [id, [run, icon]] of Object.entries(acts)) {
   $(id).querySelector('svg').innerHTML = GLYPHS[icon] || '';
   controls.pressable($(id), { up: () => { tick('tap'); run(); } });
@@ -1530,7 +1569,7 @@ $('qt').querySelector('svg').innerHTML = GLYPHS.quantum;
 
 // ---------- profile: settings, plate order, ship roles and keyboard binds in one file ----------
 // Saved as Documents\Edge Cockpit\profile.json, to copy to another PC or keep as a backup.
-const PROFILE_OPTS = ['layout', 'gameSend', 'night', 'nightLight', 'sound', 'flash', 'auto', 'recap', 'alertSound', 'mute', 'anywhere', 'stack', 'large', 'shapes', 'calm', 'makerTheme', 'plates', 'size', 'autostart', 'screen_off'];
+const PROFILE_OPTS = ['layout', 'gameSend', 'night', 'nightLight', 'sound', 'flash', 'auto', 'recap', 'alertSound', 'mute', 'anywhere', 'stack', 'large', 'shapes', 'calm', 'makerTheme', 'plates', 'shipPages', 'size', 'autostart', 'screen_off'];
 const KEPT_AS_IS = new Set(['layout', 'night', 'nightLight', 'makerTheme', 'plates', 'size']);
 /** The keyboard binds in an actionmaps.xml, as a Control Profile the game can load. */
 function bindsProfile(text) {
@@ -1592,6 +1631,7 @@ async function loadProfile() {
     else if (k === 'nightLight' && v !== undefined) setOpt(k, nightLevel(v));
     else if (k === 'makerTheme' && v !== undefined) setOpt(k, themeMode(v));
     else if (k === 'plates' && v !== undefined) setOpt(k, platesMode(v));
+    else if (k === 'shipPages' && v !== undefined) setOpt(k, shipPagesMode(v));
     else if (k === 'size' && (v === 'fit' || v === 'actual')) setOpt(k, v);
     else if (typeof v === 'boolean') setOpt(k, v);
   }
@@ -2350,7 +2390,7 @@ function forgetStates() {
 function follow(force) {
   forgetStates();
   ship = game.seated ? lookup(shipsDb.ships, overrides.ships, game.ship) : null;
-  let { id } = pageFor(layout, game, shipsDb.ships, overrides.ships);
+  let id = shownPage(pageFor(layout, game, shipsDb.ships, overrides.ships).id);
   // A page of yours linked to this ship takes the place of its role page.
   const mine = game.seated && !game.down && !game.menu ? pageForShip([...CUSTOM.values()], game.ship) : null;
   if (mine) id = mine.id;
@@ -2468,6 +2508,7 @@ async function poll() {
   paintPrompt();
   paintStatus();
   paintSetup();
+  welcome?.refresh();
 }
 
 // ---------- phones: Settings > Phones on the PC ----------
@@ -2689,6 +2730,29 @@ async function importPages() {
     },
   });
 }
+/** The welcome screen (welcome.js), loaded only when it shows. */
+function openWelcome() {
+  import('./welcome.js').then(w => (welcome = w).open({
+    parent: stage, esc: controls.esc, icon: controls.icon, pressable: controls.pressable, tick, toast, store,
+    swipe: SWIPE, shipPages: () => opts.shipPages, pageName: shipPageName,
+    displays: bridge.displays, setDisplay: bridge.setDisplay,
+    phonesView: bridge.phonesView, phonesEnable: on => bridge.phonesEnable(on).then(paintPhones),
+    // The game link as Settings › Game link words it; off is not a warning here, just not yet.
+    tele: () => {
+      const live = link.link === 'live', linked = link.link === 'linked', set = teleSet(), port = link.port;
+      return { set, cls: live ? 'ok' : linked || set ? 'info' : '', chip: live ? tr('link.live') : linked ? tr('link.linked') : tr(set ? 'common.on' : 'common.off'),
+        note: live ? tr(link.actions.length ? 'link.liveSends' : 'link.liveReads', { port }) : linked ? tr('link.linkedNote', { port })
+          : set ? (info.running ? tr('link.noAnswer', { port }) : tr('welcome.teleWaiting')) : tr('settings.link.offNote') };
+    },
+    teleOn: () => (teleAll() ? Promise.resolve() : toggleTelemetry()),
+    apply: ({ pages }) => {
+      // A blank start: one page of yours, open in the page builder, before the ship pages go.
+      if (!pages.length && !CUSTOM.size) newPage(blankPage(tr('pages.newName', { n: 1 }), newId()));
+      if (pages.join() !== opts.shipPages.join()) setOpt('shipPages', pages);
+    },
+    closed: () => { if (!store.get('setup-done', false)) showSetup(); },
+  }));
+}
 /** A new page of yours: saved, shown, and open in the editor. */
 function newPage(spec) {
   const saved = spec && window.xfd.savePage(spec);
@@ -2758,15 +2822,19 @@ bridge.onShared?.(shared);
 if (!onPhone) { bridge.onTelemetry?.(applyTelemetry); bridge.telemetryNow().then(u => u && applyTelemetry(u)).catch(() => {});
   bridge.telemetrySetup().then(s => { setupSeen = s; paintTeleChip(); }).catch(() => {}); }
 // The PC holds the pages of yours: every Device gets them, and no stale edit from a closed one.
-if (!onPhone) bridge.share({ pages: Object.fromEntries(storedPages().filter(p => p?.id).map(p => [p.id, p])), preview: null });
+if (!onPhone) bridge.share({ pages: Object.fromEntries(storedPages().filter(p => p?.id).map(p => [p.id, p])), preview: null, sp: opts.shipPages });
 if (onPhone) startPhone(); else startPhones();
 render();
 await reloadBinds();
 poll(); setInterval(poll, 2000);
 paintStatus();
 if (demo) { opts.auto = false; show(demo); }
-// The setup check shows once, on the first start (in the browser preview only with ?setup).
-if (!onPhone && (bridge.inApp ? !store.get('setup-done', false) : new URLSearchParams(location.search).has('setup'))) showSetup();
+// The welcome screen: a new install sees it on every start until "Don't show this again"; an install
+// from before it never does (in the browser preview only with ?welcome). The setup check shows once,
+// on the first start, after the welcome screen (in the browser preview only with ?setup).
+if (!onPhone && bridge.inApp && !store.get('setup-done', false) && store.get('welcome', null) === null) store.set('welcome', true);
+if (!onPhone && (bridge.inApp ? store.get('welcome', false) === true : new URLSearchParams(location.search).has('welcome'))) openWelcome();
+else if (!onPhone && (bridge.inApp ? !store.get('setup-done', false) : new URLSearchParams(location.search).has('setup'))) showSetup();
 stage.classList.remove('booting');
 window.xfd = {
   myPages: () => [...CUSTOM.values()],
@@ -2785,5 +2853,5 @@ window.xfd = {
   telemetry: applyTelemetry,
   /** Presses a key by label, as a touch would (UI tests). */
   press: l => fire(K.key(l)),
-  show, current: () => current, raise, setup: showSetup, legend: showLegend, feed: (lines, live = true) => onLog({ lines, live }), recap: t => { session = { ...NEW_TALLY, ...t }; showRecap(); }, perf: perf.toggle, showSection, bindHealth, reloadBinds, bindsProfile, reportProblem, backupProfile, paintBackups, pages: () => layout.decks.find(d => d.id === 'main').pages.map(p => p.id), chart: chart.state, chartGoods: name => { chart.show(name); show('chart'); }, scan: sig.testReceive, phonePlate: plate => phone.configure({ plate }) };
+  show, current: () => current, raise, setup: showSetup, legend: showLegend, welcome: openWelcome, feed: (lines, live = true) => onLog({ lines, live }), recap: t => { session = { ...NEW_TALLY, ...t }; showRecap(); }, perf: perf.toggle, showSection, bindHealth, reloadBinds, bindsProfile, reportProblem, backupProfile, paintBackups, pages: () => layout.decks.find(d => d.id === 'main').pages.map(p => p.id), chart: chart.state, chartGoods: name => { chart.show(name); show('chart'); }, scan: sig.testReceive, phonePlate: plate => phone.configure({ plate }) };
 document.body.dataset.ready = '1';
