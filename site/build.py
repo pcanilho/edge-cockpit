@@ -75,7 +75,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("out")
     ap.add_argument("--release")
-    ap.add_argument("--base-url", default="https://edge-cockpit.canilho.net/")
+    ap.add_argument("--base-url", default="https://edge-cockpit.com/")
     ap.add_argument("--demo", default=str(ROOT / "app" / "ui"))
     args = ap.parse_args()
     out = Path(args.out)
