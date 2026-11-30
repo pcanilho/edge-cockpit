@@ -11,7 +11,7 @@
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/pcanilho/edge-cockpit?color=ffb547"></a>
 </p>
 
-A touch cockpit for Star Citizen. Presses your own keybinds without taking focus from the game, and follows `Game.log` live.
+A touch cockpit for Star Citizen. Presses your own keybinds without taking focus from the game, and follows `Game.log` live. Site and live demo: [edge-cockpit.com](https://edge-cockpit.com).
 
 Unofficial fan project, not affiliated with Cloud Imperium Games.
 

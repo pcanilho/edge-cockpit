@@ -5,6 +5,7 @@ description = "A lightweight cockpit-style touch console for Star Citizen"
 authors = ["pcanilho"]
 license = "GPL-3.0-or-later"
 repository = "https://github.com/pcanilho/edge-cockpit"
+homepage = "https://edge-cockpit.com"
 edition = "2021"
 rust-version = "1.90"
 publish = false
