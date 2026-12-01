@@ -1,6 +1,18 @@
-// Screenshots open full size, and the download links follow the newest release
-// even if it came out after the site was last built.
+// Screenshots open full size, the download links follow the newest release even if it came out
+// after the site was last built, and the language list remembers the visitor's pick.
 (() => {
+  const lang = document.documentElement.lang || 'en', root = document.documentElement.dataset.root || '';
+
+  // A picked language is kept, so the root page sends the visitor straight to it next time.
+  const langs = document.querySelector('.lang');
+  if (langs) {
+    langs.querySelectorAll('a[data-lang]').forEach(a => a.addEventListener('click', () => {
+      try { localStorage.setItem('site-lang', a.dataset.lang); } catch { /* no storage: the folder still says it */ }
+      if (location.hash) a.href += location.hash;
+    }));
+    document.addEventListener('click', e => { if (langs.open && !langs.contains(e.target)) langs.open = false; });
+    langs.addEventListener('keydown', e => { if (e.key === 'Escape' && langs.open) { langs.open = false; langs.querySelector('summary').focus(); } });
+  }
   const box = document.querySelector('.lightbox');
   if (box && box.showModal) {
     // Shows a copy of the clicked screenshot (the same file at full size), so no URL is read back from the page.
@@ -24,9 +36,11 @@
     const live = document.createElement('div');
     live.className = 'live';
     const frame = document.createElement('iframe');
-    frame.title = 'Edge Cockpit live demo';
+    frame.title = start.dataset.demoTitle;
     const first = scenes.querySelector('[aria-pressed="true"]');
-    frame.src = `demo/index.html?${first.dataset.scene}`;
+    // The console speaks the page's language (it reads the same setting as in the app).
+    try { localStorage.setItem('xfd-lang', JSON.stringify(lang)); } catch { /* no storage: it follows the browser */ }
+    frame.src = `${root}demo/index.html?${first.dataset.scene}`;
     live.append(frame);
     bezel.replaceChildren(live);
     const fit = () => { frame.style.transform = `scale(${live.clientWidth / 2560})`; };
@@ -38,7 +52,7 @@
     if (cap?.dataset.captionLive) cap.textContent = cap.dataset.captionLive;
     scenes.querySelectorAll('[data-scene]').forEach(b => b.addEventListener('click', () => {
       scenes.querySelectorAll('[data-scene]').forEach(o => o.setAttribute('aria-pressed', String(o === b)));
-      frame.src = `demo/index.html?${b.dataset.scene}`;
+      frame.src = `${root}demo/index.html?${b.dataset.scene}`;
       play(frame, b);
     }));
     play(frame, first);
@@ -53,7 +67,7 @@
     const wait = ms => new Promise(r => setTimeout(r, ms));
     const loaded = new Promise(r => frame.addEventListener('load', r, { once: true }));
     let rec;
-    try { rec = await (await fetch(`tele/${name}.json`)).json(); } catch { return; }
+    try { rec = await (await fetch(`${root}tele/${name}.json`)).json(); } catch { return; }
     await loaded;
     // The console reads its own recorded log first; the recording's ship boards after that.
     for (let i = 0; i < 100 && me === run && !frame.contentDocument?.body?.dataset.ready; i++) await wait(100);
@@ -93,7 +107,7 @@
       set('notes', a => { a.href = rel.html_url; });
       set('version', s => { s.textContent = rel.tag_name; });
       const d = new Date(rel.published_at);
-      if (!isNaN(d)) set('date', s => { s.textContent = d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }); });
+      if (!isNaN(d)) set('date', s => { s.textContent = d.toLocaleDateString(lang === 'en' ? 'en-GB' : lang, { day: 'numeric', month: 'long', year: 'numeric' }); });
     })
     .catch(() => {});
 })();
