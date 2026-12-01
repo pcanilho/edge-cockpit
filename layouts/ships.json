@@ -1147,12 +1147,12 @@
   },
   "GRIN_ROC": {
    "name": "Greycat ROC",
-   "role": "ground",
+   "role": "mining",
    "has": []
   },
   "GRIN_ROC_DS": {
    "name": "Greycat ROC-DS",
-   "role": "ground",
+   "role": "mining",
    "has": []
   },
   "GRIN_STV": {
