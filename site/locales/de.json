@@ -93,7 +93,7 @@
  "Download and run the installer": "Installer herunterladen und ausführen",
  "SmartScreen warns, as the app isn't code signed: <em>More info</em>, <em>Run anyway</em>.": "SmartScreen warnt, da die App nicht signiert ist: <em>More info</em>, <em>Run anyway</em>.",
  "Pick the control profile": "Steuerungsprofil wählen",
- "In game: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Pick <em>edge-cockpit</em>, tick <em>Keyboard</em> and <em>Mouse</em>. It only binds actions you left unbound. Pick it again after an update.": "Im Spiel: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. <em>edge-cockpit</em> wählen, <em>Keyboard</em> und <em>Mouse</em> anhaken. Es belegt nur Aktionen, die Sie frei gelassen haben. Nach einem Update erneut wählen.",
+ "In game: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Pick <em>edge-cockpit</em>, tick <em>Keyboard</em>. It only binds actions the game and you left unbound. Pick it again after an update.": "Im Spiel: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. <em>edge-cockpit</em> wählen, <em>Keyboard</em> anhaken. Es belegt nur Aktionen, die das Spiel und Sie frei gelassen haben. Nach einem Update erneut wählen.",
  "Follow the welcome screen": "Dem Willkommensbildschirm folgen",
  "Pick your screen and ship pages, turn telemetry on, pair a phone. <em>Skip</em> keeps every page.": "Bildschirm und Schiffsseiten wählen, Telemetrie einschalten, ein Handy koppeln. <em>Überspringen</em> behält alle Seiten.",
  "Launch Star Citizen": "Star Citizen starten",
