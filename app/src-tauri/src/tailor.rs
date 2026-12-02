@@ -81,9 +81,63 @@ fn was(ours: &str) -> Vec<(String, BTreeSet<String>)> {
         .collect()
 }
 
-/// `ours` (our generated binds file) cut to the player's `actionmaps` (see the module doc).
-/// Without an actionmaps.xml the player has the defaults, which our file was made for.
+/// The game's defaults in the Keyboard/Mouse slot (keys, mouse buttons, the wheel), per
+/// (actionmap, action), from layouts/sc-keyboard-4x.json.
+fn game_defaults() -> BTreeSet<Slot> {
+    let v: serde_json::Value = serde_json::from_str(include_str!("../../../layouts/sc-keyboard-4x.json")).unwrap_or_default();
+    v["binds"]
+        .as_array()
+        .map(|a| a.iter().filter_map(|b| Some((b[0].as_str()?.to_string(), b[1].as_str()?.to_string()))).collect())
+        .unwrap_or_default()
+}
+
+/// Our file without any action the game binds by default and without any line that isn't a
+/// keyboard key: the game keeps one Keyboard/Mouse bind per action, so either would replace a
+/// bind. The shipped file already has none (scripts/check_binds.py); this holds even if one
+/// slips through.
+fn only_empty_slots(ours: &str, defaults: &BTreeSet<Slot>) -> String {
+    let mut out: Vec<&str> = Vec::new();
+    let (mut map, mut section, mut block): (String, Vec<&str>, Vec<&str>) = (String::new(), Vec::new(), Vec::new());
+    for line in ours.lines() {
+        let t = line.trim();
+        if t.starts_with("<actionmap ") {
+            map = attr(t, "name").unwrap_or("").to_string();
+            section = vec![line];
+        } else if t == "</actionmap>" {
+            if section.iter().any(|l| l.trim().starts_with("<action ")) {
+                out.append(&mut section);
+                out.push(line);
+            }
+            section.clear();
+            map.clear();
+        } else if map.is_empty() {
+            out.push(line);
+        } else if t != "</action>" {
+            if !(t.starts_with("<rebind ") && attr(t, "input").and_then(|i| input(i, "kb")).is_none()) {
+                block.push(line);
+            }
+        } else {
+            let action = block.iter().find(|l| l.trim().starts_with("<action ")).and_then(|l| attr(l.trim(), "name")).unwrap_or("").to_string();
+            let keys = block.iter().any(|l| l.trim().starts_with("<rebind "));
+            if keys && !defaults.contains(&(map.clone(), action)) {
+                section.append(&mut block);
+                section.push(line);
+            }
+            block.clear();
+        }
+    }
+    out.join("\n") + "\n"
+}
+
+/// `ours` (our generated binds file) cut to what neither the game nor the player binds: never
+/// an action with a game default, and never a bind of the player's (see the module doc).
 pub fn tailor(ours: &str, actionmaps: Option<&str>) -> String {
+    fit(&only_empty_slots(ours, &game_defaults()), actionmaps)
+}
+
+/// `ours` cut to the player's `actionmaps`. Without an actionmaps.xml the player has the
+/// defaults, which our file was made for.
+fn fit(ours: &str, actionmaps: Option<&str>) -> String {
     let Some(xml) = actionmaps else { return ours.to_string() };
     let mut theirs = read(xml);
     // Our key from an earlier load of this profile is ours, not theirs.
@@ -189,18 +243,18 @@ mod tests {
 
     #[test]
     fn without_actionmaps_the_file_is_unchanged() {
-        assert_eq!(tailor(OURS, None), OURS);
+        assert_eq!(fit(OURS, None), OURS);
     }
 
     #[test]
     fn nothing_bound_keeps_every_action() {
-        let t = tailor(OURS, Some(&player("")));
+        let t = fit(OURS, Some(&player("")));
         assert_eq!(t.trim_end(), OURS);
     }
 
     #[test]
     fn a_key_of_theirs_stays_and_its_actionmap_goes_when_empty() {
-        let t = tailor(OURS, Some(&player(r#"<actionmap name="spaceship_general"><action name="v_open_all_doors"><rebind input="kb1_o"/></action></actionmap>
+        let t = fit(OURS, Some(&player(r#"<actionmap name="spaceship_general"><action name="v_open_all_doors"><rebind input="kb1_o"/></action></actionmap>
           <actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_b"/></action></actionmap>"#)));
         assert!(!t.contains("v_open_all_doors") && !t.contains("spaceship_quantum"), "{t}");
         assert!(t.contains(r#"<action name="v_close_all_doors">"#), "{t}");
@@ -209,13 +263,13 @@ mod tests {
 
     #[test]
     fn the_same_action_in_another_actionmap_is_not_theirs() {
-        let t = tailor(OURS, Some(&player(r#"<actionmap name="vehicle_general"><action name="v_open_all_doors"><rebind input="kb1_o"/></action></actionmap>"#)));
+        let t = fit(OURS, Some(&player(r#"<actionmap name="vehicle_general"><action name="v_open_all_doors"><rebind input="kb1_o"/></action></actionmap>"#)));
         assert!(t.contains("v_open_all_doors"), "{t}");
     }
 
     #[test]
     fn a_mouse_button_or_cleared_slot_of_theirs_stays() {
-        let t = tailor(OURS, Some(&player(r#"<actionmap name="spaceship_general"><action name="v_close_all_doors"><rebind input="kb1_mouse4"/></action>
+        let t = fit(OURS, Some(&player(r#"<actionmap name="spaceship_general"><action name="v_close_all_doors"><rebind input="kb1_mouse4"/></action>
           <action name="v_open_all_doors"><rebind input="kb1_ "/></action></actionmap>"#)));
         assert!(!t.contains("v_close_all_doors") && !t.contains("v_open_all_doors") && !t.contains("spaceship_general"), "{t}");
         assert!(t.contains("<rebind input=\"kb1_rctrl+f6\"/>\n   <rebind input=\"mo1_mouse1\"/>"), "{t}");
@@ -223,34 +277,34 @@ mod tests {
 
     #[test]
     fn our_key_from_an_earlier_load_stays_and_gets_its_mouse_button_back() {
-        let t = tailor(OURS, Some(&player(r#"<actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_rctrl+f6"/></action></actionmap>"#)));
+        let t = fit(OURS, Some(&player(r#"<actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_rctrl+f6"/></action></actionmap>"#)));
         assert!(t.contains("<rebind input=\"kb1_rctrl+f6\"/>\n   <rebind input=\"mo1_mouse1\"/>"), "{t}");
     }
 
     #[test]
     fn a_key_an_earlier_file_gave_is_replaced() {
         let ours = OURS.replace(" <modifiers/>\n", " <modifiers/>\n <!-- was: v_open_all_doors rshift+f4 -->\n");
-        let t = tailor(&ours, Some(&player(r#"<actionmap name="spaceship_general"><action name="v_open_all_doors"><rebind input="kb1_rshift+f4"/></action>
+        let t = fit(&ours, Some(&player(r#"<actionmap name="spaceship_general"><action name="v_open_all_doors"><rebind input="kb1_rshift+f4"/></action>
           <action name="v_close_all_doors"><rebind input="kb1_rshift+f4"/></action></actionmap>"#)));
         assert!(t.contains("<rebind input=\"kb1_rctrl+rshift+f4\"/>") && !t.contains("v_close_all_doors"), "{t}");
     }
 
     #[test]
     fn their_mouse_bind_is_left_alone() {
-        let t = tailor(OURS, Some(&player(r#"<actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="mo1_mouse5"/></action></actionmap>"#)));
+        let t = fit(OURS, Some(&player(r#"<actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="mo1_mouse5"/></action></actionmap>"#)));
         assert!(t.contains("kb1_rctrl+f6") && !t.contains("<rebind input=\"mo1_"), "{t}");
     }
 
     #[test]
     fn a_key_of_ours_they_use_elsewhere_is_swapped_for_a_spare() {
-        let t = tailor(OURS, Some(&player(r#"<actionmap name="spaceship_movement"><action name="v_ifcs_toggle_vector_decoupling"><rebind input="kb1_f6+rctrl"/></action>
+        let t = fit(OURS, Some(&player(r#"<actionmap name="spaceship_movement"><action name="v_ifcs_toggle_vector_decoupling"><rebind input="kb1_f6+rctrl"/></action>
           <action name="v_autoland"><rebind input="kb1_rctrl+lalt+f9"/></action></actionmap>"#)));
         assert!(t.contains("<rebind input=\"kb1_rctrl+lalt+f10\"/>") && !t.contains("kb1_rctrl+f6\""), "{t}");
     }
 
     #[test]
     fn no_spare_left_leaves_the_action_out() {
-        let t = tailor(OURS, Some(&player(r#"<actionmap name="x"><action name="a"><rebind input="kb1_rctrl+f6"/></action>
+        let t = fit(OURS, Some(&player(r#"<actionmap name="x"><action name="a"><rebind input="kb1_rctrl+f6"/></action>
           <action name="b"><rebind input="kb1_rctrl+lalt+f9"/></action><action name="c"><rebind input="kb1_rctrl+lalt+f10"/></action></actionmap>"#)));
         assert!(!t.contains("v_toggle_qdrive_engagement"), "{t}");
         assert!(t.contains("v_open_all_doors") && t.contains("v_close_all_doors"), "{t}");
@@ -259,7 +313,31 @@ mod tests {
     #[test]
     fn the_shipped_file_reads_whole() {
         // A Windows checkout gives the file CRLF line ends; the output uses LF.
-        let t = tailor(crate::game::BINDS_XML, Some(&player("")));
+        let t = fit(crate::game::BINDS_XML, Some(&player("")));
         assert_eq!(t.trim_end(), crate::game::BINDS_XML.replace("\r\n", "\n").trim_end());
+    }
+
+    #[test]
+    fn an_action_the_game_binds_never_goes_in() {
+        let defaults: BTreeSet<Slot> = [("spaceship_quantum".to_string(), "v_toggle_qdrive_engagement".to_string())].into();
+        let t = only_empty_slots(OURS, &defaults);
+        assert!(!t.contains("v_toggle_qdrive_engagement") && !t.contains("spaceship_quantum"), "{t}");
+        assert!(t.contains("v_open_all_doors") && t.contains("v_close_all_doors"));
+    }
+
+    #[test]
+    fn only_keyboard_lines_go_in() {
+        let t = only_empty_slots(OURS, &BTreeSet::new());
+        assert!(!t.contains("mo1_") && t.contains("kb1_rctrl+f6"), "{t}");
+    }
+
+    #[test]
+    fn the_shipped_file_binds_no_action_the_game_binds() {
+        let defaults = game_defaults();
+        assert!(defaults.len() > 500, "{} defaults read", defaults.len());
+        assert!(defaults.contains(&("seat_general".to_string(), "v_operator_mode_cycle_forward".to_string())));
+        assert!(defaults.contains(&("player".to_string(), "consume".to_string())), "mouse defaults are in the list");
+        let shipped = crate::game::BINDS_XML.replace("\r\n", "\n");
+        assert_eq!(only_empty_slots(&shipped, &defaults).trim_end(), shipped.trim_end());
     }
 }

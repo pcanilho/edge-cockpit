@@ -65,7 +65,8 @@ def used_keys(default_profile):
 def slot_defaults(default_profile):
     """Actions with anything in the Keyboard/Mouse slot by default: a key, a mouse button ('mouse3',
     'lalt+mouse1'), the wheel. The game keeps one bind there, so a line of ours would replace it."""
-    return {el.get('name') for el in ET.parse(default_profile).getroot().iter('action') if el.get('keyboard', '').strip()}
+    return {el.get('name') for el in ET.parse(default_profile).getroot().iter('action')
+            if el.get('keyboard', '').strip() or el.get('mouse', '').strip() not in ('', '0', '1')}
 
 
 def sub_keys(k):

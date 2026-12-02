@@ -16,7 +16,7 @@ fuzz_target!(|data: &[u8]| {
         let last = chord.len() - 1;
         for (i, k) in chord.into_iter().enumerate() {
             if k.button != 0 {
-                assert!(i == last && (1..=5).contains(&k.button), "mouse button {} at {i} from {spec:?}", k.button);
+                assert!(i == last && (1..=7).contains(&k.button), "mouse button {} at {i} from {spec:?}", k.button);
             } else {
                 assert!(k.scan > 0 && k.scan < 0x80, "scan code {:#x} from {spec:?}", k.scan);
             }

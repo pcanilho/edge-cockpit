@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- **The control profile no longer replaces game defaults.** It bound three actions whose default is a mouse button and moved the button to the mouse, which the game did not keep: Operator mode lost the middle button, Laser type lost LAlt + left button and Quantum lost the left button. The profile now only binds actions that have nothing in the Keyboard/Mouse slot, and those three keys click the game's own button. Load it with only Keyboard ticked. If you loaded an older profile, Keybinds lists any button that is still gone; bind it again in Options › Keybindings. A CI check fails any profile line on an action the game already binds.
+- **The control profile never replaces a bind.** It bound six actions that the game already binds to the mouse, so loading it took those binds away: Operator mode (guns, missiles, mining and scan) lost the middle button, Laser type lost LAlt + left button, Quantum lost the left button, Consume lost the left button, and Beam closer and Beam farther lost the wheel. The profile now only binds actions that have nothing in the Keyboard/Mouse slot, and those six keys press the game's own button or turn the wheel one notch. The app also drops any line that would replace a default before it writes the profile, and CI checks every line against all 635 keyboard and mouse defaults. Load the profile with only Keyboard ticked. If you loaded an older profile, Keybinds lists any button that is still gone; bind it again in Options › Keybindings.
 
 ## 0.14.0
 

@@ -27,17 +27,22 @@ def combo(s):
 
 
 def dump(profile):
-    """Every keyboard default in defaultProfile.xml: actionmap, action, keys, press type."""
+    """Every default in the game's Keyboard/Mouse slot in defaultProfile.xml: actionmap, action,
+    input, press type. The game keeps keyboard and mouse in one slot per action, so a default on
+    the mouse (mouse="mouse3", the wheel, an axis) counts like a key: a line of ours would replace it."""
     out = []
     for amap in ET.parse(profile).getroot().iter('actionmap'):
         for a in amap.iter('action'):
             mode = a.get('activationMode') or a.get('activationmode') or ''
-            binds = [(a.get('keyboard', ''), mode)]
-            binds += [(k.get('input', ''), k.get('activationMode') or mode) for k in a.iter('keyboard')]
+            binds = []
+            for dev in ('keyboard', 'mouse'):
+                found = [(a.get(dev, ''), mode)] + [(k.get('input', ''), k.get('activationMode') or mode) for k in a.iter(dev)]
+                # mouse="1" / "0" on a few actions is a flag, not an input.
+                binds += [(i, m) for i, m in found if dev == 'keyboard' or i.strip() not in ('0', '1')]
             for kb, m in binds:
                 if kb.strip():
                     out.append([amap.get('name'), a.get('name'), kb.strip().lower(), m])
-    return {'source': 'Star Citizen 4.x defaultProfile.xml, via Boxxy-Binder AllBinds.xml', 'binds': out}
+    return {'source': 'Star Citizen 4.x defaultProfile.xml (keyboard and mouse), via Boxxy-Binder AllBinds.xml', 'binds': out}
 
 
 def problems(defaults, xml):

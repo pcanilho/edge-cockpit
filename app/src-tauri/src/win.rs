@@ -638,6 +638,15 @@ fn event(k: Key, up: bool) -> INPUT {
 /// A mouse button going down or up, where the pointer is. The game reads it as raw input,
 /// like the wheel.
 fn button(n: u8, up: bool) -> INPUT {
+    let mouse = |flags: u32, data: i32| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: data as _, dwFlags: MOUSE_EVENT_FLAGS(flags), time: 0, dwExtraInfo: 0 } },
+    };
+    // The wheel turns one notch going down; going up is a move by nothing (MOUSEEVENTF_MOVE 0x1).
+    if n == crate::keys::WHEEL_UP || n == crate::keys::WHEEL_DOWN {
+        let notch = if n == crate::keys::WHEEL_UP { 120 } else { -120 };
+        return if up { mouse(0x0001, 0) } else { mouse(MOUSEEVENTF_WHEEL.0, notch) };
+    }
     // LEFTDOWN 0x2, RIGHTDOWN 0x8, MIDDLEDOWN 0x20, XDOWN 0x80; each UP is the next bit.
     let (down, data) = match n {
         1 => (0x0002, 0),
@@ -646,11 +655,7 @@ fn button(n: u8, up: bool) -> INPUT {
         4 => (0x0080, 1),
         _ => (0x0080, 2),
     };
-    let flags = if up { down << 1 } else { down };
-    INPUT {
-        r#type: INPUT_MOUSE,
-        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: data, dwFlags: MOUSE_EVENT_FLAGS(flags), time: 0, dwExtraInfo: 0 } },
-    }
+    mouse(if up { down << 1 } else { down }, data)
 }
 
 /// Sends key downs (in order) or key ups (in reverse). Fails when Windows blocks the

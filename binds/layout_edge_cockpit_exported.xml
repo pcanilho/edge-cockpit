@@ -52,6 +52,9 @@
  <!-- was: v_toggle_qdrive_engagement rctrl+f6 -->
  <!-- was: v_toggle_mining_laser_type rctrl+3 -->
  <!-- was: v_operator_mode_cycle_forward rctrl+4 -->
+ <!-- was: consume rctrl+5 -->
+ <!-- was: tractor_beam_decrease_distance rctrl+lalt+6 -->
+ <!-- was: tractor_beam_increase_distance rctrl+lalt+7 -->
  <actionmap name="spaceship_general">
   <!-- Doors -->
   <action name="v_toggle_all_doors">
@@ -287,10 +290,6 @@
   </action>
  </actionmap>
  <actionmap name="player">
-  <!-- Consume -->
-  <action name="consume">
-   <rebind input="kb1_rctrl+5"/>
-  </action>
   <!-- Heal target -->
   <action name="combathealtarget">
    <rebind input="kb1_rctrl+6"/>
@@ -430,16 +429,6 @@
   <!-- Whistle -->
   <action name="emote_whistle">
    <rebind input="kb1_rctrl+lalt+pgup"/>
-  </action>
- </actionmap>
- <actionmap name="tractor_beam">
-  <!-- Beam closer -->
-  <action name="tractor_beam_decrease_distance">
-   <rebind input="kb1_rctrl+lalt+6"/>
-  </action>
-  <!-- Beam farther -->
-  <action name="tractor_beam_increase_distance">
-   <rebind input="kb1_rctrl+lalt+7"/>
   </action>
  </actionmap>
  <actionmap name="spaceship_power">

@@ -163,7 +163,7 @@ def check_key(k):
         return
     where = k.get('label', act)
     game = [d for d in DEFAULTS.get(act, []) if d[0] == k.get('actionmap')]
-    keys = [kb for _, kb, _ in game if not MOUSE.search(kb)]
+    keys = [kb for _, kb, _ in game if not MOUSE.search(kb) or kb in ('mwheel_up', 'mwheel_down')]
     if k.get('defaultKey') and k['defaultKey'].lower() not in keys:
         err(f'{where}: sends {k["defaultKey"]!r} but the game binds {act} to {[kb for _, kb, _ in game] or "nothing"}')
     modes = {m for _, _, m in game}
