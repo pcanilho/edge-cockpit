@@ -11,11 +11,11 @@ Usage:
 Then copy the file to
     StarCitizen\\LIVE\\USER\\Client\\0\\Controls\\Mappings
 and in game load it from Options > Keybindings > Advanced Controls Customization >
-Control Profiles, with Keyboard and Mouse ticked.
+Control Profiles, with Keyboard ticked.
 
-The game keeps keyboard keys and mouse buttons in one Keyboard/Mouse slot. Some actions
-have a mouse button there by default (quantum engage is the left button), so our key would
-take its place. Those also get their mouse button back on the mouse device.
+The game keeps keyboard keys and mouse buttons in one Keyboard/Mouse slot, so a line of ours
+replaces whatever sits there. Only actions with nothing there by default get a line; where the
+default is a mouse button (Operator mode is the middle button) the console presses the button.
 """
 import json
 import re
@@ -62,17 +62,11 @@ def used_keys(default_profile):
     return used
 
 
-MOUSE_BUTTON = re.compile(r'(?:[lr](?:ctrl|shift|alt)\+)*mouse\d')
-
-
-def mouse_defaults(default_profile):
-    """Actions whose default keyboard bind is a mouse button ('mouse1', 'lalt+mouse1')."""
-    out = {}
-    for el in ET.parse(default_profile).getroot().iter('action'):
-        kb = el.get('keyboard', '').strip().lower()
-        if MOUSE_BUTTON.fullmatch(kb):
-            out[el.get('name')] = kb
-    return out
+def slot_defaults(default_profile):
+    """Actions with anything in the Keyboard/Mouse slot by default: a key, a mouse button ('mouse3',
+    'lalt+mouse1'), the wheel. The game keeps one bind there, so a line of ours would replace it."""
+    return {el.get('name') for el in ET.parse(default_profile).getroot().iter('action')
+            if el.get('keyboard', '').strip() or el.get('mouse', '').strip() not in ('', '0', '1')}
 
 
 def sub_keys(k):
@@ -124,16 +118,24 @@ def main():
     if len(sys.argv) != 2:
         sys.exit(__doc__)
     used = used_keys(sys.argv[1])
-    mouse = mouse_defaults(sys.argv[1])
+    taken = slot_defaults(sys.argv[1])
     # Every step the game sees while the keys go down (RCtrl, RCtrl+LAlt, RCtrl+LAlt+F5) must be
     # free too: the game fires a held key's own action (right Shift alone is Lock rotation).
     steps = lambda p: [frozenset(p.split('+')[:i]) for i in range(1, p.count('+') + 2)]
     free = [p for p in POOL if not any(st in used for st in steps(p)) and not any(w <= combo(p) for w in check_binds.WINDOWS)]
     actions = deck_actions()
+    # A key an earlier file gave an action it no longer binds may still sit on that action in a
+    # player's binds (they loaded the old profile), so it never goes to another action.
+    names = {x['action'] for x in actions}
+    retired = {combo(k) for a, k in earlier_binds() if a not in names}
+    free = [p for p in free if combo(p) not in retired]
     # Keep each action's key from the current file when it's still free.
     keep = {a: k for a, k in current_binds().items() if k in free and a in {x['action'] for x in actions}}
     free = [p for p in free if p not in keep.values()]
     todo = [k for k in actions if k['action'] not in keep]
+    clash = sorted(k['action'] for k in actions if k['action'] in taken)
+    if clash:
+        sys.exit(f'These have a default in the Keyboard/Mouse slot, so the profile must leave them alone: {", ".join(clash)}')
     if len(todo) > len(free):
         sys.exit(f'Need {len(todo)} more free keys but the pool has {len(free)}')
     assigned = dict(keep, **{k['action']: key for k, key in zip(todo, free)})
@@ -149,7 +151,6 @@ def main():
         f' <CustomisationUIHeader label="{PROFILE}" description="Edge Cockpit: keys for console actions with no default keyboard bind" image="">',
         '  <devices>',
         '   <keyboard instance="1"/>',
-        *(['   <mouse instance="1"/>'] if any(k['action'] in mouse for k in actions) else []),
         '  </devices>',
         ' </CustomisationUIHeader>',
         ' <modifiers/>',
@@ -163,9 +164,6 @@ def main():
             out.append(f'  <!-- {k["label"]} -->')
             out.append(f'  <action name={quoteattr(k["action"])}>')
             out.append(f'   <rebind input="kb1_{key}"/>')
-            if k['action'] in mouse:
-                # Our key takes the Keyboard/Mouse slot; the button moves to the mouse device.
-                out.append(f'   <rebind input="mo1_{mouse[k["action"]]}"/>')
             out.append('  </action>')
         out.append(' </actionmap>')
     out.append('</ActionMaps>')

@@ -479,18 +479,18 @@ if (health.missing.length) problems.push(`keys with no default keyboard bind: ${
 if (health.shared.length) problems.push(`default binds that collide: ${health.shared.join('; ')}`);
 report.push(`keybind check: ${health.total} keys, ${health.missing.length} missing, ${health.shared.length} shared`);
 
-// Our key takes quantum engage's Keyboard/Mouse slot (default: left mouse button), so the profile
-// puts the button on the mouse; binds loaded without it say quantum lost its button.
+// The profile never takes a default's Keyboard/Mouse slot: quantum engage keeps the left button and
+// the console clicks it. Binds from an older profile, which put RCtrl F6 there, say the button is lost.
 if (health.mouse.length) problems.push(`default binds report lost mouse buttons: ${health.mouse.join(', ')}`);
 // The game fires right Shift's own action (Lock rotation) mid-chord, so no console key may use it.
 if (health.held.length) problems.push(`console binds use a modifier the game binds on its own: ${health.held.join(', ')}`);
 const doors = `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_general"><action name="v_open_all_doors"><rebind input="kb1_rctrl+rshift+f4"/></action></actionmap></ActionProfiles></ActionMaps>`;
 const oldDoors = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, doors);
 if (!oldDoors.held.some(m => m.includes(`RShift F4, ${T('health.heldKey', { key: '', bind: '', also: T('health.lone.rshift') }).split(', ').pop().replace(')', '')}`))) problems.push(`a right Shift chord is not reported: ${oldDoors.held.join(', ')}`);
-const qdrive = mo => `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_rctrl+f6"/>${mo}</action></actionmap></ActionProfiles></ActionMaps>`;
-for (const [mo, lost] of [['', true], ['<rebind input="mo1_mouse1"/>', false]]) {
-  const h = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, qdrive(mo));
-  if (lost !== h.mouse.some(m => m.startsWith(`Quantum (${T('health.mouse1')})`))) problems.push(`quantum's left mouse button ${lost ? 'not reported lost' : 'reported lost'} with ${mo || 'no mouse bind'}: ${h.mouse.join(', ')}`);
+const qdrive = kb => `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_${kb}"/></action></actionmap></ActionProfiles></ActionMaps>`;
+for (const [kb, lost] of [['rctrl+f6', true], ['mouse1', false], ['rctrl+f7', false]]) {
+  const h = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, qdrive(kb));
+  if (lost !== h.mouse.some(m => m.startsWith(`Quantum (${T('health.mouse1')})`))) problems.push(`quantum's left mouse button ${lost ? 'not reported lost' : 'reported lost'} with ${kb}: ${h.mouse.join(', ')}`);
 }
 await page.evaluate(async () => { window.xfdTestBinds = null; await window.xfd.reloadBinds(); });
 

@@ -1,4 +1,5 @@
-//! Star Citizen key names ("ralt+n", "np_5", "f1") to keyboard scan codes.
+//! Star Citizen key names ("ralt+n", "np_5", "f1") to keyboard scan codes, and the mouse
+//! buttons ("mouse3") some game defaults use.
 //! Scan codes are layout independent, which is what the game reads.
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -6,13 +7,22 @@ pub struct Key {
     pub scan: u16,
     /// Extended keys (right Ctrl/Alt, arrows, the navigation block) need KEYEVENTF_EXTENDEDKEY.
     pub extended: bool,
+    /// A mouse button (1 left, 2 right, 3 middle, 4 and 5 the side buttons, WHEEL_UP and
+    /// WHEEL_DOWN one notch of the wheel), 0 for a key.
+    pub button: u8,
 }
 
+pub const WHEEL_UP: u8 = 6;
+pub const WHEEL_DOWN: u8 = 7;
+
 const fn k(scan: u16) -> Key {
-    Key { scan, extended: false }
+    Key { scan, extended: false, button: 0 }
 }
 const fn x(scan: u16) -> Key {
-    Key { scan, extended: true }
+    Key { scan, extended: true, button: 0 }
+}
+const fn m(button: u8) -> Key {
+    Key { scan: 0, extended: false, button }
 }
 
 /// One Star Citizen key name.
@@ -51,20 +61,26 @@ pub fn key(name: &str) -> Option<Key> {
         "ralt" => x(0x38), "pause" => k(0x45),
         "home" => x(0x47), "up" => x(0x48), "pgup" => x(0x49), "left" => x(0x4b), "right" => x(0x4d),
         "end" => x(0x4f), "down" => x(0x50), "pgdn" => x(0x51), "insert" => x(0x52), "delete" => x(0x53),
+        "mouse1" => m(1), "mouse2" => m(2), "mouse3" => m(3), "mouse4" => m(4), "mouse5" => m(5),
+        // One wheel notch on the way down, nothing on the way up (tractor beam distance).
+        "mwheel_up" => m(WHEEL_UP), "mwheel_down" => m(WHEEL_DOWN),
         _ => return None,
     };
     Some(key)
 }
 
-/// A whole bind, "rctrl+rshift+f1", in press order: modifiers first, the key last.
+/// A whole bind, "rctrl+rshift+f1", in press order: modifiers first, the key last. The last
+/// one may be a mouse button ("lalt+mouse1"), for the game defaults that sit on one.
 pub fn chord(spec: &str) -> Result<Vec<Key>, String> {
     let spec = spec.trim().trim_start_matches("kb1_");
     if spec.is_empty() {
         return Err("empty key".into());
     }
-    spec.split('+')
-        .map(|p| key(p).ok_or_else(|| format!("unknown key '{p}' in '{spec}'")))
-        .collect()
+    let keys: Vec<Key> = spec.split('+').map(|p| key(p).ok_or_else(|| format!("unknown key '{p}' in '{spec}'"))).collect::<Result<_, _>>()?;
+    if keys[..keys.len() - 1].iter().any(|k| k.button != 0) {
+        return Err(format!("a mouse button can only come last in '{spec}'"));
+    }
+    Ok(keys)
 }
 
 #[cfg(test)]
@@ -110,8 +126,17 @@ mod tests {
     }
 
     #[test]
+    fn mouse_buttons_come_last() {
+        assert_eq!(chord("mouse3").unwrap(), vec![m(3)]);
+        assert_eq!(chord("lalt+mouse1").unwrap(), vec![k(0x38), m(1)]);
+        assert!(chord("mouse1+lalt").is_err());
+        assert_eq!(chord("mwheel_down").unwrap(), vec![m(WHEEL_DOWN)]);
+    }
+
+    #[test]
     fn rejects_unknown() {
-        assert!(chord("mouse1").is_err());
+        assert!(chord("mwheel_left").is_err());
+        assert!(chord("maxis_x").is_err());
         assert!(chord("").is_err());
     }
 }
