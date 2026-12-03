@@ -228,52 +228,19 @@ jobs:
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Edge Cockpit $next preview $RUN" \
             --prerelease --latest=false --notes-file out/release.md out/*.exe out/SHA256SUMS.txt
 
-  # Sends the release's MSIX to the Microsoft Store as a new submission, which goes live once
-  # it passes certification. Needs the repository secrets STORE_TENANT_ID, STORE_SELLER_ID,
-  # STORE_CLIENT_ID, STORE_CLIENT_SECRET and STORE_APP_ID (docs/microsoft-store.md); skipped without them.
+  # Sends the release's MSIX to the Microsoft Store (store.yml).
   store:
     name: store
     needs: [build, release]
     if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
-    runs-on: windows-latest
-    timeout-minutes: 30
-    permissions: {}
-    steps:
-      - name: Check Store credentials
-        id: creds
-        shell: bash
-        env:
-          TENANT: ${{ secrets.STORE_TENANT_ID }}
-          SELLER: ${{ secrets.STORE_SELLER_ID }}
-          CLIENT: ${{ secrets.STORE_CLIENT_ID }}
-          SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
-          APP: ${{ secrets.STORE_APP_ID }}
-        run: |
-          if [ -n "$TENANT" ] && [ -n "$SELLER" ] && [ -n "$CLIENT" ] && [ -n "$SECRET" ] && [ -n "$APP" ]; then
-            echo "ok=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "::notice::Store secrets not set, skipping the Microsoft Store submission"
-          fi
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        if: steps.creds.outputs.ok
-        with:
-          name: edge-cockpit-msix
-          path: out-msix
-      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
-        if: steps.creds.outputs.ok
-      - name: Submit to the Microsoft Store
-        if: steps.creds.outputs.ok
-        shell: pwsh
-        env:
-          TENANT: ${{ secrets.STORE_TENANT_ID }}
-          SELLER: ${{ secrets.STORE_SELLER_ID }}
-          CLIENT: ${{ secrets.STORE_CLIENT_ID }}
-          SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
-          APP: ${{ secrets.STORE_APP_ID }}
-          VERSION: ${{ needs.build.outputs.version }}
-        run: |
-          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
-          if ($LASTEXITCODE) { throw 'msstore reconfigure failed' }
-          # Replaces the previous package and keeps the listing as it is in Partner Center.
-          msstore publish "out-msix/Edge-Cockpit-$env:VERSION.msix" --appId $env:APP --replacePackages
-          if ($LASTEXITCODE) { throw 'msstore publish failed' }
+    permissions:
+      actions: read  # store.yml downloads the MSIX
+    uses: $/.github/workflows/store.yml
+    with:
+      version: ${{ needs.build.outputs.version }}
+    secrets:
+      STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+      STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+      STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+      STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+      STORE_APP_ID: ${{ secrets.STORE_APP_ID }}

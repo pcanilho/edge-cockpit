@@ -1,0 +1,84 @@
+name: Store
+
+# Sends a release's MSIX to the Microsoft Store as a new submission, which goes live once it
+# passes certification; the listing stays as it is in Partner Center. A release run of the App
+# workflow calls it. Run it by hand with that run's ID to send the package again.
+# Needs the repository secrets STORE_TENANT_ID, STORE_SELLER_ID, STORE_CLIENT_ID,
+# STORE_CLIENT_SECRET and STORE_APP_ID (docs/microsoft-store.md); skipped without them.
+on:
+  workflow_call:
+    inputs:
+      version:
+        type: string
+        required: true
+    secrets:
+      STORE_TENANT_ID:
+      STORE_SELLER_ID:
+      STORE_CLIENT_ID:
+      STORE_CLIENT_SECRET:
+      STORE_APP_ID:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: ID of the App release run whose MSIX to send (from its URL)
+        type: string
+        required: true
+      version:
+        description: Version of that run (for example 0.14.2)
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: store
+  cancel-in-progress: false
+
+jobs:
+  store:
+    name: store
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    permissions:
+      actions: read  # download the MSIX from another run when started by hand
+    steps:
+      - name: Check Store credentials
+        id: creds
+        shell: bash
+        env:
+          TENANT: ${{ secrets.STORE_TENANT_ID }}
+          SELLER: ${{ secrets.STORE_SELLER_ID }}
+          CLIENT: ${{ secrets.STORE_CLIENT_ID }}
+          SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+          APP: ${{ secrets.STORE_APP_ID }}
+        run: |
+          if [ -n "$TENANT" ] && [ -n "$SELLER" ] && [ -n "$CLIENT" ] && [ -n "$SECRET" ] && [ -n "$APP" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Store secrets not set, skipping the Microsoft Store submission"
+          fi
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: steps.creds.outputs.ok
+        with:
+          name: edge-cockpit-msix
+          path: out-msix
+          run-id: ${{ inputs.run_id || github.run_id }}
+          github-token: ${{ github.token }}
+      - uses: microsoft/microsoft-store-apppublisher@cc9910a8d59f2eb55cbb83df0a3800cf3b5300e0 # v1.4
+        if: steps.creds.outputs.ok
+      - name: Submit to the Microsoft Store
+        if: steps.creds.outputs.ok
+        shell: pwsh
+        env:
+          TENANT: ${{ secrets.STORE_TENANT_ID }}
+          SELLER: ${{ secrets.STORE_SELLER_ID }}
+          CLIENT: ${{ secrets.STORE_CLIENT_ID }}
+          SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+          APP: ${{ secrets.STORE_APP_ID }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
+          if ($LASTEXITCODE) { throw 'msstore reconfigure failed' }
+          msstore publish "out-msix/Edge-Cockpit-$env:VERSION.msix" --appId $env:APP --verbose
+          if ($LASTEXITCODE) { throw 'msstore publish failed' }
