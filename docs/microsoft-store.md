@@ -17,17 +17,22 @@ Listing rules: no "Star Citizen" in the title or search terms, no ship art in sc
 
 ## Updates
 
-A release run also sends its MSIX to the Store as a new submission (job `store`), which goes live once it passes certification. The listing stays as it is in Partner Center. It needs these repository secrets, and is skipped without them:
+A release run also sends its MSIX to the Store as a new submission (job `store`), which goes live once it passes certification. The listing stays as it is in Partner Center. The job is skipped until these repository secrets are set.
 
-| Secret | Where |
+Everything is done in Partner Center, signed in as the account owner:
+
+1. [Tenants](https://partner.microsoft.com/dashboard/account/TenantSetup) (gear icon > Account settings > Tenants; on a phone the buttons sit under **…**): **Create Microsoft Entra ID**. An individual account signs in with a personal Microsoft account, which has no tenant, so a free one is created here. Sign in to Partner Center again with the new tenant's admin if asked.
+2. [Microsoft Entra applications](https://partner.microsoft.com/dashboard/account/v3/usermanagement#apps) (Account settings > User management): **Add Microsoft Entra application** > **Create Microsoft Entra application**, any name, role **Manager**.
+3. Open the new application: it shows the Tenant ID and Client ID. **Add new key** shows the key once; copy it.
+4. [Legal info](https://partner.microsoft.com/dashboard/account/v3/organization/legalinfo#mpn) shows the Seller ID.
+
+| Secret | Value |
 | --- | --- |
-| `STORE_TENANT_ID` | Entra admin center > Overview > Tenant ID |
-| `STORE_SELLER_ID` | Partner Center > Account settings > Legal info > Developer > Seller ID |
-| `STORE_CLIENT_ID` | Entra admin center > App registrations > the app > Application (client) ID |
-| `STORE_CLIENT_SECRET` | Same app > Certificates & secrets > New client secret (the value) |
-| `STORE_APP_ID` | Partner Center > Product identity > Store ID |
-
-The Entra app must be added in Partner Center under Account settings > User management > Microsoft Entra applications, with the Manager role.
+| `STORE_TENANT_ID` | Tenant ID (step 3) |
+| `STORE_CLIENT_ID` | Client ID (step 3) |
+| `STORE_CLIENT_SECRET` | Key (step 3) |
+| `STORE_SELLER_ID` | Seller ID (step 4) |
+| `STORE_APP_ID` | Store ID (Product identity) |
 
 ## What differs in the Store copy
 
