@@ -21,7 +21,7 @@ A release run also sends its MSIX to the Store as a new submission (job `store`)
 
 Everything is done in Partner Center, signed in as the account owner:
 
-1. [Tenants](https://partner.microsoft.com/dashboard/account/TenantSetup) (gear icon > Account settings > Tenants): **Create Microsoft Entra ID**. An individual account signs in with a personal Microsoft account, which has no tenant, so a free one is created here. Sign in to Partner Center again with the new tenant's admin if asked.
+1. [Tenants](https://partner.microsoft.com/dashboard/account/TenantSetup) (gear icon > Account settings > Tenants; on a phone the buttons sit under **…**): **Create Microsoft Entra ID**. An individual account signs in with a personal Microsoft account, which has no tenant, so a free one is created here. Sign in to Partner Center again with the new tenant's admin if asked.
 2. [Microsoft Entra applications](https://partner.microsoft.com/dashboard/account/v3/usermanagement#apps) (Account settings > User management): **Add Microsoft Entra application** > **Create Microsoft Entra application**, any name, role **Manager**.
 3. Open the new application: it shows the Tenant ID and Client ID. **Add new key** shows the key once; copy it.
 4. [Legal info](https://partner.microsoft.com/dashboard/account/v3/organization/legalinfo#mpn) shows the Seller ID.
