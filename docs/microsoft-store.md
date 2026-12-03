@@ -13,6 +13,20 @@ The package is unsigned: the Store signs MSIX packages itself, so no certificate
 
 Listing rules: no "Star Citizen" in the title or search terms, no ship art in screenshots, privacy policy URL `https://edge-cockpit.com/privacy.html`, and a note that this is an unofficial fan app.
 
+## Updates
+
+A release run also sends its MSIX to the Store as a new submission (job `store`), which goes live once it passes certification. The listing stays as it is in Partner Center. It needs these repository secrets, and is skipped without them:
+
+| Secret | Where |
+| --- | --- |
+| `STORE_TENANT_ID` | Entra admin center > Overview > Tenant ID |
+| `STORE_SELLER_ID` | Partner Center > Account settings > Legal info > Developer > Seller ID |
+| `STORE_CLIENT_ID` | Entra admin center > App registrations > the app > Application (client) ID |
+| `STORE_CLIENT_SECRET` | Same app > Certificates & secrets > New client secret (the value) |
+| `STORE_APP_ID` | Partner Center > Product identity > Store ID |
+
+The Entra app must be added in Partner Center under Account settings > User management > Microsoft Entra applications, with the Manager role.
+
 ## What differs in the Store copy
 
 - No self-update: the Store updates it.
