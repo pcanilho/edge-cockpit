@@ -42,3 +42,11 @@ cargo clippy --locked -- -D warnings   # Windows only, like the app
 ```
 
 CI also runs CodeQL, cargo-deny, zizmor, gitleaks, dependency review and OpenSSF Scorecard on every change.
+
+## Browser preview
+
+Run `node scripts/sync.mjs` in `app`, serve `app/ui` and open `index.html?demo=ship` (also `armistice`, `alert`, `downed`, `disabled`, `log`, `hangar`, or `page=mining`). The site's live demo is the same build.
+
+## After a game patch
+
+Run `scripts/check_patch.py`, `build_layout.py` and `build_binds.py` on the new `defaultProfile.xml` (or [Boxxy-Binder's AllBinds.xml](https://github.com/BoxximusPrime/Boxxy-Binder)). `scripts/check_layout.py` (in CI) fails when a key sends an action the game doesn't bind. The ship list refreshes monthly (`refresh-ships.yml`).
