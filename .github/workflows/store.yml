@@ -81,4 +81,13 @@ jobs:
           msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
           if ($LASTEXITCODE) { throw 'msstore reconfigure failed' }
           msstore publish "out-msix/Edge-Cockpit-$env:VERSION.msix" --appId $env:APP --verbose
-          if ($LASTEXITCODE) { throw 'msstore publish failed' }
+          if ($LASTEXITCODE) {
+            # Shows which apps these credentials can reach: none means the Entra app lacks access in Partner Center.
+            msstore apps list
+            # Fingerprints to compare with the IDs in Partner Center (the values themselves are masked).
+            foreach ($n in 'CLIENT', 'APP') {
+              $h = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((Get-Item "env:$n").Value)))
+              Write-Output "$n sha256 $($h.Substring(0, 12).ToLower()), length $((Get-Item "env:$n").Value.Length)"
+            }
+            throw 'msstore publish failed'
+          }
