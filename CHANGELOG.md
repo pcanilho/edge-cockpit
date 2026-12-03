@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.2
+
+- **3D views on three.js 0.187.** The system chart and the 3D Ship page use the current three.js. They look the same.
+- **Tauri 2.12.7** and updated libraries.
+- Edge Cockpit is in the [Microsoft Store](https://apps.microsoft.com/detail/9N40T11TSHC1), where it updates itself.
+
 ## 0.14.1
 
 - **The control profile never replaces a bind.** It bound six actions that the game already binds to the mouse, so loading it took those binds away: Operator mode (guns, missiles, mining and scan) lost the middle button, Laser type lost LAlt + left button, Quantum lost the left button, Consume lost the left button, and Beam closer and Beam farther lost the wheel. The profile now only binds actions that have nothing in the Keyboard/Mouse slot, and those six keys press the game's own button or turn the wheel one notch. The app also drops any line that would replace a default before it writes the profile, and CI checks every line against all 635 keyboard and mouse defaults. Load the profile with only Keyboard ticked. If you loaded an older profile, Keybinds lists any button that is still gone; bind it again in Options › Keybindings.
