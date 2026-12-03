@@ -556,7 +556,9 @@ def load_actions(path):
     acts = {}
     for am in ET.parse(path).getroot().iter('actionmap'):
         for a in am.findall('action'):
-            kb = (a.get('keyboard') or '').strip()
+            # The Keyboard/Mouse slot: a key, or else a mouse default (mouse="mouse3", the wheel).
+            mo = (a.get('mouse') or '').strip()
+            kb = (a.get('keyboard') or '').strip() or (mo if mo not in ('0', '1') else '')
             acts.setdefault(a.get('name'), (am.get('name'), kb, a.get('activationMode', '')))
     return acts
 
@@ -612,9 +614,11 @@ def make_key(spec, acts, missing):
         missing.append(action)
         return None
     actionmap, kb, activation = acts[action]
-    keyboard = bool(kb) and not any(m in kb for m in ('mouse', 'mwheel', 'maxis'))
+    # A default the console can press: keys, or keys with a mouse button (Operator mode is the
+    # middle button). Only a slot the game leaves empty gets a key from our profile.
+    keyboard = bool(kb) and 'maxis' not in kb and ('mwheel' not in kb or kb in ('mwheel_up', 'mwheel_down'))
     key = {'label': label, 'action': action, 'actionmap': actionmap, 'defaultKey': kb if keyboard else None,
-           'activation': activation, 'press': press, 'needsKeyboardBind': not keyboard, 'icon': glyph}
+           'activation': activation, 'press': press, 'needsKeyboardBind': not kb, 'icon': glyph}
     if span > 1:
         key['span'] = span
     if action in TOGGLES:

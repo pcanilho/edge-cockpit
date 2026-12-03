@@ -93,7 +93,7 @@
  "Download and run the installer": "Descarga y ejecuta el instalador",
  "SmartScreen warns, as the app isn't code signed: <em>More info</em>, <em>Run anyway</em>.": "SmartScreen avisa, porque la aplicación no está firmada: <em>More info</em>, <em>Run anyway</em>.",
  "Pick the control profile": "Elige el perfil de control",
- "In game: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Pick <em>edge-cockpit</em>, tick <em>Keyboard</em> and <em>Mouse</em>. It only binds actions you left unbound. Pick it again after an update.": "En el juego: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Elige <em>edge-cockpit</em>, marca <em>Keyboard</em> y <em>Mouse</em>. Solo asigna las acciones que dejaste sin tecla. Vuelve a elegirlo después de una actualización.",
+ "In game: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Pick <em>edge-cockpit</em>, tick <em>Keyboard</em>. It only binds actions the game and you left unbound. Pick it again after an update.": "En el juego: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Elige <em>edge-cockpit</em>, marca <em>Keyboard</em>. Solo asigna las acciones que el juego y tú dejasteis sin tecla. Vuelve a elegirlo después de una actualización.",
  "Follow the welcome screen": "Sigue la pantalla de bienvenida",
  "Pick your screen and ship pages, turn telemetry on, pair a phone. <em>Skip</em> keeps every page.": "Elige tu pantalla y tus páginas de nave, activa la telemetría, empareja un móvil. <em>Saltar</em> mantiene todas las páginas.",
  "Launch Star Citizen": "Abre Star Citizen",

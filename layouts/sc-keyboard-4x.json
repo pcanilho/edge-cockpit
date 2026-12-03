@@ -1,5 +1,5 @@
 {
- "source": "Star Citizen 4.x defaultProfile.xml, via Boxxy-Binder AllBinds.xml",
+ "source": "Star Citizen 4.x defaultProfile.xml (keyboard and mouse), via Boxxy-Binder AllBinds.xml",
  "binds": [
   [
    "seat_general",
@@ -117,8 +117,20 @@
   ],
   [
    "spaceship_view",
+   "v_view_yaw_mouse",
+   "maxis_x",
+   ""
+  ],
+  [
+   "spaceship_view",
    "v_view_yaw_absolute",
    "hmd_yaw",
+   ""
+  ],
+  [
+   "spaceship_view",
+   "v_view_pitch_mouse",
+   "maxis_y",
    ""
   ],
   [
@@ -138,6 +150,18 @@
    "v_view_cycle_fwd",
    "f4",
    "tap"
+  ],
+  [
+   "spaceship_view",
+   "v_view_zoom_in",
+   "mwheel_up",
+   ""
+  ],
+  [
+   "spaceship_view",
+   "v_view_zoom_out",
+   "mwheel_down",
+   ""
   ],
   [
    "spaceship_view",
@@ -183,6 +207,12 @@
   ],
   [
    "spaceship_movement",
+   "v_pitch_mouse",
+   "maxis_y",
+   ""
+  ],
+  [
+   "spaceship_movement",
    "v_yaw_left",
    "left",
    ""
@@ -191,6 +221,12 @@
    "spaceship_movement",
    "v_yaw_right",
    "right",
+   ""
+  ],
+  [
+   "spaceship_movement",
+   "v_yaw_mouse",
+   "maxis_x",
    ""
   ],
   [
@@ -348,6 +384,12 @@
    "v_master_mode_cycle_long",
    "b",
    "delayed_press"
+  ],
+  [
+   "spaceship_movement",
+   "v_toggle_jump_request",
+   "mouse1",
+   "tap"
   ],
   [
    "spaceship_movement",
@@ -519,6 +561,24 @@
   ],
   [
    "spaceship_scanning",
+   "v_scanning_trigger_scan",
+   "mouse1",
+   "hold"
+  ],
+  [
+   "spaceship_scanning",
+   "v_inc_scan_focus_level",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "spaceship_scanning",
+   "v_dec_scan_focus_level",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "spaceship_scanning",
    "v_ui_prev_scan_tab",
    "left",
    "tap"
@@ -615,6 +675,24 @@
   ],
   [
    "spaceship_salvage",
+   "tractor_beam_vehicle_increase_distance",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "spaceship_salvage",
+   "tractor_beam_vehicle_decrease_distance",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "spaceship_salvage",
+   "v_salvage_toggle_fire_focused",
+   "mouse1",
+   "smart_toggle"
+  ],
+  [
+   "spaceship_salvage",
    "v_salvage_toggle_fire_left",
    "ralt+a",
    "smart_toggle"
@@ -663,6 +741,12 @@
   ],
   [
    "spaceship_salvage",
+   "v_salvage_cycle_modifiers_focused",
+   "mouse2",
+   ""
+  ],
+  [
+   "spaceship_salvage",
    "v_salvage_focus_all_heads",
    "lalt+s",
    ""
@@ -683,6 +767,18 @@
    "spaceship_salvage",
    "v_salvage_focus_fracture",
    "lalt+w",
+   ""
+  ],
+  [
+   "turret_movement",
+   "turret_pitch_mouse",
+   "maxis_y",
+   ""
+  ],
+  [
+   "turret_movement",
+   "turret_yaw_mouse",
+   "maxis_x",
    ""
   ],
   [
@@ -726,6 +822,12 @@
    "turret_recenter",
    "c",
    "hold_no_retrigger"
+  ],
+  [
+   "turret_advanced",
+   "turret_limiter_rel",
+   "lalt+maxis_z",
+   ""
   ],
   [
    "turret_advanced",
@@ -987,6 +1089,12 @@
   ],
   [
    "vehicle_mobiglas",
+   "ui_3d_display_select",
+   "mouse1",
+   "tap"
+  ],
+  [
+   "vehicle_mobiglas",
    "ui_3d_display_reorient",
    "r",
    "tap"
@@ -999,6 +1107,18 @@
   ],
   [
    "vehicle_mobiglas",
+   "ui_3d_display_center",
+   "mouse1",
+   "double_tap_nonblocking"
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_decenter",
+   "mouse2",
+   "double_tap_nonblocking"
+  ],
+  [
+   "vehicle_mobiglas",
    "ui_3d_display_zoom_out_button",
    "np_subtract",
    ""
@@ -1007,6 +1127,66 @@
    "vehicle_mobiglas",
    "ui_3d_display_zoom_in_button",
    "np_add",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_zoom_out_wheel",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_zoom_in_wheel",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_pan_toggle",
+   "mouse2",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_rotate_toggle",
+   "mouse1",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_zoom_toggle",
+   "mouse3",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_toggledPanX",
+   "maxis_x",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_toggledPanY",
+   "maxis_y",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_toggledYaw",
+   "maxis_x",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_toggledPitch",
+   "maxis_y",
+   ""
+  ],
+  [
+   "vehicle_mobiglas",
+   "ui_3d_display_toggledZoom",
+   "maxis_y",
    ""
   ],
   [
@@ -1064,6 +1244,12 @@
    "hold"
   ],
   [
+   "vehicle_mobiglas",
+   "ui_3d_display_pinSelect",
+   "mouse1",
+   "tap"
+  ],
+  [
    "player",
    "moveleft",
    "a",
@@ -1086,6 +1272,18 @@
    "moveback",
    "s",
    "hold"
+  ],
+  [
+   "player",
+   "rotateyaw",
+   "maxis_x",
+   ""
+  ],
+  [
+   "player",
+   "rotatepitch",
+   "maxis_y",
+   ""
   ],
   [
    "player",
@@ -1143,6 +1341,54 @@
   ],
   [
    "player",
+   "attack1",
+   "mouse1",
+   "all"
+  ],
+  [
+   "player",
+   "attackSecondary",
+   "mouse2",
+   "all"
+  ],
+  [
+   "player",
+   "melee_AttackLightLeft",
+   "mouse1",
+   "tap"
+  ],
+  [
+   "player",
+   "melee_AttackLightRight",
+   "mouse2",
+   "tap"
+  ],
+  [
+   "player",
+   "melee_AttackHeavyLeft",
+   "mouse1",
+   "delayed_press"
+  ],
+  [
+   "player",
+   "melee_AttackHeavyRight",
+   "mouse2",
+   "delayed_press"
+  ],
+  [
+   "player",
+   "melee_block",
+   "mouse1_2",
+   "hold"
+  ],
+  [
+   "player",
+   "melee_AttackSyringeStab",
+   "mouse2",
+   "tap"
+  ],
+  [
+   "player",
    "melee_dodgeLeft",
    "a",
    "double_tap_nonblocking"
@@ -1158,6 +1404,42 @@
    "melee_dodgeBack",
    "s",
    "double_tap_nonblocking"
+  ],
+  [
+   "player",
+   "weapon_melee",
+   "mouse3",
+   "delayed_press"
+  ],
+  [
+   "player",
+   "takedown_nonLethal",
+   "mouse3",
+   "delayed_press"
+  ],
+  [
+   "player",
+   "takedown_lethal",
+   "mouse3",
+   "tap"
+  ],
+  [
+   "player",
+   "throw_overhand",
+   "mouse1",
+   "hold"
+  ],
+  [
+   "player",
+   "throw_underhand",
+   "mouse2",
+   "hold"
+  ],
+  [
+   "player",
+   "zoom",
+   "mouse2",
+   "all"
   ],
   [
    "player",
@@ -1269,6 +1551,18 @@
   ],
   [
    "player",
+   "fixed_speed_increment",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "player",
+   "fixed_speed_decrement",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "player",
    "use",
    "e",
    ""
@@ -1305,6 +1599,18 @@
   ],
   [
    "player",
+   "selectitem",
+   "mouse1",
+   "press"
+  ],
+  [
+   "player",
+   "cancelselect",
+   "mouse2",
+   "press"
+  ],
+  [
+   "player",
    "thirdperson",
    "f4",
    "tap"
@@ -1331,6 +1637,18 @@
    "player",
    "pan_thirdperson_down",
    "down",
+   "press"
+  ],
+  [
+   "player",
+   "zoom_out",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "player",
+   "zoom_in",
+   "mwheel_up",
    "press"
   ],
   [
@@ -1371,6 +1689,54 @@
   ],
   [
    "player",
+   "ar_mode_scroll_action_up",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "player",
+   "ar_mode_scroll_action_down",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "player",
+   "shop_camera_zoom_in",
+   "mwheel_up",
+   ""
+  ],
+  [
+   "player",
+   "shop_camera_zoom_out",
+   "mwheel_down",
+   ""
+  ],
+  [
+   "player",
+   "shop_camera_mouseyaw",
+   "maxis_x",
+   ""
+  ],
+  [
+   "player",
+   "shop_camera_mousepitch",
+   "maxis_y",
+   ""
+  ],
+  [
+   "player",
+   "consume",
+   "mouse1",
+   "hold"
+  ],
+  [
+   "player",
+   "ui_3d_display_select",
+   "mouse1",
+   "tap"
+  ],
+  [
+   "player",
    "ui_3d_display_reorient",
    "r",
    "tap"
@@ -1383,6 +1749,18 @@
   ],
   [
    "player",
+   "ui_3d_display_center",
+   "mouse1",
+   "double_tap_nonblocking"
+  ],
+  [
+   "player",
+   "ui_3d_display_decenter",
+   "mouse2",
+   "double_tap_nonblocking"
+  ],
+  [
+   "player",
    "ui_3d_display_zoom_out_button",
    "np_subtract",
    ""
@@ -1391,6 +1769,66 @@
    "player",
    "ui_3d_display_zoom_in_button",
    "np_add",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_zoom_out_wheel",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "player",
+   "ui_3d_display_zoom_in_wheel",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "player",
+   "ui_3d_display_pan_toggle",
+   "mouse2",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_rotate_toggle",
+   "mouse1",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_zoom_toggle",
+   "mouse3",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_toggledPanX",
+   "maxis_x",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_toggledPanY",
+   "maxis_y",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_toggledYaw",
+   "maxis_x",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_toggledPitch",
+   "maxis_y",
+   ""
+  ],
+  [
+   "player",
+   "ui_3d_display_toggledZoom",
+   "maxis_y",
    ""
   ],
   [
@@ -1449,6 +1887,18 @@
   ],
   [
    "player",
+   "ui_3d_display_pinSelect",
+   "mouse1",
+   "tap"
+  ],
+  [
+   "player",
+   "port_modification_select",
+   "mouse1",
+   "press"
+  ],
+  [
+   "player",
    "v_starmap",
    "f2",
    "press"
@@ -1487,6 +1937,24 @@
    "player",
    "pc_conversation_option5",
    "5",
+   "all"
+  ],
+  [
+   "player",
+   "pc_conversation_option_up",
+   "mwheel_up",
+   "all"
+  ],
+  [
+   "player",
+   "pc_conversation_option_down",
+   "mwheel_down",
+   "all"
+  ],
+  [
+   "player",
+   "pc_conversation_option_select",
+   "mouse1",
    "all"
   ],
   [
@@ -1623,6 +2091,30 @@
   ],
   [
    "hacking",
+   "hacking_minigame_debug_mouse_x",
+   "maxis_x",
+   ""
+  ],
+  [
+   "hacking",
+   "hacking_minigame_debug_mouse_y",
+   "maxis_y",
+   ""
+  ],
+  [
+   "hacking",
+   "hacking_minigame_mouse_lmb",
+   "mouse1",
+   "hold"
+  ],
+  [
+   "hacking",
+   "hacking_minigame_mouse_rmb",
+   "mouse2",
+   "press"
+  ],
+  [
+   "hacking",
    "hacking_minigame_abort",
    "y",
    "press"
@@ -1632,6 +2124,24 @@
    "hacking_minigame_help_window_toggle",
    "h",
    "press"
+  ],
+  [
+   "hacking",
+   "hacking_minigame_camera_control",
+   "mouse3",
+   "hold"
+  ],
+  [
+   "hacking",
+   "hacking_minigame_camera_x",
+   "maxis_x",
+   ""
+  ],
+  [
+   "hacking",
+   "hacking_minigame_camera_y",
+   "maxis_y",
+   ""
   ],
   [
    "hacking",
@@ -1656,6 +2166,18 @@
    "hacking_minigame_movement_right",
    "d",
    "hold"
+  ],
+  [
+   "hacking",
+   "hacking_minigame_swap_rotate_cw",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "hacking",
+   "hacking_minigame_swap_rotate_ccw",
+   "mwheel_up",
+   "press"
   ],
   [
    "hacking",
@@ -1695,9 +2217,45 @@
   ],
   [
    "tractor_beam",
+   "tractor_beam_increase_distance",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "tractor_beam",
+   "tractor_beam_decrease_distance",
+   "mwheel_down",
+   "press"
+  ],
+  [
+   "tractor_beam",
    "tractor_beam_rotate",
    "r",
    "hold"
+  ],
+  [
+   "tractor_beam",
+   "tractor_beam_rotate_x",
+   "maxis_x",
+   ""
+  ],
+  [
+   "tractor_beam",
+   "tractor_beam_rotate_y",
+   "maxis_y",
+   ""
+  ],
+  [
+   "tractor_beam",
+   "tractor_beam_rotate_z_up",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "tractor_beam",
+   "tractor_beam_rotate_z_down",
+   "mwheel_down",
+   "press"
   ],
   [
    "tractor_beam",
@@ -1728,6 +2286,18 @@
    "incapacitatedRespawn",
    "backspace",
    "delayed_hold_long"
+  ],
+  [
+   "zero_gravity_eva",
+   "eva_view_yaw_mouse",
+   "maxis_x",
+   ""
+  ],
+  [
+   "zero_gravity_eva",
+   "eva_view_pitch_mouse",
+   "maxis_y",
+   ""
   ],
   [
    "zero_gravity_eva",
@@ -1830,6 +2400,30 @@
    "v_view_cycle_fwd",
    "f4",
    "tap"
+  ],
+  [
+   "vehicle_general",
+   "v_view_zoom_in",
+   "mwheel_up",
+   ""
+  ],
+  [
+   "vehicle_general",
+   "v_view_zoom_out",
+   "mwheel_down",
+   ""
+  ],
+  [
+   "vehicle_general",
+   "v_view_yaw_mouse",
+   "maxis_x",
+   ""
+  ],
+  [
+   "vehicle_general",
+   "v_view_pitch_mouse",
+   "maxis_y",
+   ""
   ],
   [
    "vehicle_general",
@@ -1965,9 +2559,51 @@
   ],
   [
    "spectator",
+   "spectate_next_target",
+   "mouse2",
+   "press"
+  ],
+  [
+   "spectator",
+   "spectate_prev_target",
+   "mouse1",
+   "press"
+  ],
+  [
+   "spectator",
    "spectate_toggle_lock_target",
    "1",
    "press"
+  ],
+  [
+   "spectator",
+   "spectate_zoom",
+   "maxis_z",
+   ""
+  ],
+  [
+   "spectator",
+   "spectate_zoom_in",
+   "mwheel_up",
+   ""
+  ],
+  [
+   "spectator",
+   "spectate_zoom_out",
+   "mwheel_down",
+   ""
+  ],
+  [
+   "spectator",
+   "spectate_rotateyaw_mouse",
+   "maxis_x",
+   ""
+  ],
+  [
+   "spectator",
+   "spectate_rotatepitch_mouse",
+   "maxis_y",
+   ""
   ],
   [
    "spectator",
@@ -2052,6 +2688,18 @@
    "spectate_roll_right",
    "e",
    "hold"
+  ],
+  [
+   "spectator",
+   "spectate_speed_increment",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "spectator",
+   "spectate_speed_decrement",
+   "mwheel_down",
+   "press"
   ],
   [
    "spectator",
@@ -2463,9 +3111,51 @@
   ],
   [
    "player_choice",
+   "pc_item_primary",
+   "mouse1",
+   ""
+  ],
+  [
+   "player_choice",
+   "pc_item_secondary",
+   "mouse2",
+   ""
+  ],
+  [
+   "player_choice",
    "pc_interaction_mode",
    "f",
    ""
+  ],
+  [
+   "player_choice",
+   "pc_interaction_select",
+   "mouse2",
+   ""
+  ],
+  [
+   "player_choice",
+   "pc_select",
+   "mouse1",
+   ""
+  ],
+  [
+   "player_choice",
+   "pc_focus",
+   "mouse3",
+   "tap"
+  ],
+  [
+   "player_choice",
+   "pc_zoom_in",
+   "mwheel_up",
+   "press"
+  ],
+  [
+   "player_choice",
+   "pc_zoom_out",
+   "mwheel_down",
+   "press"
   ],
   [
    "player_choice",
@@ -2499,8 +3189,20 @@
   ],
   [
    "player_choice",
+   "pc_camera_orbit",
+   "mouse2",
+   "hold"
+  ],
+  [
+   "player_choice",
    "pc_personal_back",
    "np_0",
+   "press"
+  ],
+  [
+   "player_choice",
+   "pc_ui_back",
+   "mouse2",
    "press"
   ],
   [
@@ -2562,6 +3264,18 @@
    "pc_qs_consumables",
    "4",
    "all"
+  ],
+  [
+   "flycam",
+   "flycam_rotateyaw_mouse",
+   "maxis_x",
+   ""
+  ],
+  [
+   "flycam",
+   "flycam_rotatepitch_mouse",
+   "maxis_y",
+   ""
   ],
   [
    "flycam",
@@ -2829,8 +3543,44 @@
   ],
   [
    "character_customizer",
+   "character_customizer_yaw",
+   "maxis_x",
+   ""
+  ],
+  [
+   "character_customizer",
+   "character_customizer_pitch",
+   "maxis_y",
+   ""
+  ],
+  [
+   "character_customizer",
+   "character_customizer_zoom_in",
+   "mwheel_up",
+   ""
+  ],
+  [
+   "character_customizer",
+   "character_customizer_zoom_out",
+   "mwheel_down",
+   ""
+  ],
+  [
+   "character_customizer",
    "character_customizer_select",
    "f",
+   ""
+  ],
+  [
+   "character_customizer",
+   "character_customizer_select",
+   "mouse1",
+   ""
+  ],
+  [
+   "character_customizer",
+   "character_customizer_enable_dna_edit",
+   "mouse1",
    ""
   ],
   [
@@ -2841,14 +3591,32 @@
   ],
   [
    "character_customizer",
+   "character_customizer_enable_mouse_rotation",
+   "mouse2",
+   "hold"
+  ],
+  [
+   "character_customizer",
    "character_customizer_library_scroll_up",
    "up",
    ""
   ],
   [
    "character_customizer",
+   "character_customizer_library_scroll_up",
+   "mwheel_up",
+   ""
+  ],
+  [
+   "character_customizer",
    "character_customizer_library_scroll_down",
    "down",
+   ""
+  ],
+  [
+   "character_customizer",
+   "character_customizer_library_scroll_down",
+   "mwheel_down",
    ""
   ],
   [
@@ -2997,6 +3765,18 @@
   ],
   [
    "RemoteRigidEntityController",
+   "remote_rotatePitch",
+   "maxis_x",
+   ""
+  ],
+  [
+   "RemoteRigidEntityController",
+   "remote_rotateYaw",
+   "maxis_y",
+   ""
+  ],
+  [
+   "RemoteRigidEntityController",
    "remote_switchControl",
    "v",
    "tap"
@@ -3005,6 +3785,18 @@
    "RemoteRigidEntityController",
    "remote_stopControl",
    "y",
+   "tap"
+  ],
+  [
+   "RemoteRigidEntityController",
+   "remote_action1",
+   "mouse1",
+   "tap"
+  ],
+  [
+   "RemoteRigidEntityController",
+   "remote_action2",
+   "mouse2",
    "tap"
   ],
   [
