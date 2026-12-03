@@ -24,10 +24,16 @@ export const CUSTOM = new Map();
 export const moduleOf = id => (CUSTOM.has(id) ? CUSTOM.get(id).module || 'systems' : null) || MODULE[id] || (id.startsWith('light-fighter') || id.startsWith('heavy-fighter') ? 'fighter' : id.startsWith('multi-crew') ? 'crew' : null);
 /** Pages a swipe on the role module steps through. */
 export const SWIPE = ['light-fighter', 'heavy-fighter', 'multi-crew', 'mining', 'salvage', 'cargo', 'medical', 'ground', 'flight', 'mfd'];
+/** Curated ship pages taken out of the swipe (Settings › General › Ship pages, or the welcome screen), set by the app. */
+export const HIDDEN = new Set();
+/** The curated ship pages still in the swipe; with none of them and no pages of yours, Flight stays. */
+const shownSwipe = () => { const l = SWIPE.filter(s => !HIDDEN.has(s)); return l.length || CUSTOM.size ? l : ['flight']; };
 /** The swipe with your pages after the curated ones. */
-export const swipeList = () => [...SWIPE, ...CUSTOM.keys()];
+export const swipeList = () => [...shownSwipe(), ...CUSTOM.keys()];
 /** Where a page sits in the swipe: your pages by id, curated ones by their base. */
-export const swipeIndex = id => (CUSTOM.has(id) ? SWIPE.length + [...CUSTOM.keys()].indexOf(id) : SWIPE.findIndex(s => id.startsWith(s)));
+export const swipeIndex = id => { const l = shownSwipe(); return CUSTOM.has(id) ? l.length + [...CUSTOM.keys()].indexOf(id) : l.findIndex(s => id.startsWith(s)); };
+/** The swipe base of a curated ship page ('heavy-fighter--no-emp' is 'heavy-fighter'), or null. */
+export const swipeBase = id => SWIPE.find(s => id.startsWith(s)) || null;
 
 const tag = (el, cls) => { el.classList.add(cls); return el; };
 const add = (p, ...els) => { for (const e of els.flat()) if (e) p.appendChild(e); return p; };

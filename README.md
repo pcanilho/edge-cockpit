@@ -19,8 +19,10 @@ Unofficial fan project, not affiliated with Cloud Imperium Games.
 
 ## Install
 
+Get it from the [Microsoft Store](https://apps.microsoft.com/detail/9N40T11TSHC1) (updates itself), or:
+
 1. Run `Edge-Cockpit-<version>-setup.exe` from the [latest release](../../releases/latest). SmartScreen warns because the exe isn't code signed: **More info** > **Run anyway**. [How to verify a download](SECURITY.md#verifying-a-download).
-2. In game: **Options > Keybindings > Advanced Controls Customization > Control Profiles**, pick **edge-cockpit**, tick **Keyboard** and **Mouse**. It only adds keys for actions you have not bound, and keeps your mouse buttons (quantum engage on the left button included). Pick it again after an update that adds keys. On first start a setup check shows what's ready, with a **Test a key** button.
+2. In game: **Options > Keybindings > Advanced Controls Customization > Control Profiles**, pick **edge-cockpit**, tick **Keyboard**. It only adds keys for actions the game and you left unbound; it never replaces a bind, so defaults on mouse buttons and the wheel (Operator mode, Laser type, Quantum, Consume, tractor beam distance) stay and the console presses them. Pick it again after an update that adds keys. On first start a welcome screen picks your screen and ship pages, turns telemetry on and shows how to pair a phone; then a setup check shows what's ready, with a **Test a key** button.
 
 It starts with Windows, wakes when Star Citizen starts and goes dark when you quit. Updates are offered only while you're not playing.
 
@@ -43,6 +45,7 @@ It starts with Windows, wakes when Star Citizen starts and goes dark when you qu
 | ![Log](docs/panel-log.png) | ![Verse](docs/panel-world.png) |
 | ![Page editor](docs/panel-editor.png) | ![Telemetry pages](docs/panel-gauges.png) |
 | ![System chart](docs/panel-chart.png) | ![Decode signature](docs/panel-signature.png) |
+| ![Welcome screen](docs/panel-welcome.png) | ![Settings](docs/panel-settings.png) |
 
 | Control | How it works |
 | --- | --- |
