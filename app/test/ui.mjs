@@ -66,7 +66,7 @@ if (shots) await mkdir(shots, { recursive: true });
 async function checkLabels(where, sheet = false, pg = page) {
   const found = await pg.evaluate(sheet => {
     const out = [];
-    const FRAMES = '.su-row, .su-foot, .su-card, .cap, .placard, .screen, .rbtn, .qbtn, .corner, .chip, .under, .cover, .chan, .softkeys .well, .opt, .act, .plate, .updates, .tab, .tabs, .pane, .wd-card, .pick, .pick-search, .pick-grid';
+    const FRAMES = '.wc-tile, .wc-extra, .wc-sw, .wc-disps button, .wc-row, .wc-chip, .wc-panel, .wc-dev, .wc-tip, .wc-foot button, .wc-card, .su-row, .su-foot, .su-card, .cap, .placard, .screen, .rbtn, .qbtn, .corner, .chip, .under, .cover, .chan, .softkeys .well, .opt, .act, .plate, .updates, .tab, .tabs, .pane, .wd-card, .pick, .pick-search, .pick-grid';
     const inside = (r, f, m = -1) => r.left >= f.left + m && r.right <= f.right - m && r.top >= f.top + m && r.bottom <= f.bottom - m;
     const visible = el => { for (let e = el; e && e !== document.body; e = e.parentElement) { const s = getComputedStyle(e); if (s.display === 'none' || s.visibility === 'hidden' || e.hidden) return false; } return true; };
     const walker = document.createTreeWalker(document.getElementById('stage'), NodeFilter.SHOW_TEXT);
@@ -479,18 +479,18 @@ if (health.missing.length) problems.push(`keys with no default keyboard bind: ${
 if (health.shared.length) problems.push(`default binds that collide: ${health.shared.join('; ')}`);
 report.push(`keybind check: ${health.total} keys, ${health.missing.length} missing, ${health.shared.length} shared`);
 
-// Our key takes quantum engage's Keyboard/Mouse slot (default: left mouse button), so the profile
-// puts the button on the mouse; binds loaded without it say quantum lost its button.
+// The profile never takes a default's Keyboard/Mouse slot: quantum engage keeps the left button and
+// the console clicks it. Binds from an older profile, which put RCtrl F6 there, say the button is lost.
 if (health.mouse.length) problems.push(`default binds report lost mouse buttons: ${health.mouse.join(', ')}`);
 // The game fires right Shift's own action (Lock rotation) mid-chord, so no console key may use it.
 if (health.held.length) problems.push(`console binds use a modifier the game binds on its own: ${health.held.join(', ')}`);
 const doors = `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_general"><action name="v_open_all_doors"><rebind input="kb1_rctrl+rshift+f4"/></action></actionmap></ActionProfiles></ActionMaps>`;
 const oldDoors = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, doors);
 if (!oldDoors.held.some(m => m.includes(`RShift F4, ${T('health.heldKey', { key: '', bind: '', also: T('health.lone.rshift') }).split(', ').pop().replace(')', '')}`))) problems.push(`a right Shift chord is not reported: ${oldDoors.held.join(', ')}`);
-const qdrive = mo => `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_rctrl+f6"/>${mo}</action></actionmap></ActionProfiles></ActionMaps>`;
-for (const [mo, lost] of [['', true], ['<rebind input="mo1_mouse1"/>', false]]) {
-  const h = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, qdrive(mo));
-  if (lost !== h.mouse.some(m => m.startsWith(`Quantum (${T('health.mouse1')})`))) problems.push(`quantum's left mouse button ${lost ? 'not reported lost' : 'reported lost'} with ${mo || 'no mouse bind'}: ${h.mouse.join(', ')}`);
+const qdrive = kb => `<ActionMaps><ActionProfiles profileName="default"><actionmap name="spaceship_quantum"><action name="v_toggle_qdrive_engagement"><rebind input="kb1_${kb}"/></action></actionmap></ActionProfiles></ActionMaps>`;
+for (const [kb, lost] of [['rctrl+f6', true], ['mouse1', false], ['rctrl+f7', false]]) {
+  const h = await page.evaluate(async xml => { window.xfdTestBinds = xml; await window.xfd.reloadBinds(); return window.xfd.bindHealth(); }, qdrive(kb));
+  if (lost !== h.mouse.some(m => m.startsWith(`Quantum (${T('health.mouse1')})`))) problems.push(`quantum's left mouse button ${lost ? 'not reported lost' : 'reported lost'} with ${kb}: ${h.mouse.join(', ')}`);
 }
 await page.evaluate(async () => { window.xfdTestBinds = null; await window.xfd.reloadBinds(); });
 
@@ -632,6 +632,65 @@ if (!(await page.evaluate(() => document.getElementById('legend').hidden))) prob
 await page.click('#help');
 if (await page.evaluate(() => document.getElementById('legend').hidden)) problems.push('the ? does not open the controls legend');
 await page.click('#lgd-done');
+
+// The welcome screen: three steps, nothing cut off, nothing changed by Skip, ship pages left out by Done.
+{
+  await page.evaluate(() => { window.xfdTestPhones = { enabled: false, url: 'http://192.168.1.20:47823', code: '482913', qr: '<svg viewBox="0 0 1 1"></svg>', moved: [], list: [] }; window.xfd.welcome(); });
+  await page.waitForSelector('.wc-card');
+  const step = () => page.evaluate(() => document.querySelector('.wc-head small')?.textContent);
+  const shipPages = () => page.evaluate(() => JSON.parse(localStorage.getItem('xfd-shipPages') || 'null'));
+  await checkLabels('welcome: screen');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-screen.png') });
+  await page.click('[data-kind=monitor]');
+  const disps = await page.evaluate(() => document.querySelectorAll('.wc-disps button').length);
+  if (disps !== await page.evaluate(() => window.xfdTestDisplays.list.length)) problems.push(`welcome: another monitor lists ${disps} screens`);
+  await checkLabels('welcome: another monitor');
+  await page.click('[data-a=skip]');
+  if (await page.evaluate(() => !!document.querySelector('.wc')) || await shipPages() !== null) problems.push('welcome: Skip does not close it, or changes something');
+  await page.evaluate(() => window.xfd.welcome());
+  await page.waitForSelector('.wc-card');
+  await page.click('[data-a=extra]');
+  await page.click('[data-a=next]');
+  if (await step() !== T('welcome.eyebrow', { n: 2, total: 4 })) problems.push('welcome: Next does not go to the pages');
+  await page.click('[data-mode=blank]');
+  await checkLabels('welcome: blank page');
+  await page.click('[data-page=cargo]');
+  await page.click('[data-page=medical]');
+  if (await page.evaluate(() => document.querySelectorAll('.wc-chip.on').length) !== 2) problems.push('welcome: tapping pages after a blank start does not pick them');
+  await page.click('[data-mode=every]');
+  await page.click('[data-page=cargo]');
+  await checkLabels('welcome: pages');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-pages.png') });
+  await page.click('[data-a=next]');
+  // Telemetry: one tap turns it on, and the step says so.
+  await page.evaluate(() => { window.xfdTestTelemetrySetup = { env: false, channels: [] }; });
+  await checkLabels('welcome: telemetry off');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-telemetry.png') });
+  await page.click('[data-a=tele]');
+  await page.waitForSelector('.wc-on');
+  if (![T('welcome.teleWaiting'), T('link.noAnswer', { port: 2942 })].includes(await page.evaluate(() => document.querySelector('.wc-link b').textContent))) problems.push('welcome: turning telemetry on does not show it waiting for the game');
+  await checkLabels('welcome: telemetry on');
+  await page.click('[data-a=next]');
+  await page.waitForSelector('.wc-qr svg');
+  await checkLabels('welcome: make it yours');
+  if (shots) await page.screenshot({ path: join(shots, 'welcome-yours.png') });
+  if (!(await page.evaluate(() => window.xfdTestPhones.enabled))) problems.push('welcome: Add one does not turn Devices on');
+  await page.click('[data-a=next]');
+  const left = await shipPages();
+  if (await page.evaluate(() => !!document.querySelector('.wc')) || left?.length !== 9 || left.includes('cargo')) problems.push(`welcome: Done left the wrong ship pages: ${JSON.stringify(left)}`);
+  const swipe = await page.evaluate(() => document.querySelectorAll('#shippages-seg button.cur').length);
+  if (swipe !== 9) problems.push(`Settings › Screen › Ship pages shows ${swipe} in, not 9`);
+  // Back to every page, from the welcome screen again.
+  await page.evaluate(() => window.xfd.welcome());
+  await page.waitForSelector('.wc-card');
+  await page.click('[data-a=next]');
+  await page.click('[data-mode=every]');
+  await page.click('[data-a=next]');
+  await page.click('[data-a=next]');
+  await page.click('[data-a=next]');
+  if ((await shipPages())?.length !== 10) problems.push('welcome: Every page does not bring the ship pages back');
+  await page.evaluate(() => { window.xfdTestPhones.enabled = false; });
+}
 
 // Patch watch: a session loaded long ago with no character or server line shows the chip.
 await page.evaluate(() => { window.xfd.feed(['<2020-01-01T10:00:00.000Z> <Context Establisher Done>'], false); window.xfd.feed(['nothing the console reads']); });

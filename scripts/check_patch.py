@@ -29,7 +29,8 @@ def combo(s):
 
 
 def is_keyboard(kb):
-    return bool(kb) and not any(m in kb for m in ('mouse', 'mwheel', 'maxis'))
+    """Something sits in the Keyboard/Mouse slot by default (a key or a mouse button), so our profile must leave it alone."""
+    return bool(kb)
 
 
 def load_profile(path):
@@ -37,7 +38,9 @@ def load_profile(path):
     acts, used = {}, {}
     for am in ET.parse(path).getroot().iter('actionmap'):
         for a in am.findall('action'):
-            kb = (a.get('keyboard') or '').strip()
+            # The Keyboard/Mouse slot: a key, or else a mouse default (mouse="mouse3", the wheel).
+            mo = (a.get('mouse') or '').strip()
+            kb = (a.get('keyboard') or '').strip() or (mo if mo not in ('0', '1') else '')
             acts.setdefault(a.get('name'), (am.get('name'), kb, a.get('activationMode', '')))
             if kb:
                 used.setdefault(combo(kb), []).append(a.get('name'))

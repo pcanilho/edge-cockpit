@@ -13,7 +13,7 @@ use windows::Win32::Foundation::{CloseHandle, HWND};
 use windows::Win32::UI::Accessibility::{SetWinEventHook, HWINEVENTHOOK};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY,
-    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_WHEEL, MOUSEINPUT, VIRTUAL_KEY,
+    KEYEVENTF_KEYUP, KEYEVENTF_SCANCODE, MOUSEEVENTF_WHEEL, MOUSEINPUT, MOUSE_EVENT_FLAGS, VIRTUAL_KEY,
 };
 use windows::Win32::Foundation::{LPARAM, LRESULT, WPARAM};
 use windows::Win32::Graphics::Dwm::{
@@ -617,6 +617,9 @@ pub fn restore_game_focus() {
 }
 
 fn event(k: Key, up: bool) -> INPUT {
+    if k.button != 0 {
+        return button(k.button, up);
+    }
     let mut flags = KEYEVENTF_SCANCODE;
     if k.extended {
         flags |= KEYEVENTF_EXTENDEDKEY;
@@ -630,6 +633,29 @@ fn event(k: Key, up: bool) -> INPUT {
             ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0), wScan: k.scan, dwFlags: KEYBD_EVENT_FLAGS(flags.0), time: 0, dwExtraInfo: 0 },
         },
     }
+}
+
+/// A mouse button going down or up, where the pointer is. The game reads it as raw input,
+/// like the wheel.
+fn button(n: u8, up: bool) -> INPUT {
+    let mouse = |flags: u32, data: i32| INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dx: 0, dy: 0, mouseData: data as _, dwFlags: MOUSE_EVENT_FLAGS(flags), time: 0, dwExtraInfo: 0 } },
+    };
+    // The wheel turns one notch going down; going up is a move by nothing (MOUSEEVENTF_MOVE 0x1).
+    if n == crate::keys::WHEEL_UP || n == crate::keys::WHEEL_DOWN {
+        let notch = if n == crate::keys::WHEEL_UP { 120 } else { -120 };
+        return if up { mouse(0x0001, 0) } else { mouse(MOUSEEVENTF_WHEEL.0, notch) };
+    }
+    // LEFTDOWN 0x2, RIGHTDOWN 0x8, MIDDLEDOWN 0x20, XDOWN 0x80; each UP is the next bit.
+    let (down, data) = match n {
+        1 => (0x0002, 0),
+        2 => (0x0008, 0),
+        3 => (0x0020, 0),
+        4 => (0x0080, 1),
+        _ => (0x0080, 2),
+    };
+    mouse(if up { down << 1 } else { down }, data)
 }
 
 /// Sends key downs (in order) or key ups (in reverse). Fails when Windows blocks the
