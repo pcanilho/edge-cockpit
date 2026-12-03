@@ -22,6 +22,8 @@ from pathlib import Path
 import i18n
 
 REPO = "https://github.com/pcanilho/edge-cockpit"
+# Microsoft Store product ID (Partner Center > Product identity > Store ID). Empty hides the Store badge.
+STORE_ID = "9N40T11TSHC1"
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 FONTS = {"chakra-petch": [600, 700], "inter": [400, 500, 600], "jetbrains-mono": [500]}
@@ -108,6 +110,11 @@ REDIRECT, SHOW_404 = REDIRECT % FOLDERS, SHOW_404 % FOLDERS
 def localize(name, lang, t, fields, tags):
     """One page of the site in one language, placeholders filled, links pointing back to the root."""
     page = i18n.translate((SITE / name).read_text(encoding="utf-8"), t)
+    # The Store badge shows once the app is listed.
+    if STORE_ID:
+        page = re.sub(r"<!--store-->|<!--/store-->", "", page)
+    else:
+        page = re.sub(r"<!--store-->.*?<!--/store-->", "", page, flags=re.S)
     root = "../" if i18n.LANGS[lang][1] else ""
     base = fields["BASE_URL"]
     f = dict(fields)
@@ -171,6 +178,7 @@ def main():
     fields = release_fields(args.release)
     # Pages reports http:// until HTTPS is enforced; the site is served over HTTPS.
     fields["BASE_URL"] = re.sub(r"^http://", "https://", args.base_url.rstrip("/") + "/")
+    fields["STORE_URL"] = f"https://apps.microsoft.com/detail/{STORE_ID}"
     fields["STAMP"] = str(int(time.time()))
     tags = {}
     # Images are cached for hours: a hash of each one in its URL makes a retaken screenshot show at once.
@@ -202,6 +210,7 @@ def main():
     for name in IMAGES:
         shutil.copy(ROOT / "docs" / f"{name}.png", out / "img" / f"{name}.png")
     shutil.copy(ROOT / "docs" / "logo.svg", out / "img" / "logo.svg")
+    shutil.copy(ROOT / "docs" / "ms-store-badge.svg", out / "img" / "ms-store-badge.svg")
     icons = ROOT / "app" / "src-tauri" / "icons"
     shutil.copy(icons / "32x32.png", out / "img" / "favicon-32.png")
     shutil.copy(icons / "128x128@2x.png", out / "img" / "apple-touch-icon.png")

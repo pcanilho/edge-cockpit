@@ -11,6 +11,8 @@ The package is unsigned: the Store signs MSIX packages itself, so no certificate
 3. Run the App workflow, download `edge-cockpit-msix` and upload the `.msix` to a new submission (product type MSIX).
 4. Justify the restricted capabilities: `runFullTrust` (desktop app: sends keys to the game, reads Game.log) and `unvirtualizedResources` (writes `GRPC_CLIENT_SERVER_ENABLED` to the user environment so the game turns on its telemetry API).
 
+`STORE_ID` in `site/build.py` shows the Store badge on the site; empty hides it.
+
 Listing rules: no "Star Citizen" in the title or search terms, no ship art in screenshots, privacy policy URL `https://edge-cockpit.com/privacy.html`, and a note that this is an unofficial fan app.
 
 ## What differs in the Store copy
