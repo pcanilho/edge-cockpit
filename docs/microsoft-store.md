@@ -17,7 +17,7 @@ Listing rules: no "Star Citizen" in the title or search terms, no ship art in sc
 
 ## Updates
 
-A release run also sends its MSIX to the Store as a new submission (job `store`), which goes live once it passes certification. The listing stays as it is in Partner Center. The job is skipped until these repository secrets are set.
+A release run also sends its MSIX to the Store as a new submission (`store.yml`), which goes live once it passes certification. The listing stays as it is in Partner Center. The job is skipped until these repository secrets are set. To send a release again, run the **Store** workflow with the App run's ID and version.
 
 Everything is done in Partner Center, signed in as the account owner:
 
