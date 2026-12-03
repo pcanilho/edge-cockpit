@@ -26,10 +26,11 @@ for (const [name, weights] of Object.entries(fonts))
 // WebAssembly decoder: WebView2 and every phone browser run it, so the 512 KB asm.js fallback stays out.
 mkdirSync(join(out, 'three', 'draco'), { recursive: true });
 const three = join(app, 'node_modules/three');
-cpSync(join(three, 'build/three.module.min.js'), join(out, 'three', 'three.module.js'));
-for (const f of ['loaders/GLTFLoader.js', 'loaders/DRACOLoader.js', 'utils/BufferGeometryUtils.js'])
+// Since r171 the module build is two files (three.module.js imports three.core.js) and has no minified copy.
+for (const f of ['three.module.js', 'three.core.js']) cpSync(join(three, 'build', f), join(out, 'three', f));
+for (const f of ['loaders/GLTFLoader.js', 'loaders/DRACOLoader.js', 'utils/BufferGeometryUtils.js', 'utils/SkeletonUtils.js'])
   writeFileSync(join(out, 'three', f.split('/')[1]), readFileSync(join(three, 'examples/jsm', f), 'utf8')
-    .replace(/from 'three'/g, "from './three.module.js'").replace("'../utils/BufferGeometryUtils.js'", "'./BufferGeometryUtils.js'"));
+    .replace(/from 'three'/g, "from './three.module.js'").replace(/'\.\.\/utils\/(\w+\.js)'/g, "'./$1'"));
 for (const f of ['draco_decoder.wasm', 'draco_wasm_wrapper.js'])
   cpSync(join(three, 'examples/jsm/libs/draco/gltf', f), join(out, 'three', 'draco', f));
 cpSync(join(three, 'LICENSE'), join(out, 'three', 'LICENSE'));

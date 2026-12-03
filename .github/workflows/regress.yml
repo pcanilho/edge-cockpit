@@ -39,7 +39,13 @@ jobs:
       - name: Build both UIs
         run: |
           node app/scripts/sync.mjs
-          ln -s "$PWD/app/node_modules" base/app/node_modules
+          # The base shares this PR's packages unless the PR changes them: a dependency bump can
+          # move files the base's sync script copies.
+          if cmp -s app/package-lock.json base/app/package-lock.json; then
+            ln -s "$PWD/app/node_modules" base/app/node_modules
+          else
+            (cd base/app && npm ci)
+          fi
           node base/app/scripts/sync.mjs
       - name: Curated pages and phone views look the same as on the base
         working-directory: app
