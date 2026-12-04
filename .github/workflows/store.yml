@@ -89,5 +89,15 @@ jobs:
               $h = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes((Get-Item "env:$n").Value)))
               Write-Output "$n sha256 $($h.Substring(0, 12).ToLower()), length $((Get-Item "env:$n").Value.Length)"
             }
+            # Microsoft's own answer, which msstore doesn't print: the token's claims and the API's error body.
+            $tok = (Invoke-RestMethod -Method Post "https://login.microsoftonline.com/$env:TENANT/oauth2/token" -Body @{
+              grant_type = 'client_credentials'; client_id = $env:CLIENT; client_secret = $env:SECRET; resource = 'https://manage.devcenter.microsoft.com' }).access_token
+            $p = $tok.Split('.')[1].Replace('-', '+').Replace('_', '/'); $p += '=' * ((4 - $p.Length % 4) % 4)
+            $c = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($p)) | ConvertFrom-Json
+            Write-Output "token: aud $($c.aud), roles [$($c.roles -join ', ')], idtyp $($c.idtyp), tenant matches secret $($c.tid -eq $env:TENANT), app matches secret $($c.appid -eq $env:CLIENT)"
+            foreach ($u in 'applications', "applications/$env:APP") {
+              $r = Invoke-WebRequest "https://manage.devcenter.microsoft.com/v1.0/my/$u" -Headers @{ Authorization = "Bearer $tok" } -SkipHttpErrorCheck
+              Write-Output "GET my/$u -> $($r.StatusCode) $($r.Content)"
+            }
             throw 'msstore publish failed'
           }
