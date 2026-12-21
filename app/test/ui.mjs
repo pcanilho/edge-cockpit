@@ -7,6 +7,7 @@
 //   node test/ui.mjs [--shots dir]
 import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
+import { readFileSync } from 'node:fs';
 import { extname, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
@@ -54,7 +55,15 @@ await page.addInitScript(() => {
   window.requestAnimationFrame = cb => { window.__raf++; return raf(cb); };
 });
 // Past sessions on the Log page: the fixture log as a backup.
-const pastLines = (await readFile(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'game-4.10.filtered.log'), 'utf8')).split('\n');
+// The backup's stamps move forward by whole days so its last line was yesterday: the People and
+// History ranges count back from today, and a fixed date falls out of them as the calendar moves.
+const pastLines = (() => {
+  const lines = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'game-4.10.filtered.log'), 'utf8').split('\n');
+  const STAMP = /^<(\d{4}-\d\d-\d\dT[^>]+Z)>/;
+  const last = Math.max(...lines.map(l => Date.parse(l.match(STAMP)?.[1])).filter(Number.isFinite));
+  const shift = Math.floor((Date.now() - last) / 86_400_000 - 1) * 86_400_000;
+  return lines.map(l => l.replace(STAMP, (_, iso) => `<${new Date(Date.parse(iso) + shift).toISOString()}>`));
+})();
 await page.addInitScript(lines => { window.xfdTestPastLogs = [{ name: 'Game Build 1.log', lines }]; }, pastLines);
 // No network in the test: ship outlines fall back to the role badge.
 await page.route(/fleetyards|fltyrd/, r => r.abort());
