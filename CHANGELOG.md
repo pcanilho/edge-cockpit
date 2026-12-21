@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.14.3
+
+- **Security fixes in the libraries.** serde_json 1.0.157 fixes three advisories (RUSTSEC-2026-0649, 0650 and 0659), with Tauri CLI 2.13.0 and other updated libraries. Nothing changes on screen.
+
 ## 0.14.2
 
 - **3D views on three.js 0.187.** The system chart and the 3D Ship page use the current three.js. They look the same.
