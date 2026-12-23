@@ -1667,7 +1667,13 @@ function setDark(dark) {
   document.body.classList.toggle('is-dark', dark);
   if (dark) { openSheet(false); bridge.releaseKeys(); }
 }
-bridge.onScreen?.(setDark);
+// A start with Windows turns the screen off before this page listens, so it asks once it does.
+// An event that came in meanwhile is newer than the answer.
+let screenHeard = false;
+bridge.onScreen(dark => { screenHeard = true; setDark(dark); })
+  ?.then(() => (onPhone ? false : bridge.screenDark()))
+  .then(dark => { if (dark && !screenHeard) setDark(true); })
+  .catch(() => {});
 $('dark').addEventListener('pointerdown', () => bridge.wakeScreen());
 
 // ---------- updates ----------
@@ -2168,7 +2174,7 @@ function historyTable(v, now) {
     case 'contracts': {
       const g = v.group || 'title', c = history.contracts(list, g);
       const unnamed = tr(`hist.unnamed.${g}`);
-      return { head: [[GROUP_TEXT[g], '', '44%'], [H.taken, 'r', '10%'], [H.completed, 'r', '13%'], [H.failed, 'r', '10%'], [H.withdrawn, 'r', '13%'], [H.last, 'r', '']],
+      return { head: [[GROUP_TEXT[g], '', '40%'], [H.taken, 'r', '10%'], [H.completed, 'r', '13%'], [H.failed, 'r', '10%'], [H.withdrawn, 'r', '13%'], [H.last, 'r', '']],
         rows: c.map(r => [esc(r.title ?? unnamed), r.taken, r.complete, r.failed, r.withdrawn, esc(dayOnly(r.last))]),
         foot: tr(g === 'title' ? 'hist.foot.contracts' : 'hist.foot.contractsBy', { when, taken: trn('hist.n.contracts', c.reduce((n, r) => n + r.taken, 0)), done: c.reduce((n, r) => n + r.complete, 0) }),
         empty: tr('hist.empty.contracts') };
