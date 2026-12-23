@@ -946,6 +946,44 @@ for (const kind of ['edge', 'phone']) {
   if (muted) problems.push(`sound ${kind}: ${muted} tones with Mute all on`);
   await ctx.close();
 }
+// Screen off. A start with Windows turns the screen off before the page listens: the page asks
+// once it does. An event heard before the answer wins over it. The app's side is a stand-in here.
+for (const [name, atLoad, event, want] of [['off before the page loads', true, null, true], ['woken before the answer', true, false, false], ['lit', false, null, false]]) {
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push(`screen ${name}: ${e.message}`));
+  await pg.route(/fleetyards|fltyrd/, r => r.abort());
+  await pg.addInitScript(([atLoad, event]) => {
+    const on = {}, calls = window.__calls = [];
+    window.__emit = (n, payload) => (on[n] || []).forEach(f => f({ payload }));
+    const answers = {
+      get_prefs: { autostart: true, screen_off: true, backlight: null, version: '0.0.0' },
+      game_info: { channel: null, elevated: false, focused: false, running: false, log: false, game_elevated: null },
+      displays: { list: [], picked: null, current: null, touch_ok: true },
+      telemetry_setup: { env: false, channels: [] }, past_logs: [], page_files: [],
+    };
+    localStorage.setItem('xfd-setup-done', 'true'); localStorage.setItem('xfd-welcome', 'false');
+    window.__TAURI__ = {
+      core: { invoke: async cmd => {
+        calls.push(cmd);
+        if (cmd === 'screen_dark') { if (event !== null) window.__emit('screen', event); return atLoad; }
+        return answers[cmd] ?? null;
+      } },
+      event: { listen: async (n, f) => { (on[n] ||= []).push(f); return () => {}; } },
+    };
+  }, [atLoad, event]);
+  await pg.goto(base);
+  await pg.waitForSelector('body[data-ready]');
+  const dark = () => pg.evaluate(() => !document.getElementById('dark').hidden && getComputedStyle(document.getElementById('stage')).visibility === 'hidden');
+  if (await dark() !== want) problems.push(`screen ${name}: the console is ${want ? 'lit' : 'dark'}`);
+  if (want) {
+    await pg.mouse.click(1280, 360);
+    if (!await pg.evaluate(() => window.__calls.includes('wake_screen'))) problems.push(`screen ${name}: a touch doesn't wake it`);
+    await pg.evaluate(() => window.__emit('screen', false));
+    if (await dark()) problems.push(`screen ${name}: still dark after waking`);
+  }
+  await ctx.close();
+}
 // Another computer or a tablet across: the whole console, not one plate at a time.
 for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   const ctx = await browser.newContext({ viewport: { width: W, height: H } });

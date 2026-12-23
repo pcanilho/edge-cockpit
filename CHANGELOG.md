@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Screen off works after a start with Windows.** The app turned the screen off before the console had loaded, so the console stayed lit, and Screen off now did nothing until a restart. The console now asks for the screen's state once it loads, and Screen off now always applies.
+
 ## 0.14.3
 
 - **Security fixes in the libraries.** serde_json 1.0.157 fixes three advisories (RUSTSEC-2026-0649, 0650 and 0659), with Tauri CLI 2.13.0 and other updated libraries. Nothing changes on screen.
