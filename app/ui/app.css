@@ -1522,6 +1522,22 @@ svg.gx { display: block; overflow: visible; }
 .custom-screen.gauged > .cs-v > svg.gx { width: 100%; height: 100%; }
 .tl-lamps.fill { margin: 4px 12px 0; height: calc(100% - 14px); }
 .tl-lamps.fill b { height: auto; }
+/* Combat: the gun group in use, and the G load. */
+.tl-gg { position: relative; z-index: 1; height: 100%; padding: 26px 30px; display: flex; flex-direction: column; }
+.tl-gg i { display: block; font: 700 13px/1.2 var(--hud); letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }
+.tl-gg .grp { display: flex; gap: 12px; margin: 12px 0 22px; }
+.tl-gg .grp b { flex: 1; height: 84px; border-radius: 8px; display: flex; align-items: center; justify-content: center; background: #071119; box-shadow: inset 0 0 0 2px #ffffff14; font: 700 36px/1 var(--hud); color: var(--dim); }
+.tl-gg .grp b.now { color: var(--cyan); background: #0b3d4c; box-shadow: inset 0 0 0 2px var(--cyan); }
+.tl-gg ul { flex: 1; min-height: 0; list-style: none; margin: 12px 0 16px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tl-gg li { flex: 0 1 50px; min-height: 0; border-radius: 6px; padding: 0 16px; display: flex; align-items: center; gap: 14px; background: #071119; box-shadow: inset 0 0 0 1px #ffffff14; font: 600 18px/1.1 var(--body); color: var(--ink); }
+.tl-gg li i { flex: none; width: 14px; height: 14px; border-radius: 50%; background: var(--hold); } .tl-gg li.on i { background: var(--ok); }
+.tl-gg li span { flex: 1; } .tl-gg li em { font: 700 13px/1 var(--hud); letter-spacing: .14em; text-transform: uppercase; color: var(--hold); } .tl-gg li.on em { color: var(--ok); }
+.tl-gg li.none { justify-content: center; color: var(--dim); }
+.tl-gg .row { display: grid; grid-template-columns: 1fr 1fr; padding-top: 18px; }
+.tl-gg .row b { display: block; margin-top: 10px; font: 600 24px/1 var(--body); color: var(--ink); }
+.tl-gg .num { grid-template-columns: 180px 1fr; border-top: 1px solid #ffffff16; } .tl-gg .num b { font: 500 50px/1 var(--mono); }
+.tl-reset { position: absolute; left: 444px; top: 502px; width: 202px; height: 78px; border: 0; border-radius: 8px; background: linear-gradient(180deg, #2b343d, #171d23); box-shadow: inset 0 0 0 2px #ffffff2a, 0 3px 0 #0b0e11; font: 700 15px/1.2 var(--hud); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
+.tl-reset.pressed { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--cyan); } .tl-reset.fired { box-shadow: inset 0 0 0 2px var(--ok); }
 /* Quantum: the drive's steps, the jump and where you are. */
 .tl-q { position: relative; z-index: 1; height: 100%; padding: 24px 28px; display: flex; flex-direction: column; }
 .tl-q i, .tl-place i { display: block; font: 700 13px/1.2 var(--hud); letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }

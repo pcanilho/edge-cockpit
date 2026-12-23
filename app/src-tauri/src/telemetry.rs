@@ -177,6 +177,9 @@ pub mod pb {
     pub struct Shields {
         #[prost(float, tag = "1")]
         pub level: f32,
+        /// 0 to 1 each, in the order front, back, left, right: 1 (all round), 2 or 4 of them.
+        #[prost(float, repeated, tag = "2")]
+        pub faces: Vec<f32>,
     }
     #[derive(Clone, PartialEq, prost::Message, Serialize)]
     pub struct MasterMode {
@@ -948,7 +951,7 @@ mod tests {
                         instruments: Some(pb::Instruments { speed: 0.0, boost: Some(pb::Boost { reserves: 1.0, ..Default::default() }), radar_altitude: 4.433704, vertical_speed_indicator: 0.0, ..Default::default() }),
                     }),
                     power: Some(pb::Power { powerplants: true, engines: false, weapons: true, shield_generators: true, ..Default::default() }),
-                    shields: Some(pb::Shields { level: 1.0 }),
+                    shields: Some(pb::Shields { level: 1.0, faces: vec![1.0] }),
                     health: Some(1.0),
                     master_mode: Some(pb::MasterMode { mode: 2, spooled: true }),
                     ..Default::default()
@@ -1017,6 +1020,13 @@ mod tests {
         qt.extend_from_slice(&5f64.to_le_bytes());
         let q = pb::QuantumTravel::decode(&qt[..]).unwrap();
         assert_eq!((q.state, q.destination.unwrap().display_name.as_str(), q.eta_seconds, q.remaining_distance_m), (4, "HUR", Some(2.0), Some(5.0)));
+        // Shields: the level, then the faces packed in one field: front half down, back whole.
+        let mut sh = vec![0x0d];
+        for (i, f) in [0.75f32, 0.5, 1.0].iter().enumerate() {
+            if i == 1 { sh.extend_from_slice(&[0x12, 8]); }
+            sh.extend_from_slice(&f.to_le_bytes());
+        }
+        assert_eq!(pb::Shields::decode(&sh[..]).unwrap(), pb::Shields { level: 0.75, faces: vec![0.5, 1.0] });
         assert_eq!(pb::WeaponsFrame::decode(&[0x10, 1][..]).unwrap().preset_index, 1);
         // powerplants, engines, weapons, coolers, life support, sensors, shield generators and emitters on; no gravity generators.
         let p = pb::Power::decode(&[0x08, 1, 0x10, 1, 0x18, 1, 0x20, 1, 0x28, 1, 0x38, 1, 0x40, 1, 0x48, 1][..]).unwrap();

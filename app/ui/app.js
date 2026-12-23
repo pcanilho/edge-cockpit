@@ -1045,6 +1045,7 @@ const K = {
   isWeapon,
   family,
   bind, fire, wheel, step, flip, isOn, known, local, tick, toast, theme,
+  takes: byGame,
   fired: node => { if (opts.flash) flash(node, 'fired'); },
   scale: () => (onPhone && !whole ? phone.phoneScale() : stacked ? sized(twoRows()) : oneRow()),
   swipe: dir => {
