@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.0
 
 - **Telemetry works on Star Citizen 5.0 LIVE.** The live game wants a passphrase on every call, so older versions can't link. The console finds it in your game profile and sends it only to the game. If you turned telemetry on before, tap Settings › Game link › Turn telemetry on once more (commands have their own switch now), then restart the RSI Launcher and the game.
 - **Passphrase needed.** When the game refuses the link, the status screen, Settings and the welcome screen say so and where to fix it.
