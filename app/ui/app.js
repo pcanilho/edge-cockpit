@@ -761,7 +761,8 @@ function autoMining() {
   opSeen = op;
   // Only in a mining ship: fighters scan too.
   if (!opts.auto || (op !== tele.OP.scanning && op !== tele.OP.mining) || !rolePage || moduleOf(rolePage) !== 'mining') return;
-  if (current !== rolePage) show(rolePage);
+  // The mode deck has its own keys for scanning.
+  if (current !== rolePage && !(current === 'tl-deck' && op === tele.OP.scanning)) show(rolePage);
 }
 let approachState = approach.idle(), approachBack = null, approachFollow = null, seatLeftAt = -Infinity;
 function autoApproach(st) {
@@ -1046,6 +1047,7 @@ const K = {
   family,
   bind, fire, wheel, step, flip, isOn, known, local, tick, toast, theme,
   takes: byGame,
+  lamps: () => repaint(),
   fired: node => { if (opts.flash) flash(node, 'fired'); },
   scale: () => (onPhone && !whole ? phone.phoneScale() : stacked ? sized(twoRows()) : oneRow()),
   swipe: dir => {

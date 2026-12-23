@@ -6,7 +6,7 @@ import { plate, screen, keycap, onOffKey, h, icon, esc, pressable } from './cont
 import { model as fyModel, paints as fyPaints } from './outlines.js';
 import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
-import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside, whereabouts, driveStep } from './lib/telemetry.js';
+import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside, whereabouts, driveStep, operatorMode, countermeasures } from './lib/telemetry.js';
 import { group, tr, trf, NUMS } from './lib/i18n.js';
 
 const { C, T, mono } = G;
@@ -14,7 +14,7 @@ const { C, T, mono } = G;
 const S = group('tp');
 const FT = {
   lastHit: trf('tp.lastHit'), hullLost: trf('tp.hullLost'), rate: trf('tp.rate'), emptyIn: trf('tp.emptyIn'), fullIn: trf('tp.fullIn'),
-  secs: trf('tp.secs'), sec: trf('tp.sec'), gunN: trf('tp.gunN'), notSentCaps: trf('tp.notSentCaps'), perMin: trf('tp.perMin'),
+  secs: trf('tp.secs'), sec: trf('tp.sec'), groupN: trf('tp.groupN'), gunN: trf('tp.gunN'), notSentCaps: trf('tp.notSentCaps'), perMin: trf('tp.perMin'),
   crewRole: trf('tp.crewRole'), size: trf('tp.size'), shipTotal: trf('tp.shipTotal'), rated: trf('tp.rated'), gPeak: trf('tp.gPeak'),
   clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'),
 };
@@ -28,6 +28,7 @@ export const TELE_PAGES = [
   { id: 'tl-combat', name: S.page.combat, glyph: 'target' },
   { id: 'tl-suit', name: S.page.suit, glyph: 'helmet' },
   { id: 'tl-quantum', name: S.page.quantum, glyph: 'quantum' },
+  { id: 'tl-deck', name: S.page.deck, glyph: 'gauge' },
   { id: 'tl-turret', name: S.page.turret, glyph: 'target' },
 ];
 export const isTele = id => typeof id === 'string' && id.startsWith('tl-');
@@ -144,6 +145,57 @@ const cut = (k, p, body) => {
   return `<svg class="gx" width="${w}" height="${ht}" viewBox="${x} ${y} ${w} ${ht}">${body}</svg>`;
 };
 
+// ---------- the mode deck ----------
+// The operator modes that have a deck of their own; in any other the deck shows Flight.
+const DECK = { 3: 'guns', 5: 'missiles', 6: 'scan', 8: 'quantum' };
+const deckOf = live => DECK[operatorMode(live)] || 'flight';
+const DECK_NAME = { flight: tr('scenes.op.flight'), guns: tr('scenes.op.guns'), missiles: S.missiles, scan: tr('scenes.op.scan'), quantum: tr('scenes.op.quantum') };
+const DECK_KEYS = {
+  flight: ['Landing gear', 'Cruise control', 'ATC request', 'Autoland', 'Freelook', 'Look behind', 'Look ahead', 'Lock rotation', 'Docking request', 'Loading area'],
+  guns: ['Decoy', 'Noise', 'Guns group 1', 'Guns group 2', 'Next hostile', 'Next attacker', 'Pin target', 'Gimbal mode', 'Subtarget', 'Unlock'],
+  missiles: ['Decoy', 'Noise', 'Arm fewer missiles', 'Arm more missiles', 'Next hostile', 'Next attacker', 'Pin target', 'Reset armed missiles', 'Subtarget', 'Unlock'],
+  scan: ['Ping', 'Look ahead', 'Next hostile', 'Subtarget', 'Pin target', 'Unlock', 'Hail target', 'Freelook', 'MFD Scanning', 'Starmap'],
+  quantum: ['Quantum', 'NAV / SCM', 'Starmap', 'Plan route', 'Clear route', 'My location', 'ATC request', 'Autoland', 'Landing gear', 'Cruise control'],
+};
+const deckKeys = m => DECK_KEYS[m].map((k, i) => { const el = keycap(24 + (i % 2) * 330, 44 + Math.floor(i / 2) * 129, 322, 120, k, { fs: 15, is: 28 }); el.classList.add('tl-dkey'); return el; });
+function deckPlate() {
+  const p = plate(1854, 700, S.plate.keys);
+  p.dataset.tk = 'deckkeys';
+  p.dataset.deck = 'flight';
+  return add(p, ...deckKeys('flight'));
+}
+/** The keys of the mode you are in. A key held down stays until you let go of it. */
+function swapDeck(p, m) {
+  if (p.dataset.deck === m || p.querySelector('.pressed')) return;
+  p.dataset.deck = m;
+  for (const el of p.querySelectorAll('.tl-dkey')) el.remove();
+  add(p, ...deckKeys(m));
+  p.previousElementSibling.querySelector('.title').textContent = DECK_NAME[m];
+  K.lamps?.();
+}
+const VSI_NAME = tr('gx.verticalSpeed');
+const reading = (n, v, unit = '') => `<div><i>${n}</i><b>${v == null ? '—' : v}${v != null && unit ? `<small>${unit}</small>` : ''}</b></div>`;
+const meters = v => (v == null ? null : v < 100 ? v.toFixed(1) : Math.round(v).toLocaleString(NUMS));
+function deck(d, live) {
+  const m = deckOf(live), boost = d.boost ? pct(d.boost.reserves) : null;
+  if (m === 'quantum') return `<div class="tl-dk"><div class="dq">${qmode(d)}</div>${G.svg(992, 220, G.hbar(40, 40, 912, 44, pct(d.h2), { title: S.g.hydrogen, c: C.cyan, n: 36 }) + G.hbar(40, 146, 912, 44, pct(d.qt), { title: S.g.quantumFuel, c: C.cyan, n: 36 }))}</div>`;
+  const speed = reading(S.g.speed, d.speed == null ? null : Math.round(d.speed), 'm/s'), g = reading(S.gLoad, d.g ? d.g.current.toFixed(1) : null);
+  const bo = reading(S.g.boost, boost, '%'), h2 = reading(S.g.hydrogen, pct(d.h2), '%');
+  if (m === 'flight' || m === 'scan') {
+    const w = whereabouts(live);
+    return `<div class="tl-dk">${G.svg(992, 120, G.heading(40, 26, 912, 76, d.hdg))}
+      <div class="dv three">${speed}${reading(S.g.radarAlt, meters(d.ralt), 'm')}${reading(VSI_NAME, d.vsi == null ? null : d.vsi.toFixed(1), 'm/s')}${g}${bo}${h2}</div>
+      <div class="dv three at">${reading(S.q.youAreHere, w ? esc(w.name) : null)}${reading(S.q.law, w?.law ? esc(w.law) : null)}<div><i>${S.q.weapons}</i><b class="${w?.armistice ? 'am' : ''}">${!w ? '—' : w.armistice ? S.q.weaponsLocked : S.q.weaponsFree}</b></div></div></div>`;
+  }
+  const a = d.ann, lampOf = (k, n) => `<b class="${a ? lampCls(a[k]) : ''} ${a && flashing(a[k]) ? 'fl' : ''}">${n}<small>${a ? WORD[a[k]] || '—' : S.notSent}</small></b>`;
+  const sh = pct(d.shields), weak = sh == null ? null : weakFace(d), cm = countermeasures(live), hu = pct(d.hull);
+  const side = m === 'guns' ? `<div class="tl-gg"><i>${FT.groupN({ n: live?.weapons?.weapons?.length ? (live.weapons.preset_index || 0) + 1 : '—' })}</i><ul>${gunRows(live)}</ul></div>`
+    : `<div class="dv two">${reading(S.decoys, cm.decoy)}${reading(S.noise, cm.noise)}</div><p>${S.noMissiles}</p>`;
+  return `<div class="tl-dk">${G.svg(440, 480, (sh == null ? T(230, 230, 14, S.g.shieldsNotSent, { c: C.dim, ls: 2 }) : shieldRing(d, 230, 222, 160)) + (weak ? T(230, 446, 18, S.g.weak[weak], { c: C.amber, ls: 2 }) : ''))}
+    <div class="ds">${side}<div class="dv three">${reading(S.g.shields, sh, '%')}<div><i>${S.g.hull}</i><b class="${hu != null && hu < 25 ? 'rd' : hu != null && hu < 50 ? 'am' : ''}">${hu == null ? '—' : `${hu}<small>%</small>`}</b></div>${bo}${speed}${g}${h2}</div></div>
+    <div class="tl-threat">${lampOf('misl', S.ann.misl)}${lampOf('hit', S.ann.hit)}</div></div>`;
+}
+
 // ---------- the plates ----------
 export function scene(id) {
   if (id === 'tl-ship') {
@@ -194,6 +246,13 @@ export function scene(id) {
     add(head(382, 900, id), slot(24, 52, 852, 400, 'qmode'), keycap(24, 470, 414, 214, 'NAV / SCM', { fs: 16, is: 30 }), keycap(462, 470, 414, 214, 'Quantum', { fs: 16, is: 30 })),
     add(plate(1288, 600, S.plate.fuel), slot(24, 44, 552, 640, 'fuel')),
     add(plate(1894, 660, S.whereYouAre), slot(24, 44, 612, 640, 'place')),
+  ];
+  if (id === 'tl-deck') return [
+    add(head(382, 420, id), ...[['Operator flight', DECK_NAME.flight], ['Operator guns', DECK_NAME.guns], ['Missile mode', DECK_NAME.missiles], ['Operator scan', DECK_NAME.scan], ['Operator quantum', DECK_NAME.quantum]]
+      .map(([k, label], i) => { const el = keycap(24, 52 + i * 103, 372, 93, k, { label, fs: 19, is: 26 }); el.classList.add('tl-mode'); return el; }),
+      keycap(24, 572, 181, 112, 'NAV / SCM', { fs: 14, is: 24 }), keycap(215, 572, 181, 112, 'Space brake', { fs: 14, is: 24 })),
+    add(plate(808, 1040, DECK_NAME.flight), slot(24, 44, 992, 640, 'deck')),
+    deckPlate(),
   ];
   if (id === 'tl-turret') return [
     add(head(382, 760, id), slot(24, 52, 712, 300, 'seat', false),
@@ -414,18 +473,22 @@ function resetPeak() {
   pressable(el, { up: () => K.fire(RESET_PEAK, el) });
   return el;
 }
+/** The guns the game lists, alike ones on one row, with how many are ready. */
+function gunRows(live) {
+  const list = live?.weapons?.weapons || [];
+  const byName = new Map();
+  for (const g of list) { const k = classOf(g.name); byName.set(k, [...(byName.get(k) || []), g.is_powered && g.ready_to_fire]); }
+  return [...byName].map(([cls, r]) => {
+    const info = cls ? once(gunCache, cls, () => gunInfo(cls)) : null, up = r.filter(Boolean).length, all = up === r.length;
+    return `<li class="${all ? 'on' : ''}"><i></i><span>${r.length > 1 ? `${r.length} × ` : ''}${esc(info?.name ? [info.name, info.size != null ? FT.size({ n: info.size }) : null].filter(Boolean).join(' · ') : cls ? plainName(cls) : S.gun)}</span><em>${all ? S.ready : `${up}/${r.length} ${S.ready}`}</em></li>`;
+  }).join('') || `<li class="none">${S.gunsNotSent}</li>`;
+}
 /** The gun group in use with its guns, then the G load. The game lists the guns of that group only. */
 function guns(d, live) {
   const w = live?.weapons, list = w?.weapons || [], st = w?.settings, at = list.length ? w.preset_index || 0 : -1;
-  const byName = new Map();
-  for (const g of list) { const k = classOf(g.name); byName.set(k, [...(byName.get(k) || []), g.is_powered && g.ready_to_fire]); }
-  const rows = [...byName].map(([cls, r]) => {
-    const info = cls ? once(gunCache, cls, () => gunInfo(cls)) : null, up = r.filter(Boolean).length, all = up === r.length;
-    return `<li class="${all ? 'on' : ''}"><i></i><span>${r.length > 1 ? `${r.length} × ` : ''}${esc(info?.name ? [info.name, info.size != null ? FT.size({ n: info.size }) : null].filter(Boolean).join(' · ') : cls ? plainName(cls) : S.gun)}</span><em>${all ? S.ready : `${up}/${r.length} ${S.ready}`}</em></li>`;
-  }).join('');
   const val = (n, v) => `<div><i>${n}</i><b>${v}</b></div>`;
   return `<div class="tl-gg"><i>${S.gunGroup}</i><div class="grp">${Array.from({ length: Math.max(3, at + 1) }, (_, i) => `<b class="${i === at ? 'now' : ''}">${i + 1}</b>`).join('')}</div>
-    <i>${S.inGroup}</i><ul>${rows || `<li class="none">${S.gunsNotSent}</li>`}</ul>
+    <i>${S.inGroup}</i><ul>${gunRows(live)}</ul>
     <div class="row num">${val(S.gLoad, d.g ? d.g.current.toFixed(1) : '—')}${val(S.gMost, d.g ? d.g.max.toFixed(1) : '—')}</div>
     <div class="row">${val(S.gimbals, !st ? '—' : st.gimbals_locked ? S.locked : S.free)}${val(S.stagger, !st ? '—' : st.staggered_fire ? S.on : S.off)}</div></div>`;
 }
@@ -678,6 +741,7 @@ const PAINT = {
   threat: (d) => threat(d), defence: (d) => defence(d), guns: (d, l) => guns(d, l),
   s3left: (d) => s3left(d), s3name: (d, l) => s3name(l), paints: (d, l) => paintsPlate(l), loadout: (d, l) => loadoutPlate(l),
   qmode: (d) => qmode(d), fuel: (d) => fuelPlate(d), place: (d, l) => placePlate(d, l),
+  deck: (d, l) => deck(d, l),
   seat: (d, l) => seatCard(l), gunsmini: (d, l) => gunsMini(l), tlamp: (d, l) => turretLamp(l),
   ...Object.fromEntries(Object.keys(VITALS).map(p => [`vitals-${p}`, (d, l) => vitals(l, p)])),
   env: (d, l) => env(l), breath: (d, l) => breath(l), wallet: (d, l) => wallet(l), where: (d, l) => where(l),
@@ -836,6 +900,7 @@ export function paint(root, live) {
     const k = el.dataset.tk;
     if (k === 'ship3d') { ship3d(el, live); continue; }
     if (k === 'greset') { el.hidden = !d.g || !K.takes?.(RESET_PEAK); continue; }
+    if (k === 'deckkeys') { swapDeck(el, deckOf(live)); continue; }
     if (k === 'pg') {
       const list = pages(live), i = list.findIndex(p => p.id === el.dataset.page);
       const t = `${i < 0 ? '—' : i + 1} / ${list.length}`;
