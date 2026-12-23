@@ -2,7 +2,7 @@
 // follows Game.log for the status display, the moods and the pages.
 import { GLYPHS } from './lib/glyphs.js';
 import { met, meet, merge, listOf as peopleList, howText, lastText, nextMark } from './lib/people.js';
-import { parseLine, reduce, lawless, EMPTY, version, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, hangarReady, culprit, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
+import { parseLine, reduce, lawless, EMPTY, version, missingLines, untested, place, tally, stamp, NEW_TALLY, minutes, shipName, alertsFor, hangarText, hangarReady, culprit, contractText, logFor, shardName, weaponName, placeName, worstInjury, droppedText } from './lib/gamelog.js';
 import { pageFor, pageById } from './lib/pages.js';
 import { lookup } from './lib/ships.js';
 import * as bridge from './bridge.js';
@@ -640,10 +640,55 @@ function gameBinds() {
   const g = paintBindHealth().game.join('|');
   if (g !== byGameNow) { byGameNow = g; cache.clear(); render(); }
 }
+// The law where you are, from the game. The log says it too, a moment earlier or later: a change
+// counts once it has held for a second, so the two never flip the alert back and forth.
+const LAW_MS = 1000;
+let lawSeen = { key: '', at: 0 };
+function noteLaw() {
+  const w = teleOn() && !game.menu ? tele.whereabouts(link.live) : null;
+  if (!w) { lawSeen = { key: '', at: 0 }; return; }
+  const key = `${w.armistice}|${w.law}`, now = performance.now();
+  if (key !== lawSeen.key) { lawSeen = { key, at: now }; return; }
+  if (now - lawSeen.at < LAW_MS || (game.armistice === w.armistice && game.jurisdiction === w.law)) return;
+  const was = game;
+  game = { ...game, armistice: w.armistice, jurisdiction: w.law };
+  for (const a of alertsFor(was, game)) raise(a);
+  paintStatus();
+}
+/** What the status screen takes from the game link in place of Game.log: place, contract, quantum jump. */
+let nowKey = '';
+const fromGame = () => {
+  if (!teleOn() || game.menu) return { where: null, contract: null, jump: null };
+  return { where: tele.whereabouts(link.live), contract: tele.contract(link.live), jump: tele.jump(link.live) };
+};
+const minutesLeft = ends => (ends ? Math.max(0, Math.ceil((ends - Date.now()) / 60000)) : null);
+function contractHead(c) {
+  const left = minutesLeft(c.ends);
+  return [tr('status.contract'), c.total ? tr('status.steps', { done: c.done, total: c.total }) : null, left == null ? null : tr('status.minutesLeft', { n: left })].filter(Boolean).join(' · ');
+}
+function jumpText(j) {
+  if (!j.going) return tr('status.aligning', { place: j.to || tr('status.target'), n: Math.round(j.calibrated * 100) });
+  const line = [j.eta == null ? null : tp.clock(j.eta), j.km == null ? null : `${Math.round(j.km).toLocaleString(NUMS)} km`].filter(Boolean).join(' · ');
+  return [j.to || tr('status.inJump'), line].filter(Boolean).join(' · ');
+}
+function paintJump(j) {
+  const text = jumpText(j);
+  $('qt').hidden = false;
+  $('qt').classList.remove('arrived');
+  if ($('qt-name').textContent !== text) $('qt-name').textContent = text;
+}
+/** Repaints the status screen when the place, the contract or the jump changes; the countdown alone moves on its own. */
+function paintNow() {
+  const n = fromGame();
+  const key = JSON.stringify([n.where, n.contract, minutesLeft(n.contract?.ends), n.jump && [n.jump.going, n.jump.to]]);
+  if (key !== nowKey) { nowKey = key; paintStatus(); } else if (n.jump) paintJump(n.jump);
+}
+
 function applyTelemetry(u) {
   if (u) link = u;
   if (onPhone) return;
   noteBalance();
+  noteLaw();
   const want = {};
   if (teleOn()) {
     Object.assign(want, tele.switchesOf(link.live), tele.keyLamps(link.live));
@@ -667,6 +712,7 @@ function applyTelemetry(u) {
     bridge.share({ st: changed, tk: keys, gl: JSON.parse(gl) });
     linkShared = gl;
   }
+  paintNow();
   paintTele();
   paintGauges();
   if (!$('sheet').hidden) paintLink();
@@ -834,7 +880,7 @@ function paintTele() {
   const esc = controls.esc;
   let html = '', role = baseRole;
   if (v) {
-    const ins = tele.instruments(v), ann = v.annunciators;
+    const ins = tele.instruments(v), ann = tele.warnings(v);
     const line = tele.shipLine(link.live);
     if (line && game.seated) role = TL.shipLine({ role: seatRole ?? baseRole, line });
     // What the game doesn't send for this ship is left out, not shown as a dash.
@@ -1963,13 +2009,21 @@ function paintStatus() {
   law.className = 'chip ' + lawCls;
   law.querySelector('span').textContent = lawText || '';
   // Where: the place you last opened an inventory at, then its kind, system and jurisdiction.
-  const at = game.location ? place(game.location) : null;
+  // The game link knows where you are now, so it wins.
+  const seen = fromGame(), here = seen.where;
+  const at = here ? { name: here.name, system: here.system, body: here.body } : game.location ? place(game.location) : null;
   const juris = (game.jurisdiction || '').replace(/ Jurisdiction$/, '');
   const ungoverned = /ungoverned|lawless|unclaimed/i.test(juris);
   $('where').hidden = game.menu || (!at && !juris);
   $('where-name').textContent = at ? [at.name, at.system].filter(Boolean).join(' · ') : juris;
   $('where-note').innerHTML = [at?.kind, at && juris].filter(Boolean).map(t => controls.esc(t)).join(' · ')
     .replace(controls.esc(juris), ungoverned && at ? `<em>${controls.esc(juris)}</em>` : controls.esc(juris));
+  if (here) {
+    $('where').hidden = game.menu;
+    $('where-name').textContent = here.name;
+    const law = here.law || '', bad = /ungoverned|lawless|unclaimed/i.test(law);
+    $('where-note').innerHTML = [controls.esc(here.within[0] || ''), law && (bad ? `<em>${controls.esc(law)}</em>` : controls.esc(law)), game.armistice ? '' : tr('fields.weaponsFree')].filter(Boolean).join(' · ');
+  }
   $('where').classList.toggle('lawless', ungoverned && !at);
   paintOrrery(at);
 
@@ -1997,6 +2051,7 @@ function paintStatus() {
   $('qt').hidden = !qtTo && !qtAt;
   $('qt').classList.toggle('arrived', !!qtAt);
   $('qt-name').textContent = qtTo ? tr('status.quantumTo', { place: navName(qtTo) }) : qtAt ? tr('status.arrived', { place: navName(qtAt) }) : '';
+  if (seen.jump) { $('where').hidden = false; paintJump(seen.jump); }
   // Server lag: the log names each stall of your client; the chip shows for a while after one.
   const lagOn = !!game.lag && game.lag.n !== lagSeen && liveLog;
   if (lagOn) { lagSeen = game.lag.n; clearTimeout(lagTimer); $('lag').hidden = false; lagTimer = setTimeout(() => { $('lag').hidden = true; }, LAG_MS); }
@@ -2004,15 +2059,22 @@ function paintStatus() {
   $('lag').querySelector('span').textContent = game.lag ? (game.lag.len >= 1 ? tr('chips.lagFor', { s: Math.round(game.lag.len) }) : tr('chips.lag')) : '';
 
   const esc = controls.esc;
-  const m = game.mission, card = $('mission');
+  // The contract you track, from the game: its steps and objective as they stand. The log keeps
+  // the word on how a contract ended, and where its marker points.
+  const c = seen.contract, title = c ? contractText(c.title) : null, logged = game.mission;
+  const same = c && logged?.contract === title.text;
+  const m = c && !(same && logged.status !== 'active')
+    ? { contract: title.text, tags: [c.giver, ...title.tags].filter(Boolean), runs: title.runs, objective: c.objective, target: same ? logged.target : null, status: 'active', seq: logged?.seq ?? 0, steps: c }
+    : logged;
+  const card = $('mission');
   card.hidden = !m || (!m.contract && !m.objective);
   if (m) {
     card.className = 'mission' + (m.status === 'complete' ? ' done' : m.status === 'failed' || m.status === 'withdrawn' ? ' failed' : '');
-    $('mission-kind').textContent = m.status === 'active' ? tr('status.mission') : tr(`status.missionStatus.${m.status}`);
+    $('mission-kind').textContent = m.steps ? contractHead(m.steps) : m.status === 'active' ? tr('status.mission') : tr(`status.missionStatus.${m.status}`);
     $('mission-obj').textContent = m.status === 'active' ? m.objective || '' : '';
     // Where the objective's marker points. The game logs no distance, so only whether you're there.
-    const here = m.target && place(game.location).name.toLowerCase().includes(m.target.toLowerCase());
-    $('mission-at').innerHTML = m.target && m.status === 'active' ? `→ ${esc(m.target)}${here ? ` <em>${tr('status.youAreHere')}</em>` : ''}` : '';
+    const there = m.target && (at?.name || '').toLowerCase().includes(m.target.toLowerCase());
+    $('mission-at').innerHTML = m.target && m.status === 'active' ? `→ ${esc(m.target)}${there ? ` <em>${tr('status.youAreHere')}</em>` : ''}` : '';
     $('mission-text').innerHTML = m.runs?.length
       ? m.runs.map(r => r.em === null ? esc(r.text) : `<span class="em${r.em}">${esc(r.text)}</span>`).join('')
       : esc(m.contract || '');

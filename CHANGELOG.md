@@ -5,6 +5,8 @@
 - **Telemetry works on Star Citizen 5.0 LIVE.** The live game wants a passphrase on every call, so older versions can't link. The console finds it in your game profile and sends it only to the game. If you turned telemetry on before, tap Settings › Game link › Turn telemetry on once more (commands have their own switch now), then restart the RSI Launcher and the game.
 - **Passphrase needed.** When the game refuses the link, the status screen, Settings and the welcome screen say so and where to fix it.
 - **More from the game.** Quantum fuel, open doors, the selected gun group, and the operator mode on its keys, Scan mode and Missile mode.
+- **The status screen reads the game.** Where you are, whose law applies and whether weapons are free now come from the game link, as does the contract you track, with its steps, giver and time left. In a quantum jump it counts down to arrival. Without the link they come from Game.log, as before.
+- **Thrusters is no warning in a quantum jump.** The game lights it then because the drive is flying.
 - **Switches show the switch.** G-safe, ESP and proximity assist read On while they are on, also when they have nothing to do. The Systems page shows On, Standby or Off.
 - **Radar altitude** no longer reads a false height away from a planet.
 - **A `user.cfg` that can't be read is left alone** instead of being replaced.

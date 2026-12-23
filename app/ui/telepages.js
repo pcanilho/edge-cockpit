@@ -482,7 +482,7 @@ function burn() {
   const slope = den ? num / den * 1000 : 0;
   return slope < -1e-6 ? -slope : 0;
 }
-const clock = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? FT.clockH({ h, m: String(m % 60).padStart(2, '0') }) : m ? FT.clockM({ m, s: String(Math.floor(sec % 60)).padStart(2, '0') }) : FT.clockS({ s: Math.floor(sec) }); };
+export const clock = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? FT.clockH({ h, m: String(m % 60).padStart(2, '0') }) : m ? FT.clockM({ m, s: String(Math.floor(sec % 60)).padStart(2, '0') }) : FT.clockS({ s: Math.floor(sec) }); };
 function qmode(d) {
   if (d.mode == null) return `<div class="tl-mc"><b>${S.nav}<small>${S.notSent}</small></b><b>${S.scm}<small>${S.notSent}</small></b></div>`;
   const now = performance.now(), spinning = spool.t0 != null;

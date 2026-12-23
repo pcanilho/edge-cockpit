@@ -23,6 +23,47 @@ export function operatorMode(live) {
   return m > 0 ? m : null;
 }
 
+/**
+ * Where you are, from the game: the innermost place, the ones round it (nearest first), and the law
+ * there. `system` and `body` (the planet's number) place it on the system strip. Null while unknown.
+ */
+export function whereabouts(live) {
+  const l = live?.actor?.state?.location, all = l?.hierarchy?.filter(p => p.display_name) || [];
+  if (!all.length) return null;
+  // The star has its system's name: it says nothing more, unless it is all there is.
+  const list = all.filter(p => !/^[A-Z][a-z]+Star$/.test(p.id)), at = list.at(-1) || all.at(-1);
+  let system = null, body = null;
+  for (const { id } of all) {
+    const m = /^(Stanton|Pyro|Nyx)(\d*)/.exec(id);
+    if (m) { system ||= m[1]; body ||= Number(m[2]) || null; }
+  }
+  return { name: at.display_name, within: list.slice(0, -1).reverse().map(p => p.display_name), system, body, law: l.jurisdiction?.display_name || null, armistice: !!l.armistice_zone };
+}
+
+/** The contract you track, or null: { title, giver, objective, done, total, ends (ms since 1970, or null) }. */
+export function contract(live) {
+  const c = live?.actor?.state?.tracked_contract?.details;
+  if (!c?.title) return null;
+  return { title: c.title, giver: c.giver_name || '', objective: c.current_objective?.text || '', done: c.objectives_completed || 0, total: c.objectives_total || 0, ends: Number(c.ends_at_unix_ms) || null };
+}
+
+/** The quantum drive while it lines up or travels, else null: { going, to (null = no name), eta (s), km, calibrated (0 to 1) }. */
+export function jump(live) {
+  const q = live?.vehicle?.quantum_travel;
+  if (q?.state !== 3 && q?.state !== 4) return null;
+  const m = finite(q.remaining_distance_m);
+  return { going: q.state === 4, to: q.destination?.display_name || null, eta: finite(q.eta_seconds) ? q.eta_seconds : null, km: m ? q.remaining_distance_m / 1000 : null, calibrated: q.calibration_ratio || 0 };
+}
+
+/**
+ * The warning lights that need you. In a quantum jump the game lights Thrusters as a major warning:
+ * they are off because the drive is flying.
+ */
+export const warnings = v => {
+  const s = v?.quantum_travel?.state, a = v?.annunciators;
+  return a && (s === 4 || s === 5) ? { ...a, thr: 1 } : a;
+};
+
 export function switchesOf(live) {
   const out = {};
   const v = live?.vehicle, w = live?.weapons;
