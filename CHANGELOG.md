@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **Telemetry works on Star Citizen 5.0 LIVE.** The live game wants a passphrase on every call, so older versions can't link. The console finds it in your game profile and sends it only to the game. If you turned telemetry on before, tap Settings › Game link › Turn telemetry on once more (commands have their own switch now), then restart the RSI Launcher and the game.
+- **Passphrase needed.** When the game refuses the link, the status screen, Settings and the welcome screen say so and where to fix it.
+- **More from the game.** Quantum fuel, open doors, the selected gun group, and the operator mode on its keys, Scan mode and Missile mode.
+- **Switches show the switch.** G-safe, ESP and proximity assist read On while they are on, also when they have nothing to do. The Systems page shows On, Standby or Off.
+- **Radar altitude** no longer reads a false height away from a planet.
+- **A `user.cfg` that can't be read is left alone** instead of being replaced.
+- **Star Citizen 4.10 support is gone**, with its environment variable, and 5.0 is no longer called an untested build. The Store version asks for fewer permissions.
 - **Screen off works after a start with Windows.** The app turned the screen off before the console had loaded, so the console stayed lit, and Screen off now did nothing until a restart. The console now asks for the screen's state once it loads, and Screen off now always applies.
 - **History fits every weekday in Portuguese.** In the Contracts table, segunda-feira was cut off in the last column.
 

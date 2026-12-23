@@ -138,7 +138,7 @@ export const CRASH_KINDS = textsOf({
 }, 'drop.crash');
 
 /** Game builds this panel was tested on. A different major version shows an "untested" badge. */
-export const TESTED_MAJOR = 4;
+export const TESTED_MAJOR = 5;
 
 /** 'DRAK_Clipper_771690342710' -> 'DRAK_Clipper' */
 export const shipModel = entity => entity.replace(/_\d+$/, '');

@@ -135,7 +135,7 @@ const opts = { night: nightMode(store.get('night', 'off')), sound: store.get('so
 let link = { link: 'off', port: 2942, actions: [], live: {} };
 /** The welcome screen's module, once it has been opened (welcome.js). */
 let welcome = null;
-/** A key the game takes through the link, so it needs no keyboard bind (5.0, taps only). */
+/** A key the game takes through the link, so it needs no keyboard bind (taps only). */
 const byGame = k => !!k && k.role !== 'hold' && tele.viaGame(link, k, 'tap', opts.gameSend);
 /** A key the console can press: a keyboard bind, or the game takes it. */
 const reach = k => !!k && (!!bindOf(k) || byGame(k));
@@ -684,18 +684,18 @@ function paintGauges() {
       seatSeen = seat;
       if (tp.isGunner(link.live)) { if (current !== 'tl-turret' && !opts.tlHidden.includes('tl-turret')) show('tl-turret'); }
       else if (current === 'tl-turret' && seat) show(shownPage(rolePage || lastShip));
-      // Into the pilot seat. 4.10 often logs nothing when you sit back down, so Follow game
+      // Into the pilot seat. Game.log often says nothing when you sit back down, so Follow game
       // would stay on On foot: the game link says which ship.
       const cls = link.live?.vehicle?.class_name;
       if (st?.crew_role === 1 && cls && !game.seated) {
-        game = reduce(game, { type: 'seat', seated: true, ship: cls, id: /_(\d+)$/.exec(link.live.vehicle.name || '')?.[1] || null });
+        game = reduce(game, { type: 'seat', seated: true, ship: cls, id: null });
         follow(false);
         paintStatus();
       }
     }
     autoApproach(st);
     autoMining();
-  } else { seatSeen = ''; tp.forget(); leaveApproach(); }
+  } else { seatSeen = ''; leaveApproach(); }
   if (on !== gaugesShown) { gaugesShown = on; paintSoftkeys(); }
   // Status screens of yours that show game values follow every update.
   if (CUSTOM.has(current)) for (const node of document.querySelectorAll('#console .custom-screen.painted')) node.paint();
@@ -707,8 +707,7 @@ function paintGauges() {
 // to the page you were on. A page you pick meanwhile wins until the next landing or takeoff.
 // Out of the pilot seat (on foot, another seat, the link gone) it hands the page back at once, to
 // what Follow game shows now: On foot after you get out, rather than the ship page you left.
-// Follow game, 5.0 and later: in a mining ship, switching to scanning or mining mode opens its page,
-// once per switch. No recording has the field yet, so this waits.
+// Follow game: in a mining ship, switching to scanning or mining mode opens its page, once per switch.
 let opSeen = null;
 function autoMining() {
   const op = tele.operatorMode(link.live);
@@ -725,7 +724,7 @@ function autoApproach(st) {
   const r = approach.step(approachState, d, performance.now());
   approachState = r.state;
   // Game.log just said you got out: the last vehicle updates can't open it again. Only for a
-  // moment: 4.10 often logs no line when you sit back down, so the log can't gate it for good.
+  // moment: the game often logs no line when you sit back down, so the log can't gate it for good.
   const can = opts.auto && performance.now() - seatLeftAt > approach.HOLD_MS && tp.pages(link.live).some(p => p.id === 'tl-approach');
   if (r.act === 'open' && can && current !== 'tl-approach') { const back = current; show('tl-approach'); approachBack = back; approachFollow = lastAuto; }
   else if (r.act === 'close') handBack();
@@ -770,18 +769,20 @@ function paintCounts() {
 }
 // The status display's role line, and the ship's role alone while you sit in its pilot seat.
 let baseRole = '', seatRole = null, teleShown = '', teleShape = '';
-const teleSet = () => !!setupSeen && (setupSeen.env || setupSeen.channels.some(([, on]) => on));
-// On everywhere it can be: 4.10's variable and each channel's user.cfg (PTU added later counts).
-const teleAll = () => !!setupSeen && setupSeen.env && setupSeen.channels.every(([, on]) => on);
+const teleSet = () => !!setupSeen?.some(c => c.on);
+// On everywhere it can be, commands too: each channel's user.cfg (PTU added later counts).
+const teleFull = c => c.on && c.actions;
+const teleAll = () => !!setupSeen?.length && setupSeen.every(teleFull);
 /**
  * Whether the game link works, on the status screen: live, linked (the game answers but shares
- * nothing until your character spawns), or no answer while the game runs with telemetry turned on.
+ * nothing until your character spawns), locked (it wants its passphrase), or no answer while the game runs with telemetry turned on.
  * Nothing when it is off and not turned on, so the classic console looks as it did.
  */
 function paintTeleChip() {
   const c = $('tele-chip');
   const st = link.link === 'live' ? ['ok', TL.chipLive]
     : link.link === 'linked' ? ['info', TL.chipLinked]
+    : link.link === 'locked' ? ['warn', TL.chipLocked]
     : teleSet() && info.running ? ['warn', TL.chipNoAnswer] : null;
   // Only what changed, so the room the status screen made (squeezed) stays as it set it.
   const was = c.hidden ? '' : c.querySelector('span').textContent;
@@ -793,7 +794,7 @@ function paintTeleChip() {
 /** The status display's telemetry: the ship's instruments seated, your vitals on foot. */
 // Its words, looked up once: it repaints with every telemetry update.
 const TL = {
-  chipLive: tr('chips.telemetryLive'), chipLinked: tr('tele.chipLinked'), chipNoAnswer: tr('tele.chipNoAnswer'),
+  chipLive: tr('chips.telemetryLive'), chipLinked: tr('tele.chipLinked'), chipLocked: tr('tele.chipLocked'), chipNoAnswer: tr('tele.chipNoAnswer'),
   shipLine: trf('tele.shipLine'), shields: tr('tele.shields'), hull: tr('tele.hull'), boost: tr('tele.boost'),
   speed: tr('tele.speed'), radarAlt: tr('tele.radarAlt'), vertical: tr('tele.vertical'), lightsClear: tr('tele.lightsClear'),
   footLine: trf('tele.footLine'), eva: tr('tele.eva'), onFoot: tr('tele.onFoot'), breathable: tr('tele.breathable'), notBreathable: tr('tele.notBreathable'),
@@ -836,7 +837,7 @@ function paintTele() {
     const ins = tele.instruments(v), ann = v.annunciators;
     const line = tele.shipLine(link.live);
     if (line && game.seated) role = TL.shipLine({ role: seatRole ?? baseRole, line });
-    // What this game version doesn't send (4.10: shields, hull, vertical speed) is left out, not shown as a dash.
+    // What the game doesn't send for this ship is left out, not shown as a dash.
     const bar = (n, val, c, way) => val == null ? '' : `<span>${n}</span><i style="--v:${val}%;--c:${c}"></i><em>${way === -1 ? '<b class="dn">▼</b>' : way === 1 ? '<b class="up">▲</b>' : ''}${val}%</em>`;
     const num = (n, val, unit) => val == null ? '' : `<span>${n}<b>${esc(String(val))}<small> ${unit}</small></b></span>`;
     const bars = bar(TL.shields, ins.shields, 'var(--cyan)', tp.shieldTrend()) + bar(TL.hull, ins.hull, 'var(--ok)') + bar(TL.boost, ins.boost, 'var(--hold)');
@@ -883,13 +884,14 @@ const PRESS_WHY = new Set(['unknown', 'inactive', 'rate-limited', 'filtered', 'h
 async function paintLink(fresh) {
   if (onPhone) return;
   if (fresh) setupSeen = await bridge.telemetrySetup().catch(() => null);
-  const live = link.link === 'live', linked = link.link === 'linked', sends = link.actions.length > 0;
+  const live = link.link === 'live', linked = link.link === 'linked', locked = link.link === 'locked', sends = link.actions.length > 0;
   const state = $('link-state');
   state.className = 'chip ' + (live ? 'ok' : linked ? 'info' : 'warn');
-  state.querySelector('span').textContent = live ? tr('link.live') : linked ? tr('link.linked') : tr('common.off');
+  state.querySelector('span').textContent = live ? tr('link.live') : linked ? tr('link.linked') : locked ? tr('link.locked') : tr('common.off');
   $('link-note').textContent = live
     ? tr(sends ? 'link.liveSends' : 'link.liveReads', { port: link.port })
     : linked ? tr('link.linkedNote', { port: link.port })
+    : locked ? tr('link.lockedNote')
     : teleSet() && info.running ? tr('link.noAnswer', { port: link.port })
     : tr('settings.link.offNote');
   document.querySelectorAll('#layout-seg button').forEach(b => b.classList.toggle('cur', b.dataset.v === opts.layout));
@@ -897,9 +899,9 @@ async function paintLink(fresh) {
   const set = teleSet(), all = teleAll();
   // Partly on (a channel added since): the button turns on the rest.
   $('tele-act').textContent = all ? tr('link.turnOff') : tr('settings.link.turnOn');
-  const off = setupSeen ? [!setupSeen.env && '4.10', ...setupSeen.channels.filter(([, on]) => !on).map(([c]) => tr('link.channelCfg', { c }))].filter(Boolean) : [];
+  const off = (setupSeen || []).filter(c => !teleFull(c)).map(c => tr('link.channelCfg', { c: c.name }));
   $('tele-act-note').textContent = set
-    ? tr(off.length ? 'link.onForNotIn' : 'link.onFor', { on: [setupSeen.env && '4.10', ...setupSeen.channels.filter(([, on]) => on).map(([c]) => tr('link.channelOn', { c }))].filter(Boolean).join(', '), off: off.join(', ') })
+    ? tr(off.length ? 'link.onForNotIn' : 'link.onFor', { on: setupSeen.filter(c => c.on).map(c => tr('link.channelOn', { c: c.name })).join(', '), off: off.join(', ') })
     : tr('settings.link.turnOnNote');
   const why = lastPress && !['ok', 'key'].includes(lastPress.via) && (PRESS_WHY.has(lastPress.via) ? tr(`link.why.${lastPress.via}`) : lastPress.via);
   $('press-note').textContent = !lastPress ? tr('settings.link.nothingPressed') : lastPress.via === 'ok' ? tr('link.pressGame', { key: lastPress.label })
@@ -2493,13 +2495,13 @@ function fixFor(fix, ev, was, now, line) {
 
 let info = { running: false, focused: false, elevated: false, channel: null };
 function paintChannel() {
-  // OFFLINE with no game; the game's channel and version (LIVE 4.10.3, PTU 4.11) while it runs.
+  // OFFLINE with no game; the game's channel and version (LIVE 5.0.0, PTU 5.0.1) while it runs.
   const on = info.running && info.channel;
   const ch = on ? info.channel.split(/[\\/]/).pop().toUpperCase() : tr('status.offline');
   const chText = on && game.build?.branch ? `${ch} ${version(game.build.branch)}` : ch;
   if ($('channel').textContent !== chText) {
     $('channel').textContent = chText;
-    // A long channel name (TECH-PREVIEW 4.10.3) needs the room: the ? gives way, and the legend stays in Settings > General.
+    // A long channel name (TECH-PREVIEW 5.0.0) needs the room: the ? gives way, and the legend stays in Settings > General.
     $('help').hidden = false;
     $('help').hidden = $('link').offsetHeight > 26;
   }
@@ -2750,9 +2752,9 @@ function openWelcome() {
     phonesView: bridge.phonesView, phonesEnable: on => bridge.phonesEnable(on).then(paintPhones),
     // The game link as Settings › Game link words it; off is not a warning here, just not yet.
     tele: () => {
-      const live = link.link === 'live', linked = link.link === 'linked', set = teleSet(), port = link.port;
-      return { set, cls: live ? 'ok' : linked || set ? 'info' : '', chip: live ? tr('link.live') : linked ? tr('link.linked') : tr(set ? 'common.on' : 'common.off'),
-        note: live ? tr(link.actions.length ? 'link.liveSends' : 'link.liveReads', { port }) : linked ? tr('link.linkedNote', { port })
+      const live = link.link === 'live', linked = link.link === 'linked', locked = link.link === 'locked', set = teleSet(), port = link.port;
+      return { set, cls: live ? 'ok' : linked || set ? 'info' : '', chip: live ? tr('link.live') : linked ? tr('link.linked') : locked ? tr('link.locked') : tr(set ? 'common.on' : 'common.off'),
+        note: live ? tr(link.actions.length ? 'link.liveSends' : 'link.liveReads', { port }) : linked ? tr('link.linkedNote', { port }) : locked ? tr('link.lockedNote')
           : set ? (info.running ? tr('link.noAnswer', { port }) : tr('welcome.teleWaiting')) : tr('settings.link.offNote') };
     },
     teleOn: () => (teleAll() ? Promise.resolve() : toggleTelemetry()),

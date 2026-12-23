@@ -1,27 +1,47 @@
 # Game telemetry
 
-Star Citizen has a local gRPC service that shares your ship's and character's state with apps on the same PC. Edge Cockpit reads it when it is on. It is off by default, CIG hasn't documented it, and it can change with any patch. Without it, the console runs from `Game.log` and your keys.
+Star Citizen shares your ship's and character's state with apps on the same PC through a local gRPC service, off by default. CIG documents it: [Game Telemetry](https://developers.robertsspaceindustries.com/sc/sdk/5.0.0/telemetry/). Edge Cockpit reads it on 5.0 and later. Without it, the console runs from `Game.log` and your keys.
 
 ## Turning it on
 
-Settings > Game link > Turn telemetry on does both of these. Restart the RSI Launcher and the game afterwards.
+Settings > Game link > Turn telemetry on adds two lines to each channel's `user.cfg`. Restart the RSI Launcher and the game afterwards.
 
-| Build | Switch |
+```
+server.game.telemetry.enabled=1
+server.game.telemetry.trigger.actions.enabled=1
+```
+
+The game's own switches do the same: Options > Comms, FOIP, VR & Head Tracking, **Game Telemetry** and **Game Telemetry Actions**. The port is `grpc.client.server.port` in `user.cfg`, or 2942.
+
+### The passphrase
+
+The game takes no call without its passphrase, sent as `authorization: Bearer <passphrase>`. The console reads it for the running channel, first match wins:
+
+1. `server.game.telemetry.passphrase` in `user.cfg`
+2. `GameTelemetryPassphrase` in the newest `USER\Client\<n>\Profiles\default\attributes.xml`
+
+It goes to the game on 127.0.0.1 and nowhere else: not to the screen, a phone, a recording or a log. A refused passphrase isn't sent again until it changes or the game restarts.
+
+### What the status screen says
+
+| Chip | Meaning |
 |---|---|
-| 4.10 LIVE | User environment variable `GRPC_CLIENT_SERVER_ENABLED=true`. Read only. |
-| 5.0 PTU | `server.game.telemetry.enabled=1` in the channel's `user.cfg`. Reads, and takes commands. |
-
-`Game.log` says `Local services server is running on 127.0.0.1:2942` when the game starts it. The stream begins once your character spawns. The status screen says **Telemetry linked** until then, **Telemetry live** after, and **Telemetry: no answer** when it's turned on but the running game doesn't answer (restart the RSI Launcher). The port is `grpc.client.server.port` in `user.cfg`, or 2942.
+| Telemetry linked | The game answers; it starts sharing once your character spawns |
+| Telemetry live | State is arriving |
+| Telemetry: passphrase needed | The game refused the passphrase or has none yet. Set Game Telemetry to Yes in Options |
+| Telemetry: no answer | Turned on, but the game doesn't answer. Restart the RSI Launcher and the game |
 
 ## The service
 
-`sc.game.telemetry.v1.GameTelemetryService`. It uses plain HTTP/2 (h2c) on 127.0.0.1 only, with no TLS, no auth and no reflection. The console speaks it with `h2` and hand-written `prost` messages (`app/src-tauri/src/telemetry.rs`), so it has no protoc step.
+`sc.game.telemetry.v1.GameTelemetryService`, plain HTTP/2 (h2c) on 127.0.0.1. The console speaks it with `h2` and hand-written `prost` messages (`app/src-tauri/src/telemetry.rs`), so it has no protoc step.
 
 | RPC | Request | Response |
 |---|---|---|
-| `TelemetryStream` | empty | stream of frames, about 17 a second |
-| `ListTriggerableActions` | empty | `1: repeated { 1: action_name }`. Asked again every 5 s while it lists none (menu, loading), then every minute |
+| `TelemetryStream` | empty | stream of frames, up to 20 a second |
+| `ListTriggerableActions` | empty | `1: repeated { 1: action_name }`, 191 on 5.0 LIVE. Asked again every 5 s while it lists none (menu, loading), then every minute |
 | `TriggerGameAction` | `1: action_name`, `2: hold_ms` (optional) | `1: status`, `2: message` |
+
+gRPC errors that matter: 16 no or wrong passphrase (also ends a running stream when you make a new one), 14 no passphrase set yet, 8 too many calls.
 
 `TriggerGameAction` status: 1 ok, 2 unknown action, 3 map inactive (not in this seat or mode), 4 rate limited, 5 failed, 6 hold not allowed, 7 filtered.
 
@@ -39,31 +59,33 @@ Frame: `3: vehicle`, `4: weapons`, `6: actor`, `8: turret`. Each section counts 
 |---|---|
 | `1 name`, `2 class_name` | which ship |
 | `5 lights_enabled` | Lights |
+| `6 doors` | `1 open_state` for Doors. `2 lock_state` doesn't follow the locks, so it isn't used |
 | `7 annunciators` (`1 pwr` … `10 misl`) | the ten warning lights: 1 nominal, 2 off, 3/4 minor flashing/on, 5/6 major flashing/on |
 | `8 flight.1 state` | `1 is_landed`; `2 gear`, `3 vtol`: 1 retracted, 2 deploying, 3 deployed, 4 retracting |
-| `8 flight.2 settings` | `{1 enabled, 2 active}` for `1` coupled (decoupled, 5.0 sends it with both false), `2` ESP, `3` gravity compensation, `4` G-safe, `5` cruise control (off comes empty, so sent and not active is off), `7` speed limiter, `8` proximity assist, `10` stability, `16` wind compensation. A setting the ship doesn't offer (`enabled` false) stays unknown. Also `12`/`13` advanced HUD in SCM/NAV, `19` light amplification. |
-| `8 flight.3 instruments` | `1 speed` (m/s), `2 hydrogen_fuel` (0–1), `3 heading` (°), `4 g_meter` (`1 current`, `2 max`), `5 boost` (`1 engaged`, `3 reserves` 0–1), `7 radar_altitude` (m; the largest float means none, and 4.10 always sends it), `8 vertical_speed_indicator` (m/s; exactly 0 reads as not sent) |
+| `8 flight.2 settings` | `{1 enabled, 2 active}` for `1` coupled, `2` ESP, `3` gravity compensation, `4` G-safe, `5` cruise control, `7` speed limiter, `8` proximity assist, `10` stability, `16` wind compensation. `enabled` is the switch, `active` whether it is acting now: G-safe in a quantum jump is on and not acting. Lamps and switches follow `enabled`; the Systems page shows On, Standby or Off. Also `12`/`13` advanced HUD in SCM/NAV, `19` light amplification. |
+| `8 flight.3 instruments` | `1 speed` (m/s), `2 hydrogen_fuel` and `3 quantum_fuel` (0–1), `10 heading` (°), `4 g_meter` (`1 current`, `2 max`), `5 boost` (`1 engaged`, `3 reserves` 0–1), `7 radar_altitude` (m), `8 vertical_speed_indicator` (m/s) |
 | `9 power` | `1` power plants, `2` engines, `3` weapons, `8` shield generators |
 | `10 shields.1 level` | 0–1 |
-| `11 health` | hull, 0–1; exactly 0 reads as not sent |
+| `11 health` | hull, 0–1 |
 | `12 master_mode` | `1 mode` (1 NAV, 2 SCM), `2 spooled` |
 
-**weapons**: `1 settings` (`4` staggered fire, `8` gimbals locked); `4 weapons` (`1 name`: item class, plus `_<instance id>` on 5.0; `2 is_powered`, `3 ready_to_fire`) for guns ready; `5 countermeasures` (`1 type`: 1 decoy, 2 noise; `2 amount`). The game sends no maximum.
+**weapons**: `1 settings` (`4` staggered fire, `8` gimbals locked); `4 weapons` (`1 name`: item class plus `_<instance id>`; `2 is_powered`, `3 ready_to_fire`) for guns ready, and only the active group is listed; `2 preset_index` (from 0) for the lit gun group; `5 countermeasures` (`1 type`: 1 decoy, 2 noise; `2 amount`). The game sends no maximum.
 
 **turret** (frame `8`): `1 light_amplification`.
 
-**actor**: `1 vitals` (`1` health, `2` oxygen, `3` hunger, `4` thirst, `5` body temperature as `{1 current, 2 max}`; `7 heart_rate`, `8 gravity`); `2 state` (`1 locomotion`: 1 on foot, 2 EVA, 3 seated; `2 crew_role`: 1 pilot, 2 gunner, 3 crew; `3 seat_name`); `3 environment` (`1 external_temperature`, `3 breathable_atmosphere`). Vitals show only on foot or in EVA.
+**actor**: `1 vitals` (`1` health, `2` oxygen, `3` hunger, `4` thirst, `5` body temperature as `{1 current, 2 max}`; `7 heart_rate`, `8 gravity`); `2 state` (`1 locomotion`: 1 on foot, 2 EVA, 3 seated; `2 crew_role`: 1 pilot, 2 gunner, 3 crew; `3 seat_name`; `5 operator_mode`: lights the operator mode keys, Scan mode and Missile mode, and opens a mining ship's page); `3 environment` (`1 external_temperature`, `3 breathable_atmosphere`). Vitals show only on foot or in EVA.
 
-4.10.3 LIVE (recorded in an RSI Galaxy) also leaves out shields, hull, master mode, vertical speed and radar altitude; the status display then shows only what came. `app/test/fixtures/telemetry-galaxy-410.json` is a frame from that recording.
+Readings that mean "none":
 
-In the schema but in none of our 4.10 or 5.0 PTU recordings: the operator mode (`actor.2 state.5`). The Multi-crew operator mode keys, Scan mode and Missile mode light from it if a build starts sending it.
+- Radar altitude with no ground below: the largest float, or about 5.9e10 m. The console takes 250 km and up as none.
+- `external_temperature` of -273.15.
+- `quantum_fuel` is left out with the engines off, and on ships with no quantum drive.
 
-Not sent, so never shown: door open and lock state (in the schema, empty in 5.0 PTU), port locks, flashlight, auto precision, the gun group, death and respawn. The game also refuses door, lock and port commands; your keys still work for those.
+Not sent, so never shown: port locks, flashlight, auto precision, missile count, ammo, power assignment, wear, death and respawn. Wheeled ground vehicles send no `vehicle` at all, and a ship's state arrives about five seconds after you sit down.
 
-## Waiting on the game
+`v_toggle_all_doorlocks` answers ok and locks nothing, so Door locks always sends your key.
 
-- **Rock and scan signatures.** The scan number shows only on the HUD. Neither 4.10 nor 5.0 sends it, and Game.log does not log it. Until a patch does, the **Decode signature** key reads it off the screen, once per tap (see the README). Check each patch's schema: once a value is sent, the key uses it instead.
-- **Operator mode.** 5.0's schema has it (`actor.state` field 5: scanning, mining, salvage and others), and the console decodes it to light Scan mode and, in a mining ship, open its page, but no recording so far has it. It stays dark until the game sends it.
+**Rock and scan signatures** show only on the HUD: neither the stream nor `Game.log` has them. The **Decode signature** key reads the number off the screen, once per tap (see the README).
 
 ## Recordings
 
@@ -72,8 +94,11 @@ Settings > Game link > Record telemetry saves up to ten minutes of the stream to
 1. One line of JSON: `{"app":"edge-cockpit","format":1,"service":…,"actions":[…],"presses":[[ms,action,result]…],"frames":N}`.
 2. Then per frame: milliseconds since the start (u32, big-endian), length (u32, big-endian), and the `TelemetryStream` message bytes.
 
-`app/test/fixtures/telemetry-prospector.json` is a real 5.0 PTU frame (MISC Prospector, landed, pilot seat) the tests run against.
+The passphrase is never in it.
+
+Frames the tests run against, in `app/test/fixtures/`: `telemetry-5.0.json` (5.0 LIVE and PTU, credited in the file) and `telemetry-prospector.json` (5.0 PTU, our own recording).
 
 ## References
 
-Field numbers are interop facts, checked against three independent extractions from the game binary: [Sokren/sc-telemetry-deck](https://github.com/Sokren/sc-telemetry-deck) (schema), [zolij/sc-telemetry-gateway](https://github.com/zolij/sc-telemetry-gateway) (Apache-2.0) and our own. No code or schema files are copied from them.
+- [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk), the official schema, and its [developer terms](https://developers.robertsspaceindustries.com/). Its licence isn't GPL compatible, so nothing is copied from it: field numbers are interop facts, and the messages here are our own.
+- [starglance](https://github.com/bradqui/starglance) (MIT): the 5.0 LIVE captures.

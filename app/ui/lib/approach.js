@@ -3,8 +3,8 @@
 // when Landed turns to Flying. It hands the page back 5 s after touchdown, or once radar altitude
 // has stayed above 400 m with the gear up for 5 s. The 300 to 400 m gap and the 5 s hold keep it
 // from flapping; the altitude rule re-arms only after the ship has been above 400 m.
-// 4.10 sends no radar altitude: there, gear up with the ship flying ends it, and after a takeoff
-// with the gear left down, flying faster than 150 m/s does.
+// Leaving a station there is no ground below, so no radar altitude: there, gear up with the ship
+// flying ends it, and after a takeoff with the gear left down, flying faster than 150 m/s does.
 export const OPEN_BELOW = 300, CLOSE_ABOVE = 400, HOLD_MS = 5000, SINKING = -1, CLEAR_SPEED = 150;
 const DOWN = new Set([2, 3]); // gear lowering or down
 const UP = 1;

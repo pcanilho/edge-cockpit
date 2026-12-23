@@ -105,8 +105,8 @@ export const onTelemetry = f => tauri?.event.listen('telemetry', e => f(e.payloa
 export const telemetryNow = () => tauri ? tauri.core.invoke('telemetry_now') : Promise.resolve(window.xfdTestTelemetry ?? null);
 /** Runs an action through the game: 'ok', or why not ('no-link', 'unknown', 'filtered'…). */
 export const gameAction = action => tauri ? tauri.core.invoke('game_action', { action, holdMs: null }) : Promise.resolve(window.xfdTestAction ? window.xfdTestAction(action) : 'no-link');
-export const telemetrySetup = () => tauri ? tauri.core.invoke('telemetry_setup') : Promise.resolve(window.xfdTestTelemetrySetup ?? { env: false, channels: [] });
-export const telemetryEnable = on => tauri ? tauri.core.invoke('telemetry_enable', { on }) : Promise.resolve(window.xfdTestTelemetrySetup = { env: on, channels: [['LIVE', on]] });
+export const telemetrySetup = () => tauri ? tauri.core.invoke('telemetry_setup') : Promise.resolve(window.xfdTestTelemetrySetup ?? []);
+export const telemetryEnable = on => tauri ? tauri.core.invoke('telemetry_enable', { on }) : Promise.resolve(window.xfdTestTelemetrySetup = [{ name: 'LIVE', on, actions: on }]);
 /** Starts (true) or stops and saves (false) a recording of the game link; resolves to the file when saved. */
 export const telemetryRecord = on => tauri ? tauri.core.invoke('telemetry_record', { on }) : Promise.resolve(on ? null : 'Documents\\Edge Cockpit\\telemetry.sctl');
 export const quit = () => tauri ? tauri.core.invoke('quit') : window.close();
@@ -140,7 +140,7 @@ const LOG_DEMO = [
 
 const DEMO = {
   ship: [
-    'Branch: sc-alpha-4.10.3',
+    'Branch: sc-alpha-5.0.0',
     '<AccountLoginCharacterStatus_Character> Character: createdAt 1 - updatedAt 1 - geid 2001 - accountId 1 - name pilot - state STATE_CURRENT',
     '<Context Establisher Done>',
     'Added notification "Entered Stanton Jurisdiction: " [1]',

@@ -22,7 +22,7 @@ export function statsOf(d) {
     kind: Object.entries(dmg.dps || {}).filter(([, v]) => v > 0).map(([k]) => k)[0] || null,
   };
 }
-/** '4.10.3-LIVE.13165946' -> '4.10.3-LIVE' */
+/** '5.0.0-LIVE.13468618' -> '5.0.0-LIVE' */
 export const patchOf = v => (typeof v === 'string' ? v.split('.').slice(0, 3).join('.') : null);
 
 const pending = new Map();
@@ -52,7 +52,7 @@ export async function gun(cls) {
   store.set(key, { at: Date.now(), g });
   return g;
 }
-/** 'KLWE_LaserRepeater_S2_878452447009' -> 'KLWE_LaserRepeater_S2': 5.0 adds the item's instance id. */
+/** 'KLWE_LaserRepeater_S2_878452447009' -> 'KLWE_LaserRepeater_S2': the game adds the item's instance id. */
 export const classOf = name => String(name || '').replace(/_\d{6,}$/, '');
 /** 'KLWE_LaserRepeater_S1' -> 'Laser repeater S1': what the class name says, until the Wiki answers. */
 export function plainName(cls) {

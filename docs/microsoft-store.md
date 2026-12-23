@@ -9,7 +9,7 @@ The package is unsigned: the Store signs MSIX packages itself, so no certificate
 1. Open a Partner Center account and reserve the name **Edge Cockpit**.
 2. Under Product identity, copy `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName` into the repository variables `MSIX_NAME`, `MSIX_PUBLISHER` and `MSIX_PUBLISHER_NAME`.
 3. Run the App workflow, download `edge-cockpit-msix` and upload the `.msix` to a new submission (product type MSIX).
-4. Justify the restricted capabilities: `runFullTrust` (desktop app: sends keys to the game, reads Game.log) and `unvirtualizedResources` (writes `GRPC_CLIENT_SERVER_ENABLED` to the user environment so the game turns on its telemetry API).
+4. Justify the restricted capability `runFullTrust` (desktop app: sends keys to the game, reads Game.log).
 
 `STORE_ID` in `site/build.py` shows the Store badge on the site; empty hides it.
 

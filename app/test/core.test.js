@@ -110,8 +110,8 @@ test('reads the build, kills, a wrecked ship and the location', () => {
   const s = lines.map(parseLine).filter(Boolean).reduce(reduce, EMPTY);
   assert.deepEqual(s.build, { branch: 'sc-alpha-4.3.2', changelist: '9876543' });
   assert.equal(version(s.build.branch), '4.3.2');
-  assert.equal(untested(s), false);
-  assert.equal(untested({ build: { branch: 'sc-alpha-5.0.0' } }), true);
+  assert.equal(untested(s), true);
+  assert.equal(untested({ build: { branch: 'sc-alpha-5.0.0' } }), false);
   assert.equal(s.kills, 1);
   assert.equal(s.wrecked, 1);
   assert.equal(placeName(s.location), 'Lorville');
