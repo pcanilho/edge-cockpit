@@ -232,6 +232,16 @@ for (const id of ids) {
     if (!want.test(text)) problems.push(`history ${tab} shows ${text.slice(0, 160)}`);
     await checkLabels(`log history ${tab}`);
     for (const t of await page.evaluate(() => [...document.querySelectorAll('#console .plate')].flatMap(p => window.__textCheck(p)))) problems.push(`log history ${tab}: ${t}`);
+    // The last column names the weekday: every one must fit, not only the one the fixture falls on.
+    if (tab === 'contracts' || tab === 'ships') {
+      const cut = await page.evaluate(lang => {
+        const td = document.querySelector('#lg-past tr:nth-child(2) td:last-child'), was = td.textContent, out = [];
+        for (let i = 0; i < 7; i++) { td.textContent = new Date(2026, 0, 5 + i).toLocaleDateString(lang, { weekday: 'long' }); if (td.scrollWidth > td.clientWidth) out.push(td.textContent); }
+        td.textContent = was;
+        return out;
+      }, LANG);
+      for (const d of cut) problems.push(`log history ${tab}: "${d}" is clipped`);
+    }
     if (shots) await page.screenshot({ path: join(shots, `log-history-${tab}.png`) });
   }
   // Contracts by kind: the fixture's contract logged no marker.
