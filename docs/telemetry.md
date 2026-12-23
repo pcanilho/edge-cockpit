@@ -101,6 +101,22 @@ The passphrase is never in it.
 
 Frames the tests run against, in `app/test/fixtures/`: `telemetry-5.0.json` (5.0 LIVE and PTU, credited in the file) and `telemetry-prospector.json` (5.0 PTU, our own recording).
 
+## Tests against the official SDK
+
+`app/src-tauri/contract` runs the console's own link against the mock game in CIG's SDK, with no game installed. Every pull request checks that:
+
+- each field the console reads has the same name, number and type in the official schema
+- the passphrase is read from the profile, sent once when refused, and picked up again after Regenerate
+- commands and all seven answers arrive, and the link survives bad frames, silence and a dropped stream
+
+```
+cd app/src-tauri/contract && cargo test   # needs protoc
+```
+
+The SDK is pinned to the tag in its `Cargo.toml` and fetched for the test only. Every Monday the same tests run against the newest tag, so a game patch that changes the schema shows up there first.
+
+The mock can't show what a real ship sends and when, or where the game saves the passphrase. That takes the game.
+
 ## References
 
 - [Star Citizen SDK](https://github.com/cig-oss/starcitizen-sdk), the official schema, and its [developer terms](https://developers.robertsspaceindustries.com/). Its licence isn't GPL compatible, so nothing is copied from it: field numbers are interop facts, and the messages here are our own.

@@ -1,0 +1,36 @@
+name: Telemetry contract
+
+# Every Monday: the telemetry link against the newest release of CIG's SDK, so a game patch that
+# changes the schema is noticed. Pull requests run the pinned release in check.yml.
+on:
+  schedule:
+    - cron: '41 5 * * 1'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: contract
+  cancel-in-progress: false
+
+jobs:
+  newest:
+    name: newest SDK
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The link agrees with the newest schema and mock game
+        working-directory: app/src-tauri/contract
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends protobuf-compiler
+          tag=$(git ls-remote --tags --refs https://github.com/cig-oss/starcitizen-sdk 'sc-*' | sed 's|.*refs/tags/||' | sort -V | tail -1)
+          [ -n "$tag" ] || { echo "No SDK release found."; exit 1; }
+          echo "Newest SDK: $tag" | tee -a "$GITHUB_STEP_SUMMARY"
+          sed -i -E "s/tag = \"sc-[^\"]+\"/tag = \"$tag\"/" Cargo.toml
+          cargo test --test contract
