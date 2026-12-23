@@ -1522,7 +1522,31 @@ svg.gx { display: block; overflow: visible; }
 .custom-screen.gauged > .cs-v > svg.gx { width: 100%; height: 100%; }
 .tl-lamps.fill { margin: 4px 12px 0; height: calc(100% - 14px); }
 .tl-lamps.fill b { height: auto; }
-.tl-spool { margin-top: 18px; }
+/* Quantum: the drive's steps, the jump and where you are. */
+.tl-q { position: relative; z-index: 1; height: 100%; padding: 24px 28px; display: flex; flex-direction: column; }
+.tl-q i, .tl-place i { display: block; font: 700 13px/1.2 var(--hud); letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }
+.tl-q b, .tl-place b { font: 600 32px/1.1 var(--body); color: var(--ink); }
+.tl-q b small { margin-left: 8px; font-size: 18px; color: var(--muted); }
+.tl-q .steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; }
+.tl-q .steps span { height: 50px; border-radius: 6px; display: flex; align-items: center; justify-content: center; text-align: center; background: #071119; box-shadow: inset 0 0 0 2px #ffffff14; font: 700 14px/1.1 var(--hud); letter-spacing: .1em; color: var(--dim); text-transform: uppercase; }
+.tl-q .steps .done { color: var(--ok); box-shadow: inset 0 0 0 2px #5fe0a0aa; }
+.tl-q .steps .now { color: var(--cyan); background: #0b3d4c; box-shadow: inset 0 0 0 2px var(--cyan); }
+.tl-q .to { flex: 1; display: flex; justify-content: space-between; align-items: center; gap: 24px; }
+.tl-q .to b { display: block; margin-top: 12px; font-size: 48px; line-height: 1.05; }
+.tl-q .to .eta { flex: none; text-align: right; } .tl-q .to .eta b { font-family: var(--mono); font-weight: 500; color: var(--cyan); }
+.tl-q .bar { height: 18px; border-radius: 9px; overflow: hidden; background: #0c1a22; }
+.tl-q .bar u { display: block; height: 100%; background: var(--cyan); transform-origin: 0 50%; }
+.tl-q .vals { margin-top: 26px; display: grid; grid-template-columns: 1.5fr 1fr 1.2fr .8fr; gap: 16px; }
+.tl-q .vals b { display: block; margin-top: 10px; font: 500 30px/1 var(--mono); } .tl-q .vals b.ok { color: var(--ok); }
+.tl-q .none { margin: auto; text-align: center; font: 700 20px/1.6 var(--hud); letter-spacing: .2em; color: var(--muted); text-transform: uppercase; } .tl-q .none small { display: block; font-size: 14px; color: var(--dim); }
+.tl-place { position: absolute; z-index: 1; inset: 120px 30px 26px; display: flex; flex-direction: column; }
+.tl-place p { margin-top: 18px; font: 600 20px/1 var(--body); color: var(--dim); }
+.tl-place ol { list-style: none; margin: 16px 0 0; padding: 0; flex: 1; }
+.tl-place li { position: relative; padding: 0 0 18px 40px; font: 600 21px/1.15 var(--body); color: var(--muted); }
+.tl-place li::before { content: ""; position: absolute; left: 8px; top: 7px; width: 10px; height: 10px; border-radius: 50%; background: #3a4c5a; }
+.tl-place li:not(:last-child)::after { content: ""; position: absolute; left: 12px; top: 20px; bottom: -5px; width: 2px; background: #2a3a46; }
+.tl-place li:last-child { font-size: 32px; color: var(--ink); } .tl-place li:last-child::before { left: 4px; top: 10px; width: 18px; height: 18px; background: var(--cyan); }
+.tl-place .law { padding-top: 20px; border-top: 1px solid #ffffff16; } .tl-place .law b { display: block; margin: 8px 0 20px; font-size: 25px; } .tl-place .law b:last-child { margin-bottom: 0; } .tl-place .law b.am { color: var(--hold); }
 /* Ship in 3D (ship3d.js) */
 .s3 { position: absolute; border-radius: 10px; overflow: hidden; touch-action: none; background: radial-gradient(60% 75% at 50% 52%, #0f2633, #040a0e 72%); box-shadow: 0 0 0 3px #08090b, 0 0 0 4px #ffffff14, inset 0 0 40px #000; }
 .s3::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: repeating-linear-gradient(0deg, #58d2f007 0 1px, transparent 1px 32px), repeating-linear-gradient(90deg, #58d2f007 0 1px, transparent 1px 32px); }

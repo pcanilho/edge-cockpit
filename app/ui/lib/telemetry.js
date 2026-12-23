@@ -55,6 +55,17 @@ export function jump(live) {
   return { going: q.state === 4, to: q.destination?.display_name || null, eta: finite(q.eta_seconds) ? q.eta_seconds : null, km: m ? q.remaining_distance_m / 1000 : null, calibrated: q.calibration_ratio || 0 };
 }
 
+/** The step the quantum drive is on (0 spool, 1 calibrate, 2 align, 3 jump, 4 cool down) and how many are behind it. */
+export function driveStep(q, mode) {
+  if (q.state === 5) return { now: 4, done: 0 };
+  if (q.state === 4) return { now: 3, done: 3 };
+  if (q.state === 3) return { now: 2, done: 2 };
+  if (q.state !== 2 || mode !== 1) return { now: -1, done: 0 };
+  if (q.spool_ratio < 1) return { now: 0, done: 0 };
+  if (q.calibration_ratio >= 1) return { now: -1, done: 2 };
+  return { now: q.calibration_ratio > 0 ? 1 : -1, done: 1 };
+}
+
 /**
  * The warning lights that need you. In a quantum jump the game lights Thrusters as a major warning:
  * they are off because the drive is flying.

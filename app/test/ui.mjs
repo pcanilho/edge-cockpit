@@ -96,6 +96,8 @@ async function checkLabels(where, sheet = false, pg = page) {
       // Scrolled out of a scrolling list (the key picker's) isn't cut off.
       const sc = el.closest('.pick-grid');
       if (sc && sc.scrollHeight > sc.clientHeight + 1) { const r = el.getBoundingClientRect(), f = sc.getBoundingClientRect(); if (r.top < f.top || r.bottom > f.bottom) continue; }
+      // The marks of a moving scale slide out past its edge.
+      if (el.closest('svg [clip-path]')) continue;
       const frame = el.closest(FRAMES);
       if (!frame) { out.push(`${text}: outside any frame`); continue; }
       const fr = frame.getBoundingClientRect();
@@ -1439,6 +1441,25 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   if (st1.where !== 'Orison' || st1.kind !== `${T('status.contract')} · ${T('status.steps', { done: 1, total: 2 })}` || st1.obj !== 'Go to Shuttle Stop' || st1.text !== 'Orison Platforms Under Attack') problems.push(`status in Orison: ${JSON.stringify(st1)}`);
   await checkLabels('status in Orison', false, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'telemetry-orison.png') });
+  await pg.evaluate(u => window.xfd.telemetry(u), G);
+  // The Quantum page: the step, the target, the arrival and how far along the jump is, then calibrating at Orison.
+  const far = structuredClone(G);
+  far.live.vehicle.quantum_travel.remaining_distance_m *= 4;
+  await pg.evaluate(() => window.xfd.show('tl-quantum'));
+  for (const u of [far, G]) await pg.evaluate(u => window.xfd.telemetry(u), u);
+  const drive = () => pg.evaluate(() => ({
+    now: [...document.querySelectorAll('#console .steps span')].findIndex(e => e.className === 'now'), done: document.querySelectorAll('#console .steps .done').length,
+    to: document.querySelector('#console .tl-q .to b').textContent, eta: document.querySelector('#console .tl-q .eta b')?.textContent, bar: document.querySelector('#console .tl-q .bar u').style.transform,
+    place: [...document.querySelectorAll('#console .tl-place li')].map(e => e.textContent).join(' > '),
+  }));
+  const q0 = await drive();
+  if (q0.now !== 3 || q0.done !== 3 || q0.to !== 'Crusader' || q0.eta !== '3.9 s' || q0.bar !== 'scaleX(0.75)' || q0.place !== 'Stanton System') problems.push(`Quantum page in a jump: ${JSON.stringify(q0)}`);
+  await checkLabels('Quantum page in a jump', false, pg);
+  if (shots) await pg.screenshot({ path: join(shots, 'telemetry-quantum.png') });
+  await pg.evaluate(u => window.xfd.telemetry(u), linkUpdate('cruise'));
+  const q1 = await drive();
+  if (q1.now !== 1 || q1.done !== 1 || q1.eta || q1.place !== 'Stanton System > Crusader > Orison') problems.push(`Quantum page while calibrating: ${JSON.stringify(q1)}`);
+  await checkLabels('Quantum page while calibrating', false, pg);
   await pg.evaluate(u => window.xfd.telemetry(u), G);
   // The game refuses the passphrase: the chip says so and nothing is claimed.
   await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'locked', actions: [], live: { vehicle: null, weapons: null, actor: null } }), G);

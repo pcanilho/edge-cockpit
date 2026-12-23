@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { switchesOf, operatorMode, keyLamps, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame, whereabouts, contract, jump, warnings } from '../ui/lib/telemetry.js';
+import { switchesOf, operatorMode, keyLamps, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame, whereabouts, contract, jump, warnings, driveStep } from '../ui/lib/telemetry.js';
 import { Keys, RENAMED } from '../ui/lib/renamed.js';
 
 const U = JSON.parse(readFileSync(new URL('./fixtures/telemetry-prospector.json', import.meta.url)));
@@ -187,4 +187,18 @@ test('Thrusters is no warning in a quantum jump', () => {
   assert.equal(F.jump.vehicle.annunciators.thr, 6);
   assert.equal(warnings(F.jump.vehicle).thr, 1);
   assert.equal(warnings({ ...F.jump.vehicle, quantum_travel: { state: 2 } }).thr, 6);
+});
+
+test('the drive\'s step follows spool, calibration and state', () => {
+  const at = (state, spool_ratio, calibration_ratio, mode = 1) => { const s = driveStep({ state, spool_ratio, calibration_ratio }, mode); return [s.now, s.done]; };
+  assert.deepEqual(at(2, 0.4, 0), [0, 0]);
+  assert.deepEqual(at(2, 1, 0), [-1, 1]);
+  assert.deepEqual(at(2, 1, 0.3), [1, 1]);
+  assert.deepEqual(at(2, 1, 1), [-1, 2]);
+  assert.deepEqual(at(3, 1, 1), [2, 2]);
+  assert.deepEqual(at(4, 1, 1), [3, 3]);
+  assert.deepEqual(at(5, 0.2, 0), [4, 0]);
+  // In SCM the drive stands by; off is off.
+  assert.deepEqual(at(2, 0, 0, 2), [-1, 0]);
+  assert.deepEqual(at(1, 0, 0), [-1, 0]);
 });
