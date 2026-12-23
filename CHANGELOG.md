@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+- **Telemetry works on Star Citizen 5.0 LIVE.** The live game wants a passphrase on every call, so older versions can't link. The console finds it in your game profile and sends it only to the game. If you turned telemetry on before, tap Settings › Game link › Turn telemetry on once more (commands have their own switch now), then restart the RSI Launcher and the game.
+- **Passphrase needed.** When the game refuses the link, the status screen, Settings and the welcome screen say so and where to fix it.
+- **More from the game.** Quantum fuel, open doors, the selected gun group, and the operator mode on its keys, Scan mode and Missile mode.
+- **Switches show the switch.** G-safe, ESP and proximity assist read On while they are on, also when they have nothing to do. The Systems page shows On, Standby or Off.
+- **Radar altitude** no longer reads a false height away from a planet.
+- **A `user.cfg` that can't be read is left alone** instead of being replaced.
+- **Star Citizen 4.10 support is gone**, with its environment variable. The Store version asks for fewer permissions.
+- Weekday names fit the Log page's Contracts table in Portuguese.
+
 ## 0.14.3
 
 - **Security fixes in the libraries.** serde_json 1.0.157 fixes three advisories (RUSTSEC-2026-0649, 0650 and 0659), with Tauri CLI 2.13.0 and other updated libraries. Nothing changes on screen.

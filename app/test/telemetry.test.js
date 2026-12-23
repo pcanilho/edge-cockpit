@@ -6,38 +6,53 @@ import { Keys, RENAMED } from '../ui/lib/renamed.js';
 
 const U = JSON.parse(readFileSync(new URL('./fixtures/telemetry-prospector.json', import.meta.url)));
 const live = U.live;
+// Real 5.0 frames: a landed Prospector (LIVE), and an F8C cruising, jumping and on gun group 2.
+const F = JSON.parse(readFileSync(new URL('./fixtures/telemetry-5.0.json', import.meta.url)));
 
 test('switches read from a real frame', () => {
   assert.deepEqual(switchesOf(live), {
     power: true, pwr_thr: false, pwr_shd: true, pwr_wpn: true, lights: false, gear: true, vtol: true,
-    decoupled: false, limiter: true, gsafe: false, esp: false, prox: false, stability: true, gravcomp: true, windcomp: true,
-    lightamp: false, advhud: false, navmode: 'scm', gimbal: true, stagger: false,
+    decoupled: false, limiter: true, gsafe: true, esp: true, prox: true, stability: true, gravcomp: true, windcomp: true,
+    lightamp: false, advhud: false, navmode: 'scm', gimbal: true, stagger: false, guns: 0,
   });
 });
 
-test('the operator mode lights the scan and industrial modes on 5.0 only', () => {
+test('real 5.0 frames: the assists read their switch, not whether they act right now', () => {
+  // G-safe and ESP stay switched on through a jump, though neither acts in it.
+  assert.deepEqual(F.jump.vehicle.flight.settings.ifcs_g_safe, { enabled: true, active: false });
+  for (const f of [F.landed, F.cruise, F.jump]) { const s = switchesOf(f); assert.ok(s.gsafe && s.esp && s.prox && s.decoupled === false); }
+  assert.equal(switchesOf(F.landed).doors, false);
+  assert.equal(switchesOf({ vehicle: { ...F.landed.vehicle, doors: { open_state: 1, lock_state: 2 } } }).doors, true);
+  assert.equal(switchesOf(F.cruise).guns, 0);
+  assert.equal(switchesOf(F.group2).guns, 1);
+  assert.deepEqual(keyLamps(F.cruise), { cruise: true, op_flight: false, op_guns: false, missile: false, op_scan: false, op_quantum: true });
+  assert.equal(keyLamps(F.landed).op_guns, true);
+});
+
+test('the operator mode lights the scan and industrial modes', () => {
   const st = m => ({ actor: { state: { crew_role: 1, operator_mode: m } } });
   assert.deepEqual(switchesOf(st(7)), { scan: false, industrial: true });
   assert.deepEqual(switchesOf(st(11)), { scan: false, industrial: true });
   assert.deepEqual(switchesOf(st(6)), { scan: true, industrial: false });
   assert.deepEqual(switchesOf(st(2)), { scan: false, industrial: false });
-  // 4.10 doesn't send it: both stay unknown.
+  // Only sent while seated: both stay unknown.
   assert.deepEqual(switchesOf(st(undefined)), {});
   assert.equal(operatorMode(st(0)), null);
 });
 
 test('nothing is claimed without the section', () => {
   assert.deepEqual(switchesOf({}), {});
-  assert.deepEqual(switchesOf({ weapons: live.weapons }), { gimbal: true, stagger: false });
-  // A setting the ship doesn't offer stays unknown.
+  assert.deepEqual(switchesOf({ weapons: { ...live.weapons, weapons: [] } }), { gimbal: true, stagger: false });
+  // Off comes as neither enabled nor active; not sent at all stays unknown.
   const v = structuredClone(live.vehicle); v.flight.settings.ifcs_g_safe = { enabled: false, active: false }; v.flight.settings.ifcs_esp = null;
   const s = switchesOf({ vehicle: v });
-  assert.ok(!('gsafe' in s) && !('esp' in s));
+  assert.equal(s.gsafe, false);
+  assert.ok(!('esp' in s));
   // Gear and VTOL the ship doesn't have.
   v.flight.state.gear = null; v.flight.state.vtol = null;
   assert.ok(!('gear' in switchesOf({ vehicle: v })));
-  // Doors, port locks and the gun group are never claimed: the game doesn't send them.
-  for (const k of ['doors', 'doorlocks', 'portlocks', 'guns', 'autoprec', 'rotlock']) assert.ok(!(k in s));
+  // Doors only once the game sends them; door locks (sent, but wrong) and what it never sends, never.
+  for (const k of ['doors', 'doorlocks', 'portlocks', 'autoprec', 'rotlock']) assert.ok(!(k in s));
 });
 
 test('deploying counts as down, retracting as up', () => {
@@ -67,9 +82,12 @@ test('counts, guns and lights', () => {
 test('instruments, with the no-ground altitude left out', () => {
   assert.deepEqual(instruments(live.vehicle), { shields: 100, hull: 100, boost: 100, speed: 0, radarAlt: 4.433704, vertical: 0 });
   const v = structuredClone(live.vehicle);
-  v.flight.instruments.radar_altitude = 3.4028235e38; v.health = 0; v.shields = null;
+  v.flight.instruments.radar_altitude = 3.4028235e38; v.health = null; v.shields = null;
   const i = instruments(v);
   assert.equal(i.radarAlt, null); assert.equal(i.hull, null); assert.equal(i.shields, null);
+  // The other value 5.0 sends for no ground below, and a hull really at 0.
+  v.flight.instruments.radar_altitude = 5.946e10; v.health = 0;
+  assert.equal(instruments(v).radarAlt, null); assert.equal(instruments(v).hull, 0);
   assert.equal(shipLine(live), 'Pilot seat · Landed · SCM spooled');
 });
 
@@ -79,6 +97,10 @@ test('vitals only on foot or in EVA', () => {
   const v = vitals({ actor: a });
   assert.equal(v.health.pct, 100); assert.equal(v.hunger.pct, 73); assert.equal(v.thirst.pct, 39);
   assert.equal(v.heart, 61); assert.equal(v.breathable, true); assert.equal(v.eva, false);
+  // Absolute zero is no reading.
+  a.environment.external_temperature = -273.15;
+  assert.equal(vitals({ actor: a }).outside, null);
+  assert.equal(vitals(F.onfoot).health.pct, 100);
 });
 
 test('presses go through the game only for actions it takes', () => {
@@ -88,20 +110,15 @@ test('presses go through the game only for actions it takes', () => {
   assert.equal(viaGame(U, k, 'down', true), false);
   assert.equal(viaGame(U, { action: 'v_eject' }, 'tap', true), false);
   assert.equal(viaGame({ ...U, link: 'off' }, k, 'tap', true), false);
+  // The game answers ok to the door locks and locks nothing: the key does it.
+  const locks = 'v_toggle_all_doorlocks';
+  assert.equal(viaGame({ ...U, actions: [locks] }, { action: locks }, 'tap', true), false);
 });
 
-test('4.10.3 LIVE leaves out shields, hull, master mode and vertical speed: none is shown', () => {
-  // From a recording on 4.10.3 LIVE (RSI Galaxy, flying), as the app passes it on.
-  const v = { name: 'RSI_Galaxy_929237689784', class_name: 'RSI_Galaxy', lights_enabled: false, shields: null, health: 0, master_mode: null,
-    flight: { state: { is_landed: false, gear: 1, vtol: 1 }, settings: { ifcs_coupled: { enabled: true, active: true } },
-      instruments: { speed: 12.34, boost: { engaged: true, reserves: 0.9977, critical: false }, radar_altitude: 3.4028234663852886e38, vertical_speed_indicator: 0 } } };
-  assert.deepEqual(instruments(v), { shields: null, hull: null, boost: 99, speed: 12, radarAlt: null, vertical: null });
-  assert.equal(shipLine({ vehicle: v, actor: { state: { crew_role: 1 } } }), 'Pilot seat · Flying');
-});
-
-test('decoupled: 5.0 sends coupled as neither offered nor active', () => {
+test('decoupled comes as coupled neither enabled nor active', () => {
   const at = c => switchesOf({ vehicle: { flight: { settings: { ifcs_coupled: c } } } }).decoupled;
   assert.equal(at({ enabled: true, active: true }), false);
+  assert.equal(at({ enabled: true, active: false }), false, 'coupled, with the flight computer idle');
   assert.equal(at({ enabled: false, active: false }), true);
   assert.equal(at(null), undefined);
 });
@@ -133,12 +150,8 @@ test('a ring gauge glows as one group, not one blur per lit segment', async () =
 });
 
 test('cruise control lights from the game, and operator mode keys only when it is sent', () => {
-  const galaxy = JSON.parse(readFileSync(new URL('./fixtures/telemetry-galaxy-410.json', import.meta.url))).live;
-  // 4.10 in flight with cruise on; the 5.0 Prospector, landed, sends it empty: off.
-  assert.deepEqual(keyLamps(galaxy), { cruise: true });
   assert.deepEqual(keyLamps(live), { cruise: false });
   assert.deepEqual(keyLamps({}), {});
-  // No recording carries the operator mode yet: nothing lights until it comes.
   const scanning = { ...live, actor: { ...live.actor, state: { ...live.actor.state, operator_mode: 6 } } };
   assert.deepEqual(keyLamps(scanning), { cruise: false, op_flight: false, op_guns: false, missile: false, op_scan: true, op_quantum: false });
 });

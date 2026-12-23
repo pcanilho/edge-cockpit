@@ -6,7 +6,7 @@ import { plate, screen, keycap, onOffKey, h, icon, esc, pressable } from './cont
 import { model as fyModel, paints as fyPaints } from './outlines.js';
 import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
-import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS } from './lib/telemetry.js';
+import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside } from './lib/telemetry.js';
 import { group, trf, NUMS } from './lib/i18n.js';
 
 const { C, T, mono } = G;
@@ -32,17 +32,8 @@ export const TELE_PAGES = [
 ];
 export const isTele = id => typeof id === 'string' && id.startsWith('tl-');
 
-// What the game has sent since the link came up: a page this game build can't fill steps out of
-// the way (4.10.3 sends no radar altitude or vertical speed, so Approach would be all "Not sent").
-let sent = new Set();
-/** The link went down: forget, since the next game may be another build. */
-export function forget() { sent = new Set(); }
-const NEEDS = {
-  'tl-approach': () => sent.has('ralt') || sent.has('vsi'),
-  'tl-turret': live => isGunner(live),
-};
-/** Why a page isn't in the swipe right now, or '' when it is there. */
-export const waitsFor = (id, live) => (NEEDS[id]?.(live) ?? true) ? '' : id === 'tl-turret' ? S.waitsGunner : S.waitsRadar;
+/** Why a page isn't in the swipe right now, or '' when it is there: Turret needs a gunner's seat. */
+export const waitsFor = (id, live) => (id !== 'tl-turret' || isGunner(live) ? '' : S.waitsGunner);
 /** The pages to step through: the ones the game can fill now, less those you hid. */
 export function pages(live, hidden = K?.hidden?.() || []) {
   const list = TELE_PAGES.filter(p => !hidden.includes(p.id) && !waitsFor(p.id, live));
@@ -58,7 +49,6 @@ export const init = ctx => {
 };
 
 // ---------- reading the update ----------
-const finite = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e30;
 const pct = v => (finite(v) ? Math.max(0, Math.min(100, Math.floor(v * 100 + 1e-6))) : null);
 const ANN = ['pwr', 'wpn', 'thr', 'shld', 'cool', 'qdrv', 'radr', 'prox', 'hit', 'misl'];
 /** The warning lights in words: the game's own short codes would truncate them. */
@@ -75,18 +65,15 @@ export function flightOf(live) {
   return {
     v,
     speed: i && finite(i.speed) ? i.speed : null,
-    // 4.10 never sends it, and an unsent value reads 0: exactly 0 counts as not sent.
-    vsi: i && finite(i.vertical_speed_indicator) && i.vertical_speed_indicator !== 0 ? i.vertical_speed_indicator : null,
-    // 0 is what an unsent value looks like, and 4.10 sends the largest float all the time,
-    // on the ground too, so neither is a reading.
-    ralt: i && finite(i.radar_altitude) && i.radar_altitude > 0 && i.radar_altitude < 1e30 ? i.radar_altitude : null,
+    vsi: i && finite(i.vertical_speed_indicator) ? i.vertical_speed_indicator : null,
+    ralt: radarAlt(i),
     hdg: i && finite(i.heading) ? i.heading : null,
     g: i?.g_meter && finite(i.g_meter.current) && finite(i.g_meter.max) ? i.g_meter : null,
     boost: i?.boost || null,
     h2: i && finite(i.hydrogen_fuel) ? i.hydrogen_fuel : null,
+    qt: i && finite(i.quantum_fuel) ? i.quantum_fuel : null,
     shields: v?.shields ? v.shields.level : null,
-    // A hull of exactly 0 is what an unsent value looks like.
-    hull: v?.health > 0 ? v.health : null,
+    hull: v?.health ?? null,
     ann: v?.annunciators || null,
     mode: v?.master_mode?.mode ?? null,
     spooled: v?.master_mode ? !!v.master_mode.spooled : null,
@@ -305,11 +292,10 @@ function touchdown(d) {
   const s = d.v?.flight?.settings;
   const dep = v => (v == null ? ['na', '—'] : [v === 3 ? 'on' : 'am', DEP[v]]);
   const yes = (v, a, b) => (v == null ? ['na', '—'] : [v ? 'on' : 'am', v ? a : b]);
-  const prox = s?.ifcs_proximity_assist?.enabled ? !!s.ifcs_proximity_assist.active : null;
-  // Decoupled comes as coupled neither offered nor active (5.0, checked in game): any coupled
-  // that is sent and not active is decoupled. Not sent at all: unknown.
-  const coupled = s?.ifcs_coupled ? !!(s.ifcs_coupled.enabled && s.ifcs_coupled.active) : null;
-  const rows = [[S.gear, dep(d.gear)], [S.vtol, dep(d.vtol)], [S.lights, yes(d.v ? !!d.v.lights_enabled : null, S.on, S.off)], [S.proximityAssist, yes(prox, S.active, S.standby)], [S.flight, yes(coupled, S.coupled, S.decoupled)], [S.state, d.landed == null ? ['na', '—'] : [d.landed ? 'on' : '', d.landed ? S.landed : S.flying]]];
+  const pa = s?.ifcs_proximity_assist, coupled = s?.ifcs_coupled ? !!s.ifcs_coupled.enabled : null;
+  // On is the switch; it stands by until something is close.
+  const prox = !pa ? ['na', '—'] : pa.enabled ? ['on', pa.active ? S.active : S.standby] : ['am', S.off];
+  const rows = [[S.gear, dep(d.gear)], [S.vtol, dep(d.vtol)], [S.lights, yes(d.v ? !!d.v.lights_enabled : null, S.on, S.off)], [S.proximityAssist, prox], [S.flight, yes(coupled, S.coupled, S.decoupled)], [S.state, d.landed == null ? ['na', '—'] : [d.landed ? 'on' : '', d.landed ? S.landed : S.flying]]];
   return `<div class="cap-t">${S.touchdownCheck}</div><div class="tl-check">${rows.map(([n, [c, t]]) => `<b class="${c}"><span><i></i>${n}</span><em>${t}</em></b>`).join('')}</div>`;
 }
 function sink(d) {
@@ -340,15 +326,16 @@ function bus(d) {
 function ifcs(d) {
   const v = d.v, s = v?.flight?.settings;
   if (!s) return NOT(572, 640, v ? S.ifcsNotSent : S.notInShip);
-  const av = a => (!a?.enabled ? 'na' : a.active ? 'on' : 'off');
-  // Cruise off comes as an empty value (4.10 and 5.0 alike), so sent but not active is off.
+  // `enabled` is the switch, `active` whether it acts right now (lib/telemetry.js).
+  const av = a => (!a ? 'na' : a.enabled ? 'on' : 'off');
+  const assist = (n, a) => cell(n, av(a), a?.enabled && !a.active ? S.standby : '');
   const cell = (n, st, txt) => `<b class="${st}">${n}<em>${txt || (st === 'on' ? S.on : st === 'off' ? S.off : S.unavailable)}</em></b>`;
   const mode = d.mode;
   const hud = mode === 1 || mode === 2 ? ((mode === 1 ? s.advanced_hud_enabled_nav : s.advanced_hud_enabled_scm) ? 'on' : 'off') : 'na';
   return `<div class="tl-ifcs">${[
-    cell(S.ifcs.coupled, s.ifcs_coupled ? (s.ifcs_coupled.enabled && s.ifcs_coupled.active ? 'on' : 'off') : 'na'), cell(S.ifcs.limiter, av(s.ifcs_speed_limiter)), cell(S.ifcs.cruise, s.ifcs_cruise_mode ? (s.ifcs_cruise_mode.active ? 'on' : 'off') : 'na'),
-    cell(S.ifcs.esp, av(s.ifcs_esp)), cell(S.ifcs.gSafe, av(s.ifcs_g_safe)), cell(S.ifcs.proximity, av(s.ifcs_proximity_assist)),
-    cell(S.ifcs.stability, av(s.ifcs_stability)), cell(S.ifcs.gravity, av(s.ifcs_gravity_compensation)), cell(S.ifcs.wind, av(s.ifcs_wind_compensation)),
+    assist(S.ifcs.coupled, s.ifcs_coupled), assist(S.ifcs.limiter, s.ifcs_speed_limiter), assist(S.ifcs.cruise, s.ifcs_cruise_mode),
+    assist(S.ifcs.esp, s.ifcs_esp), assist(S.ifcs.gSafe, s.ifcs_g_safe), assist(S.ifcs.proximity, s.ifcs_proximity_assist),
+    assist(S.ifcs.stability, s.ifcs_stability), assist(S.ifcs.gravity, s.ifcs_gravity_compensation), assist(S.ifcs.wind, s.ifcs_wind_compensation),
     cell(S.ifcs.hud, hud, hud === 'na' ? '—' : ''), cell(S.ifcs.lightAmp, s.flight_light_amplification ? 'on' : 'off'), cell(S.lights, v.lights_enabled ? 'on' : 'off'),
   ].join('')}</div>
   <div class="cap-t">${S.deploy}</div><div class="tl-lamps">${d.gear == null ? lamp('na', S.gear, '—') : lamp(depCls(d.gear), S.gearDep[d.gear])}${d.vtol == null ? lamp('na', S.vtol, '—') : lamp(depCls(d.vtol), S.vtolDep[d.vtol])}${d.landed == null ? lamp('na', S.state, '—') : lamp(d.landed ? 'on' : '', d.landed ? S.landed : S.flying)}</div>
@@ -424,7 +411,7 @@ function env(live) {
   const vt = live?.actor?.vitals, e = live?.actor?.environment;
   if (!vt && !e) return NOT(552, 470);
   const body = vt?.body_temperature && finite(vt.body_temperature.current) ? vt.body_temperature.current : null;
-  const out = e && finite(e.external_temperature) ? e.external_temperature : null;
+  const out = outside(e);
   return G.svg(552, 470, (body == null ? T(110, 240, 13, S.g.bodyNotSent, { c: C.dim, ls: 2 }) : G.thermo(110, 120, 230, body, { min: 30, max: 42, step: 2, c: STEP_C[bodyStep(body)], title: S.g.body, dp: 1, marks: [...BODY_STEPS.cold, ...BODY_STEPS.hot] }))
     + (out == null ? T(300, 240, 13, S.g.outsideNotSent, { c: C.dim, ls: 2 }) : G.thermo(300, 120, 230, out, { min: -40, max: 60, step: 20, c: C.cyan, title: S.g.outside, dp: 0 }))
     + (vt && finite(vt.gravity) ? mono(470, 150, 40, vt.gravity.toFixed(2), { c: C.ink }) + T(470, 186, 12, S.g.gravity, { c: C.muted, ls: 3 }) : ''));
@@ -473,8 +460,6 @@ export function observe(live, now = performance.now()) {
   if (d.hull != null && hu0 != null && d.hull < hu0 - 0.0005) { trend.lost = (trend.hit != null && now - trend.hit < 1500 ? trend.lost : 0) + (hu0 - d.hull); trend.hit = now; }
   sample(trend.sh, d.shields, now);
   sample(trend.hu, d.hull, now);
-  if (d.ralt != null) sent.add('ralt');
-  if (d.vsi != null) sent.add('vsi');
   const k = `${ship}:${d.mode}`;
   if (d.mode == null) spool = { key: '', t0: null, last: null };
   else if (k !== spool.key) spool = { key: k, t0: d.spooled ? null : now, last: spool.key.startsWith(ship + ':') ? spool.last : null };
@@ -525,8 +510,9 @@ function lasts(cx, cy, r, sec) {
 function fuelPlate(d) {
   const W = 552, H = 640;
   let s = G.hbar(30, 70, 492, 46, d.h2 == null ? null : pct(d.h2), { title: S.g.hydrogen, c: C.cyan, n: 26 });
-  s += G.hbar(30, 190, 492, 46, null, { title: S.g.quantumFuel, c: C.cyan, n: 26 });
-  s += T(276, 270, 12, S.g.noQuantumFuel, { c: C.dim, ls: 2.4 });
+  s += G.hbar(30, 190, 492, 46, d.qt == null ? null : pct(d.qt), { title: S.g.quantumFuel, c: C.cyan, n: 26 });
+  // Left out with the engines off, and on ships with no quantum drive.
+  if (d.qt == null && d.v) s += T(276, 270, 12, S.g.noQuantumFuel, { c: C.dim, ls: 2.4 });
   s += `<rect x="30" y="310" width="492" height="300" rx="10" fill="#02080c" stroke="#ffffff16"/>` + T(276, 350, 13, S.g.hydrogenLasts, { c: C.muted, ls: 4 });
   if (d.h2 == null) s += T(276, 460, 18, d.v ? S.g.notSentShip : S.g.notInShip, { c: C.dim, ls: 3 });
   else {

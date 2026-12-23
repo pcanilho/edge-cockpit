@@ -45,6 +45,14 @@ const RX = t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   browser.newContext = (o = {}) => ctx({ locale, ...o });
   browser.newPage = (o = {}) => pg({ locale, ...o });
 }
+// What the app passes to the UI for a real 5.0 frame (see the fixture's note); `ship` renames the ship.
+const FRAMES = JSON.parse(readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry-5.0.json'), 'utf8'));
+const GALAXY = { name: 'RSI Galaxy', class_name: 'RSI_Galaxy' };
+const linkUpdate = (frame, ship) => {
+  const live = structuredClone(FRAMES[frame]);
+  if (ship) Object.assign(live.vehicle, ship);
+  return { link: 'live', port: 2942, actions: [], live };
+};
 const page = await browser.newPage({ viewport: { width: 2560, height: 720 } });
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
@@ -672,7 +680,7 @@ await page.click('#lgd-done');
   if (shots) await page.screenshot({ path: join(shots, 'welcome-pages.png') });
   await page.click('[data-a=next]');
   // Telemetry: one tap turns it on, and the step says so.
-  await page.evaluate(() => { window.xfdTestTelemetrySetup = { env: false, channels: [] }; });
+  await page.evaluate(() => { window.xfdTestTelemetrySetup = []; });
   await checkLabels('welcome: telemetry off');
   if (shots) await page.screenshot({ path: join(shots, 'welcome-telemetry.png') });
   await page.click('[data-a=tele]');
@@ -1278,7 +1286,8 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
     cruise: document.querySelector('#console [data-k="Cruise control"] .lvt')?.textContent,
     locks: [...document.querySelectorAll('#console .tgl.dual')].find(e => /door locks/i.test(e.textContent))?.className,
   }));
-  if (fl.esp !== 'OFF') problems.push(`telemetry: ESP lamp reads ${fl.esp}`);
+  // ESP is switched on and not acting: the lamp is the switch.
+  if (fl.esp !== 'ON') problems.push(`telemetry: ESP lamp reads ${fl.esp}`);
   // The Prospector, landed, sends cruise control empty: off, which a lamp can say.
   if (fl.cruise !== 'OFF') problems.push(`telemetry: Cruise control lamp reads ${fl.cruise}`);
   // A key with no keyboard bind still works when the game takes its action: GAME on the cap, not unbound.
@@ -1337,9 +1346,9 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.waitForTimeout(100);
   await checkLabels('settings game link', true, pg);
   if (shots) await pg.screenshot({ path: join(shots, 'settings-link.png') });
-  // On for 4.10 and LIVE, but a PTU folder came later: the button turns on the rest, not off.
+  // On for LIVE, but a PTU folder came later: the button turns on the rest, not off.
   const part = await pg.evaluate(async () => {
-    window.xfdTestTelemetrySetup = { env: true, channels: [['LIVE', true], ['PTU', false]] };
+    window.xfdTestTelemetrySetup = [{ name: 'LIVE', on: true, actions: true }, { name: 'PTU', on: false, actions: false }];
     window.xfd.showSection('link'); await new Promise(r => setTimeout(r, 100));
     const out = [document.getElementById('tele-act').textContent, document.getElementById('tele-act-note').textContent];
     window.xfdTestTelemetrySetup = null; window.xfd.showSection('link'); await new Promise(r => setTimeout(r, 100));
@@ -1362,17 +1371,19 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'linked', live: { vehicle: null, weapons: null, actor: null } }), U);
   const linked = await sw();
   if (await chip() !== T('tele.chipLinked') || Object.values(linked).some(v => v !== '-')) problems.push(`telemetry: linked shows ${await chip()} ${JSON.stringify(linked)}`);
-  // A real 4.10.3 LIVE frame (RSI Galaxy, flying): no shields, hull, master mode or vertical speed,
-  // so the status shows only what came.
-  const G = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry-galaxy-410.json'), 'utf8'));
-  await pg.evaluate(() => window.xfd.feed(["CVehicleMovementBase::SetDriver: Local client node [1] granted control token for 'RSI_Galaxy_929237689784' [929237689784]"]));
+  // A real 5.0 frame in a quantum jump: the status shows what came, the cells what the systems do.
+  const G = linkUpdate('jump');
   await pg.evaluate(u => window.xfd.telemetry(u), G);
   await pg.evaluate(() => window.xfd.show('flight'));
   await pg.waitForTimeout(100);
-  const g410 = await pg.evaluate(() => ({ text: document.getElementById('tlm')?.innerText.replace(/\s+/g, ' '), chip: document.getElementById('tele-chip').textContent.trim() }));
-  if (!new RegExp(`${T('tele.boost')} 100%`, 'i').test(g410.text) || /shields|hull|vertical|radar/i.test(g410.text) || !new RegExp(`${T('tele.speed')} 339 m/s`, 'i').test(g410.text) || g410.chip !== T('chips.telemetryLive'))
-    problems.push(`telemetry 4.10: ${JSON.stringify(g410)}`);
-  if (shots) await pg.screenshot({ path: join(shots, 'telemetry-410.png') });
+  const jump = await pg.evaluate(() => ({ text: document.getElementById('tlm')?.innerText.replace(/\s+/g, ' '), chip: document.getElementById('tele-chip').textContent.trim() }));
+  if (!new RegExp(T('tele.speed'), 'i').test(jump.text) || jump.chip !== T('chips.telemetryLive')) problems.push(`telemetry in a jump: ${JSON.stringify(jump)}`);
+  if (shots) await pg.screenshot({ path: join(shots, 'telemetry-jump.png') });
+  // The game refuses the passphrase: the chip says so and nothing is claimed.
+  await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'locked', actions: [], live: { vehicle: null, weapons: null, actor: null } }), G);
+  if (await chip() !== T('tele.chipLocked') || Object.values(await sw()).some(v => v !== '-') || await pg.$('#tlm')) problems.push(`telemetry: a refused passphrase shows ${await chip()}`);
+  await checkLabels('telemetry locked', false, pg);
+  await pg.evaluate(u => window.xfd.telemetry(u), G);
   // Updates arrive ten times a second: the chip keeps the room the status screen gave it, or it blinks.
   const keeps = await pg.evaluate(u => { const c = document.getElementById('tele-chip'); c.classList.add('squeezed'); window.xfd.telemetry(u); window.xfd.telemetry(u); const kept = c.classList.contains('squeezed'); c.classList.remove('squeezed'); return kept; }, G);
   if (!keeps) problems.push('telemetry: an update undoes the chip squeeze, so it blinks');
@@ -1382,7 +1393,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
 // The game link's balance: a tile on the Log page, each change kept for the Money tab, and the
 // Verse page's runs for your ship cut to what it buys.
 {
-  const G = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry-galaxy-410.json'), 'utf8'));
+  const G = linkUpdate('landed', GALAXY);
   const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
   const pg = await ctx.newPage();
   pg.on('pageerror', e => errors.push('balance: ' + e.message));
@@ -1478,14 +1489,13 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await ctx.close();
 }
 
-// 4.10 sends no radar altitude, and often no log line when you sit back down (Paulo's Polaris,
-// 2026-11-26): Follow game takes the pilot seat from the game link, and Approach closes after
+// There is no radar altitude away from a planet, and often no log line when you sit back down: Follow game takes the pilot seat from the game link, and Approach closes after
 // takeoff once the gear is up, back to the ship's page.
 {
-  const G = JSON.parse(await readFile(join(dirname(fileURLToPath(import.meta.url)), 'fixtures', 'telemetry-galaxy-410.json'), 'utf8'));
+  const G = linkUpdate('landed', GALAXY);
   const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
   const pg = await ctx.newPage();
-  pg.on('pageerror', e => errors.push('auto Approach 4.10: ' + e.message));
+  pg.on('pageerror', e => errors.push('auto Approach in space: ' + e.message));
   await pg.route(/fleetyards|fltyrd/, r => r.abort());
   await pg.goto(base + '?demo=ship');
   await pg.waitForSelector('body[data-ready]');
@@ -1494,7 +1504,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
     "CVehicleMovementBase::ClearDriver: Local client node [1] releasing control token for 'RSI_Galaxy_929237689784' [929237689784]"]));
   await pg.waitForTimeout(5100);
   const walking = await pg.evaluate(() => window.xfd.current());
-  const at = (landed, gear, speed) => { const u = structuredClone(G); Object.assign(u.live.vehicle.flight.state, { is_landed: landed, gear }); Object.assign(u.live.vehicle.flight.instruments, { speed, vertical_speed_indicator: landed ? 0 : 3 }); return u; };
+  const at = (landed, gear, speed) => { const u = structuredClone(G); Object.assign(u.live.vehicle.flight.state, { is_landed: landed, gear }); Object.assign(u.live.vehicle.flight.instruments, { speed, radar_altitude: 3.4028235e38, vertical_speed_indicator: landed ? 0 : 3 }); return u; };
   const send = u => pg.evaluate(u => window.xfd.telemetry(u), u);
   await send(at(true, 3, 0));
   const seated = await pg.evaluate(() => window.xfd.current());
@@ -1503,7 +1513,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await send(at(false, 1, 60)); await pg.waitForTimeout(5300); await send(at(false, 1, 90));
   const back = await pg.evaluate(() => window.xfd.current());
   if (walking !== 'onfoot' || seated === 'onfoot' || up !== 'tl-approach' || back !== seated)
-    problems.push(`auto Approach 4.10: on foot ${walking}, seated ${seated}, takeoff ${up}, gear up ${back}`);
+    problems.push(`auto Approach in space: on foot ${walking}, seated ${seated}, takeoff ${up}, gear up ${back}`);
   await ctx.close();
 }
 
@@ -1512,7 +1522,7 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
 // loads after Retry.
 {
   const here = dirname(fileURLToPath(import.meta.url));
-  const G = JSON.parse(await readFile(join(here, 'fixtures', 'telemetry-galaxy-410.json'), 'utf8'));
+  const G = linkUpdate('landed', GALAXY);
   const csp = JSON.parse(await readFile(join(here, '..', 'src-tauri', 'tauri.conf.json'), 'utf8')).app.security.csp;
   const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
   const pg = await ctx.newPage();

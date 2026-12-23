@@ -55,7 +55,7 @@ test('a value the game does not send triggers nothing', () => {
   assert.deepEqual(run([fly(0, null, null, null), fly(1000, null, null, null)]).acts, []);
 });
 
-// 4.10 sends no radar altitude (the largest float, read as not sent).
+// Leaving a station: no ground below, so no radar altitude.
 test('without radar altitude: gear up after takeoff closes it 5 s later', () => {
   const { acts } = run([{ t: 0, landed: true, gear: 3 }, { t: 1000, landed: false, gear: 3, speed: 5 },
     { t: 3000, landed: false, gear: 1, speed: 40 }, { t: 7000, landed: false, gear: 1, speed: 80 }, { t: 8000, landed: false, gear: 1, speed: 90 }]);

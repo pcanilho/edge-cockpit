@@ -1,0 +1,793 @@
+{
+ "_note": "Real frames from Star Citizen 5.0, as the app passes them to the UI. From starglance (github.com/bradqui/starglance, fixtures/5.0, MIT, Copyright (c) 2026 Brad Quillen and contributors), names, ids and balance replaced: a landed Prospector on 5.0.205.33738 LIVE, and an F8C Lightning on 5.0.205.24958 PTU cruising in NAV, in a quantum jump, on gun group 2, and its pilot on foot.",
+ "landed": {
+  "vehicle": {
+   "name": "MISC Prospector",
+   "class_name": "MISC_Prospector",
+   "type": 1,
+   "doors": {
+    "open_state": 2,
+    "lock_state": 1
+   },
+   "annunciators": {
+    "pwr": 1,
+    "wpn": 1,
+    "thr": 2,
+    "shld": 4,
+    "cool": 2,
+    "qdrv": 2,
+    "radr": 1,
+    "prox": 1,
+    "hit": 1,
+    "misl": 1
+   },
+   "flight": {
+    "state": {
+     "is_landed": true,
+     "gear": 3,
+     "vtol": 3
+    },
+    "settings": {
+     "ifcs_coupled": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_esp": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_gravity_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_g_safe": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_cruise_mode": {
+      "enabled": false,
+      "active": false
+     },
+     "ifcs_speed_limiter": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_proximity_assist": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_stability": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_wind_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "advanced_hud_enabled_scm": false,
+     "advanced_hud_enabled_nav": false,
+     "flight_light_amplification": false
+    },
+    "instruments": {
+     "speed": 4.819373e-05,
+     "g_meter": {
+      "max": 1.000342,
+      "current": 0.0
+     },
+     "boost": {
+      "reserves": 1.0,
+      "engaged": false,
+      "critical": false
+     },
+     "radar_altitude": 4.4337,
+     "vertical_speed_indicator": 4.819373e-05,
+     "heading": 174.9648,
+     "hydrogen_fuel": 0.0
+    }
+   },
+   "power": {
+    "powerplants": true,
+    "weapons": true,
+    "coolers": true,
+    "life_support": true,
+    "sensors": true,
+    "shield_generators": true,
+    "shield_emitters": true,
+    "engines": false,
+    "gravity_generators": false
+   },
+   "shields": {
+    "level": 1.0
+   },
+   "health": 1.0,
+   "master_mode": {
+    "mode": 2,
+    "spooled": true
+   },
+   "lights_enabled": false
+  },
+  "weapons": {
+   "settings": {
+    "gimbals_locked": true,
+    "staggered_fire": false
+   },
+   "weapons": [
+    {
+     "name": "KLWE_LaserRepeater_S1_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S1_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    }
+   ],
+   "countermeasures": [
+    {
+     "type": 1,
+     "amount": 48
+    },
+    {
+     "type": 2,
+     "amount": 5
+    }
+   ],
+   "preset_index": 0
+  },
+  "actor": {
+   "vitals": {
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "hunger": {
+     "current": 89.78429,
+     "max": 100.0
+    },
+    "thirst": {
+     "current": 72.93175,
+     "max": 100.0
+    },
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "heart_rate": 59.89218,
+    "gravity": 1.000342
+   },
+   "state": {
+    "locomotion": 3,
+    "crew_role": 1,
+    "seat_name": "MISC_Prospector_SCItem_Seat_100000000002",
+    "uec_balance": 1250000,
+    "operator_mode": 3
+   },
+   "environment": {
+    "external_temperature": 20.99999,
+    "breathable_atmosphere": true
+   }
+  }
+ },
+ "cruise": {
+  "vehicle": {
+   "name": "Anvil F8C Lightning",
+   "class_name": "ANVL_Lightning_F8C",
+   "type": 1,
+   "doors": {
+    "open_state": 2,
+    "lock_state": 2
+   },
+   "annunciators": {
+    "pwr": 1,
+    "wpn": 4,
+    "thr": 1,
+    "shld": 2,
+    "cool": 2,
+    "qdrv": 1,
+    "radr": 1,
+    "prox": 1,
+    "hit": 1,
+    "misl": 1
+   },
+   "flight": {
+    "state": {
+     "gear": 1,
+     "is_landed": false
+    },
+    "settings": {
+     "ifcs_coupled": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_esp": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_gravity_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_g_safe": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_cruise_mode": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_speed_limiter": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_proximity_assist": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_stability": {
+      "enabled": true,
+      "active": true
+     },
+     "advanced_hud_enabled_scm": true,
+     "advanced_hud_enabled_nav": true,
+     "ifcs_wind_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "flight_light_amplification": false
+    },
+    "instruments": {
+     "speed": 118.0968,
+     "hydrogen_fuel": 0.946893,
+     "quantum_fuel": 1.0,
+     "g_meter": {
+      "current": 0.6861361,
+      "max": 41.15455
+     },
+     "boost": {
+      "reserves": 1.0,
+      "engaged": false,
+      "critical": false
+     },
+     "radar_altitude": 119451.5,
+     "vertical_speed_indicator": 72.66948,
+     "heading": 131.6164
+    }
+   },
+   "power": {
+    "powerplants": true,
+    "engines": true,
+    "weapons": true,
+    "coolers": true,
+    "life_support": true,
+    "sensors": true,
+    "gravity_generators": false,
+    "shield_generators": false,
+    "shield_emitters": false
+   },
+   "shields": {
+    "level": 0.0
+   },
+   "health": 1.0,
+   "master_mode": {
+    "mode": 1,
+    "spooled": true
+   },
+   "lights_enabled": false
+  },
+  "weapons": {
+   "settings": {
+    "gimbals_locked": true,
+    "staggered_fire": false
+   },
+   "weapons": [
+    {
+     "name": "GATS_BallisticCannon_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "GATS_BallisticCannon_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "GATS_BallisticCannon_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "GATS_BallisticCannon_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    }
+   ],
+   "countermeasures": [
+    {
+     "type": 1,
+     "amount": 48
+    },
+    {
+     "type": 2,
+     "amount": 5
+    }
+   ],
+   "preset_index": 0
+  },
+  "actor": {
+   "vitals": {
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "heart_rate": 60.59992,
+    "gravity": 1.000342
+   },
+   "state": {
+    "locomotion": 3,
+    "crew_role": 1,
+    "seat_name": "ANVL_Lightning_F8_SCItem_Seat_Pilot_100000000002",
+    "uec_balance": 1250000,
+    "operator_mode": 8
+   },
+   "environment": {
+    "external_temperature": 20.99999,
+    "breathable_atmosphere": true
+   }
+  }
+ },
+ "jump": {
+  "vehicle": {
+   "name": "Anvil F8C Lightning",
+   "class_name": "ANVL_Lightning_F8C",
+   "type": 1,
+   "doors": {
+    "open_state": 2,
+    "lock_state": 2
+   },
+   "annunciators": {
+    "pwr": 1,
+    "wpn": 4,
+    "thr": 6,
+    "shld": 2,
+    "cool": 2,
+    "qdrv": 1,
+    "radr": 1,
+    "prox": 1,
+    "hit": 1,
+    "misl": 1
+   },
+   "flight": {
+    "state": {
+     "gear": 1,
+     "is_landed": false
+    },
+    "settings": {
+     "ifcs_coupled": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_esp": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_gravity_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_g_safe": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_cruise_mode": {
+      "enabled": false,
+      "active": false
+     },
+     "ifcs_speed_limiter": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_proximity_assist": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_stability": {
+      "enabled": true,
+      "active": true
+     },
+     "advanced_hud_enabled_scm": true,
+     "advanced_hud_enabled_nav": true,
+     "ifcs_wind_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "flight_light_amplification": false
+    },
+    "instruments": {
+     "speed": 2.329666,
+     "hydrogen_fuel": 0.9426683,
+     "quantum_fuel": 0.9993511,
+     "g_meter": {
+      "max": 41.15455,
+      "current": 0.0
+     },
+     "boost": {
+      "reserves": 1.0,
+      "engaged": false,
+      "critical": false
+     },
+     "radar_altitude": 3.402823e+38,
+     "heading": 134.8724,
+     "vertical_speed_indicator": 0.0
+    }
+   },
+   "power": {
+    "powerplants": true,
+    "engines": true,
+    "weapons": true,
+    "coolers": true,
+    "life_support": true,
+    "sensors": true,
+    "gravity_generators": false,
+    "shield_generators": false,
+    "shield_emitters": false
+   },
+   "shields": {
+    "level": 0.0
+   },
+   "health": 1.0,
+   "master_mode": {
+    "mode": 1,
+    "spooled": true
+   },
+   "lights_enabled": false
+  },
+  "weapons": {
+   "settings": {
+    "gimbals_locked": true,
+    "staggered_fire": false
+   },
+   "weapons": [
+    {
+     "name": "GATS_BallisticCannon_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "GATS_BallisticCannon_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "GATS_BallisticCannon_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "GATS_BallisticCannon_S3_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    }
+   ],
+   "countermeasures": [
+    {
+     "type": 1,
+     "amount": 48
+    },
+    {
+     "type": 2,
+     "amount": 5
+    }
+   ],
+   "preset_index": 0
+  },
+  "actor": {
+   "vitals": {
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "heart_rate": 59.5465,
+    "gravity": 1.000342
+   },
+   "state": {
+    "locomotion": 3,
+    "crew_role": 1,
+    "seat_name": "ANVL_Lightning_F8_SCItem_Seat_Pilot_100000000002",
+    "uec_balance": 1250000,
+    "operator_mode": 8
+   },
+   "environment": {
+    "external_temperature": 20.99999,
+    "breathable_atmosphere": true
+   }
+  }
+ },
+ "group2": {
+  "vehicle": {
+   "name": "Anvil F8C Lightning",
+   "class_name": "ANVL_Lightning_F8C",
+   "type": 1,
+   "doors": {
+    "open_state": 2,
+    "lock_state": 2
+   },
+   "annunciators": {
+    "pwr": 1,
+    "wpn": 4,
+    "thr": 1,
+    "shld": 4,
+    "cool": 2,
+    "qdrv": 2,
+    "radr": 6,
+    "prox": 1,
+    "hit": 1,
+    "misl": 1
+   },
+   "flight": {
+    "state": {
+     "gear": 1,
+     "is_landed": false
+    },
+    "settings": {
+     "ifcs_coupled": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_esp": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_gravity_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_g_safe": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_cruise_mode": {
+      "enabled": false,
+      "active": false
+     },
+     "ifcs_speed_limiter": {
+      "enabled": true,
+      "active": true
+     },
+     "ifcs_proximity_assist": {
+      "enabled": true,
+      "active": false
+     },
+     "ifcs_stability": {
+      "enabled": true,
+      "active": true
+     },
+     "advanced_hud_enabled_scm": true,
+     "advanced_hud_enabled_nav": true,
+     "ifcs_wind_compensation": {
+      "enabled": true,
+      "active": true
+     },
+     "flight_light_amplification": false
+    },
+    "instruments": {
+     "speed": 209.9927,
+     "hydrogen_fuel": 0.9312147,
+     "quantum_fuel": 0.9985678,
+     "g_meter": {
+      "current": 1.085297,
+      "max": 66.03722
+     },
+     "boost": {
+      "reserves": 1.0,
+      "engaged": false,
+      "critical": false
+     },
+     "radar_altitude": 3.402823e+38,
+     "heading": 92.66482,
+     "vertical_speed_indicator": 0.0
+    }
+   },
+   "power": {
+    "powerplants": true,
+    "engines": true,
+    "weapons": true,
+    "coolers": true,
+    "life_support": true,
+    "sensors": true,
+    "shield_generators": true,
+    "shield_emitters": true,
+    "gravity_generators": false
+   },
+   "shields": {
+    "level": 1.0
+   },
+   "health": 1.0,
+   "master_mode": {
+    "mode": 2,
+    "spooled": true
+   },
+   "lights_enabled": false
+  },
+  "weapons": {
+   "settings": {
+    "gimbals_locked": true,
+    "staggered_fire": false
+   },
+   "preset_index": 1,
+   "weapons": [
+    {
+     "name": "KLWE_LaserRepeater_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    },
+    {
+     "name": "KLWE_LaserRepeater_S2_100000000001",
+     "is_powered": true,
+     "ready_to_fire": true
+    }
+   ],
+   "countermeasures": [
+    {
+     "type": 1,
+     "amount": 48
+    },
+    {
+     "type": 2,
+     "amount": 5
+    }
+   ]
+  },
+  "actor": {
+   "vitals": {
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "heart_rate": 59.21762,
+    "gravity": 1.000342
+   },
+   "state": {
+    "locomotion": 3,
+    "crew_role": 1,
+    "seat_name": "ANVL_Lightning_F8_SCItem_Seat_Pilot_100000000002",
+    "uec_balance": 1250000,
+    "operator_mode": 3
+   },
+   "environment": {
+    "external_temperature": 20.99999,
+    "breathable_atmosphere": true
+   }
+  }
+ },
+ "onfoot": {
+  "actor": {
+   "vitals": {
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "heart_rate": 59.7244,
+    "gravity": 1.000342
+   },
+   "state": {
+    "locomotion": 1,
+    "uec_balance": 1250000,
+    "crew_role": 0,
+    "seat_name": ""
+   },
+   "environment": {
+    "external_temperature": 20.99999,
+    "breathable_atmosphere": true
+   }
+  }
+ }
+}

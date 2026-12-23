@@ -21,8 +21,8 @@ body:
     id: game
     attributes:
       label: Star Citizen build
-      description: Shown on the status screen next to the channel, for example LIVE 4.10.3.
-      placeholder: LIVE 4.10.3
+      description: Shown on the status screen next to the channel, for example LIVE 5.0.0.
+      placeholder: LIVE 5.0.0
     validations:
       required: true
   - type: textarea

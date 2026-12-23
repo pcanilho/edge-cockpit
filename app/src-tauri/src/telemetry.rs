@@ -1,11 +1,13 @@
 //! Star Citizen's game link: a local gRPC service (`sc.game.telemetry.v1.GameTelemetryService`)
 //! the game hosts on 127.0.0.1 once the player turns it on. It streams the ship, weapons and
-//! character about 17 times a second and, from 5.0, takes actions by name.
+//! character about 20 times a second and takes actions by name. Every call carries the
+//! passphrase the game made, read from the player's own profile or `user.cfg`. It goes only to
+//! the game: never to the UI, a phone, a recording or a message.
 //!
 //! CIG publishes no schema. The messages below are our own description of the fields the
 //! console reads, with the field numbers the game uses (docs/telemetry.md lists them). Fields
-//! the console doesn't read are skipped when decoding. The service has no reflection, TLS or
-//! authentication, and only listens on the loopback address.
+//! the console doesn't read are skipped when decoding. The service has no reflection or TLS, and
+//! the console only talks to it on the loopback address.
 
 use bytes::{Buf, BufMut, Bytes, BytesMut};
 use serde::Serialize;
@@ -100,6 +102,9 @@ pub mod pb {
         /// 0 to 1. Not every ship sends it.
         #[prost(float, optional, tag = "2")]
         pub hydrogen_fuel: Option<f32>,
+        /// 0 to 1. Not sent while the ship has none or its engines are off.
+        #[prost(float, optional, tag = "3")]
+        pub quantum_fuel: Option<f32>,
         /// Current G and the peak the game recorded.
         #[prost(message, optional, tag = "4")]
         pub g_meter: Option<Gauge>,
@@ -199,8 +204,9 @@ pub mod pb {
         pub power: Option<Power>,
         #[prost(message, optional, tag = "10")]
         pub shields: Option<Shields>,
-        #[prost(float, tag = "11")]
-        pub health: f32,
+        /// 0 to 1. Absent when the game has no health for this vehicle.
+        #[prost(float, optional, tag = "11")]
+        pub health: Option<f32>,
         #[prost(message, optional, tag = "12")]
         pub master_mode: Option<MasterMode>,
     }
@@ -238,6 +244,9 @@ pub mod pb {
     pub struct WeaponsFrame {
         #[prost(message, optional, tag = "1")]
         pub settings: Option<WeaponsSettings>,
+        /// The gun group in use, from 0.
+        #[prost(uint32, tag = "2")]
+        pub preset_index: u32,
         #[prost(message, repeated, tag = "4")]
         pub weapons: Vec<Weapon>,
         #[prost(message, repeated, tag = "5")]
@@ -281,8 +290,8 @@ pub mod pb {
         /// aUEC.
         #[prost(int64, optional, tag = "4")]
         pub uec_balance: Option<i64>,
-        /// 5.0 and later: what the seat's operator is doing (2 flight, 3 combat, 4 turret, 5 missile,
-        /// 6 scanning, 7 mining, 8 quantum, 9 refuel, 11 salvage; 1 inactive). Not sent on 4.10.
+        /// What the seat's operator is doing (2 flight, 3 combat, 4 turret, 5 missile, 6 scanning,
+        /// 7 mining, 8 quantum, 9 refuel, 11 salvage; 1 inactive). Only while seated.
         #[prost(int32, optional, tag = "5")]
         pub operator_mode: Option<i32>,
     }
@@ -353,10 +362,11 @@ pub struct Live {
 #[derive(Serialize, Clone, PartialEq, Debug)]
 pub struct Update {
     /// "off" (nothing answers), "linked" (the game answers but sends nothing yet, as in the
-    /// menu or before your character spawns), "live" (state arriving).
+    /// menu or before your character spawns), "live" (state arriving), "locked" (the game wants
+    /// a passphrase the console doesn't have, or refused the one it has).
     pub link: &'static str,
     pub port: u16,
-    /// Actions the game takes by name; empty on a game that only shares state (4.10).
+    /// Actions the game takes by name; empty until it has listed them.
     pub actions: Vec<String>,
     pub live: Live,
 }
@@ -418,11 +428,17 @@ pub fn take(buf: &mut BytesMut) -> Option<Option<Bytes>> {
     Some((!compressed).then_some(body))
 }
 
-type Client = h2::client::SendRequest<Bytes>;
+/// An open connection to the game: the HTTP/2 client, its port and the authorization header.
+#[derive(Clone)]
+struct Client {
+    h2: h2::client::SendRequest<Bytes>,
+    port: u16,
+    auth: Option<http::HeaderValue>,
+}
 
 /// The open link, for actions; None while the game doesn't answer.
 pub struct Link {
-    client: Mutex<Option<(Client, u16)>>,
+    client: Mutex<Option<Client>>,
     /// A recording in progress: raw messages as the game sent them, for a bug report or to
     /// check a new game build. Every field is kept, including the ones the console doesn't read.
     rec: Mutex<Option<Recording>>,
@@ -475,14 +491,51 @@ impl Link {
     }
 }
 
-fn request(port: u16, method: &str) -> http::Request<()> {
-    http::Request::builder()
+fn request(client: &Client, method: &str) -> http::Request<()> {
+    let mut b = http::Request::builder()
         .method("POST")
-        .uri(format!("http://127.0.0.1:{port}/{SERVICE}/{method}"))
+        .uri(format!("http://127.0.0.1:{}/{SERVICE}/{method}", client.port))
         .header("content-type", "application/grpc")
-        .header("te", "trailers")
-        .body(())
-        .expect("static request")
+        .header("te", "trailers");
+    if let Some(auth) = &client.auth {
+        b = b.header("authorization", auth);
+    }
+    b.body(()).expect("static request")
+}
+
+/// The authorization header for a passphrase, marked so it never shows in debug output.
+fn bearer(passphrase: &str) -> Option<http::HeaderValue> {
+    let mut v = http::HeaderValue::from_str(&format!("Bearer {passphrase}")).ok()?;
+    v.set_sensitive(true);
+    Some(v)
+}
+
+/// gRPC status codes the console acts on.
+const UNAVAILABLE: i32 = 14;
+const UNAUTHENTICATED: i32 = 16;
+
+/// Why a call or the stream ended.
+#[derive(Debug, PartialEq)]
+enum Fail {
+    /// The game's gRPC status.
+    Status(i32),
+    /// The connection itself.
+    Io(String),
+}
+
+impl Fail {
+    fn io(e: impl std::fmt::Display) -> Fail {
+        Fail::Io(e.to_string())
+    }
+}
+
+impl std::fmt::Display for Fail {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Fail::Status(s) => write!(f, "grpc-status {s}"),
+            Fail::Io(e) => f.write_str(e),
+        }
+    }
 }
 
 fn grpc_status(h: &http::HeaderMap) -> Option<i32> {
@@ -490,28 +543,28 @@ fn grpc_status(h: &http::HeaderMap) -> Option<i32> {
 }
 
 /// A call with one message each way.
-async fn unary<Req: prost::Message, Resp: prost::Message + Default>(client: &Client, port: u16, method: &str, msg: &Req) -> Result<Resp, String> {
-    let mut client = client.clone().ready().await.map_err(|e| e.to_string())?;
-    let (resp, mut send) = client.send_request(request(port, method), false).map_err(|e| e.to_string())?;
-    send.send_data(frame(msg), true).map_err(|e| e.to_string())?;
-    let resp = resp.await.map_err(|e| e.to_string())?;
+async fn unary<Req: prost::Message, Resp: prost::Message + Default>(client: &Client, method: &str, msg: &Req) -> Result<Resp, Fail> {
+    let mut ready = client.h2.clone().ready().await.map_err(Fail::io)?;
+    let (resp, mut send) = ready.send_request(request(client, method), false).map_err(Fail::io)?;
+    send.send_data(frame(msg), true).map_err(Fail::io)?;
+    let resp = resp.await.map_err(Fail::io)?;
     // A failure with no body comes back as headers only.
     if let Some(s) = grpc_status(resp.headers()).filter(|s| *s != 0) {
-        return Err(format!("grpc-status {s}"));
+        return Err(Fail::Status(s));
     }
     let mut body = resp.into_body();
     let mut buf = BytesMut::new();
     while let Some(chunk) = body.data().await {
-        let chunk = chunk.map_err(|e| e.to_string())?;
+        let chunk = chunk.map_err(Fail::io)?;
         let _ = body.flow_control().release_capacity(chunk.len());
         buf.extend_from_slice(&chunk);
     }
     if let Some(s) = body.trailers().await.ok().flatten().as_ref().and_then(grpc_status).filter(|s| *s != 0) {
-        return Err(format!("grpc-status {s}"));
+        return Err(Fail::Status(s));
     }
     match take(&mut buf) {
-        Some(Some(b)) => Resp::decode(b).map_err(|e| e.to_string()),
-        _ => Err("empty reply".into()),
+        Some(Some(b)) => Resp::decode(b).map_err(Fail::io),
+        _ => Err(Fail::Io("empty reply".into())),
     }
 }
 
@@ -519,12 +572,12 @@ impl Link {
     /// Asks the game to run an action. Ok("ok") when it did; otherwise why not:
     /// "no-link", "unknown", "inactive", "rate-limited", "failed", "hold", "filtered".
     pub async fn trigger(&self, action: &str, hold_ms: Option<u32>) -> Result<&'static str, String> {
-        let Some((client, port)) = self.client.lock().unwrap().clone() else { return Ok("no-link") };
+        let Some(client) = self.client.lock().unwrap().clone() else { return Ok("no-link") };
         let req = pb::TriggerRequest { action_name: action.to_string(), hold_ms };
-        let call = unary::<_, pb::TriggerResponse>(&client, port, "TriggerGameAction", &req);
+        let call = unary::<_, pb::TriggerResponse>(&client, "TriggerGameAction", &req);
         let out = match tokio::time::timeout(Duration::from_millis(1500), call).await {
             Ok(Ok(resp)) => Ok(status_name(resp.status)),
-            Ok(Err(e)) => Err(e),
+            Ok(Err(e)) => Err(e.to_string()),
             Err(_) => Err("timeout".to_string()),
         };
         if let Some(r) = self.rec.lock().unwrap().as_mut() {
@@ -569,18 +622,21 @@ fn cfg_value(cfg: &str, key: &str) -> Option<String> {
     cfg.lines().filter_map(cfg_key).filter(|(k, _)| k == key).map(|(_, v)| v.to_string()).next_back()
 }
 
+/// The two lines that turn the game's telemetry on, and let it take actions.
 pub const CFG_KEY: &str = "server.game.telemetry.enabled";
+pub const CFG_ACTIONS: &str = "server.game.telemetry.trigger.actions.enabled";
+const CFG_PASSPHRASE: &str = "server.game.telemetry.passphrase";
 
-/// user.cfg with telemetry turned on or off: our one line is added or taken out, the rest kept.
+/// user.cfg with telemetry turned on or off: our two lines are added or taken out, the rest kept.
 pub fn with_telemetry(cfg: &str, on: bool) -> String {
     let nl = if cfg.contains("\r\n") { "\r\n" } else { "\n" };
-    let mut lines: Vec<&str> = cfg.lines().filter(|l| cfg_key(l).is_none_or(|(k, _)| k != CFG_KEY)).collect();
+    let ours = |k: &str| k == CFG_KEY || k == CFG_ACTIONS;
+    let mut lines: Vec<String> = cfg.lines().filter(|l| cfg_key(l).is_none_or(|(k, _)| !ours(&k))).map(str::to_string).collect();
     while lines.last().is_some_and(|l| l.trim().is_empty()) {
         lines.pop();
     }
-    let line = format!("{CFG_KEY}=1");
     if on {
-        lines.push(&line);
+        lines.extend([CFG_KEY, CFG_ACTIONS].map(|k| format!("{k}=1")));
     }
     let mut out = lines.join(nl);
     if !out.is_empty() {
@@ -589,16 +645,53 @@ pub fn with_telemetry(cfg: &str, on: bool) -> String {
     out
 }
 
-pub fn cfg_on(cfg: &str) -> bool {
-    cfg_value(cfg, CFG_KEY).is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true"))
+/// Whether user.cfg turns `key` on.
+pub fn cfg_on(cfg: &str, key: &str) -> bool {
+    cfg_value(cfg, key).is_some_and(|v| matches!(v.to_ascii_lowercase().as_str(), "1" | "true"))
 }
 
-/// The game's action names, and when to ask again: soon while it gives none, rarely on a game
-/// without actions (4.10).
-async fn list_actions(client: &Client, port: u16) -> (Vec<String>, Duration) {
-    match tokio::time::timeout(Duration::from_secs(2), unary::<_, pb::ListResponse>(client, port, "ListTriggerableActions", &pb::Empty {})).await {
+/// The passphrase the game asks for: from the channel's user.cfg when the player set one there,
+/// else the one the game made and saved in the player's profile (the newest, with several).
+pub fn passphrase_for(channel: &Path) -> Option<String> {
+    let cfg = std::fs::read_to_string(channel.join("user.cfg")).ok().and_then(|c| cfg_value(&c, CFG_PASSPHRASE));
+    if let Some(p) = cfg.map(|p| p.trim_matches('"').to_string()).filter(|p| usable(p)) {
+        return Some(p);
+    }
+    let clients = dir_named(&dir_named(channel, "USER")?, "Client")?;
+    let mut files: Vec<(std::time::SystemTime, PathBuf)> = std::fs::read_dir(clients)
+        .ok()?
+        .flatten()
+        .filter_map(|c| {
+            let file = dir_named(&dir_named(&c.path(), "Profiles")?, "default")?.join("attributes.xml");
+            Some((file.metadata().ok()?.modified().ok()?, file))
+        })
+        .collect();
+    files.sort_by_key(|f| std::cmp::Reverse(f.0));
+    files.iter().find_map(|(_, f)| passphrase_in(&String::from_utf8_lossy(&std::fs::read(f).ok()?)))
+}
+
+/// A folder in `parent` by name, whatever its case (the game has written both `user` and `USER`).
+fn dir_named(parent: &Path, name: &str) -> Option<PathBuf> {
+    std::fs::read_dir(parent).ok()?.flatten().find(|e| e.file_name().eq_ignore_ascii_case(name)).map(|e| e.path())
+}
+
+/// The game takes up to 128 printable ASCII characters.
+fn usable(p: &str) -> bool {
+    !p.is_empty() && p.len() <= 128 && p.bytes().all(|b| (0x20..0x7f).contains(&b))
+}
+
+/// The passphrase row of a profile: `<Attr name="GameTelemetryPassphrase" value="…"/>`.
+fn passphrase_in(xml: &str) -> Option<String> {
+    let row = xml.split('<').find(|t| t.starts_with("Attr") && t.contains("\"GameTelemetryPassphrase\""))?;
+    let value = row.split_once("value=\"")?.1.split_once('"')?.0;
+    let p = value.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&");
+    usable(p.trim()).then(|| p.trim().to_string())
+}
+
+/// The game's action names, and when to ask again: soon while it gives none, rarely after.
+async fn list_actions(client: &Client) -> (Vec<String>, Duration) {
+    match tokio::time::timeout(Duration::from_secs(2), unary::<_, pb::ListResponse>(client, "ListTriggerableActions", &pb::Empty {})).await {
         Ok(Ok(list)) if !list.actions.is_empty() => (list.actions.into_iter().map(|a| a.action_name).collect(), Duration::from_secs(60)),
-        Ok(Err(e)) if e == "grpc-status 12" => (vec![], Duration::from_secs(120)),
         _ => (vec![], Duration::from_secs(5)),
     }
 }
@@ -626,7 +719,7 @@ pub fn sibling_channels(channel: &Path) -> Vec<PathBuf> {
 }
 
 /// Follows the game link for as long as the app runs. `channel` names the game's folder (for
-/// the port), `emit` gets every change, `link` keeps the connection for actions.
+/// the port and the passphrase), `emit` gets every change, `link` keeps the connection for actions.
 pub async fn run(link: std::sync::Arc<Link>, channel: impl Fn() -> Option<PathBuf>, emit: impl Fn(Update)) {
     let mut last: Option<Update> = None;
     let mut send = |u: Update| {
@@ -635,63 +728,85 @@ pub async fn run(link: std::sync::Arc<Link>, channel: impl Fn() -> Option<PathBu
             last = Some(u);
         }
     };
+    // What the game refused: not sent again until it changes, or the game restarts.
+    let mut refused: Option<Option<String>> = None;
     loop {
-        let port = port_for(channel().as_deref());
-        let _ = session(&link, port, &mut send).await;
-        *link.client.lock().unwrap() = None;
-        send(Update { link: "off", port, actions: vec![], live: Live::default() });
+        let folder = channel();
+        let port = port_for(folder.as_deref());
+        let passphrase = folder.as_deref().and_then(passphrase_for);
+        let state = if refused.as_ref() == Some(&passphrase) {
+            match connect(port).await {
+                Ok(_) => "locked",
+                Err(_) => {
+                    refused = None;
+                    "off"
+                }
+            }
+        } else {
+            let end = session(&link, port, passphrase.as_deref(), &mut send).await;
+            *link.client.lock().unwrap() = None;
+            match end {
+                Err(Fail::Status(UNAUTHENTICATED)) => {
+                    refused = Some(passphrase);
+                    "locked"
+                }
+                // Telemetry is on but the game hasn't made a passphrase yet.
+                Err(Fail::Status(UNAVAILABLE)) => "locked",
+                _ => "off",
+            }
+        };
+        send(Update { link: state, port, actions: vec![], live: Live::default() });
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
 }
 
-async fn session(link: &Link, port: u16, send: &mut impl FnMut(Update)) -> Result<(), String> {
-    let tcp = tokio::time::timeout(Duration::from_secs(1), tokio::net::TcpStream::connect(("127.0.0.1", port)))
-        .await
-        .map_err(|_| "timeout".to_string())?
-        .map_err(|e| e.to_string())?;
+async fn connect(port: u16) -> Result<tokio::net::TcpStream, Fail> {
+    tokio::time::timeout(Duration::from_secs(1), tokio::net::TcpStream::connect(("127.0.0.1", port))).await.map_err(Fail::io)?.map_err(Fail::io)
+}
+
+async fn session(link: &Link, port: u16, passphrase: Option<&str>, send: &mut impl FnMut(Update)) -> Result<(), Fail> {
+    let tcp = connect(port).await?;
     let _ = tcp.set_nodelay(true);
-    let (client, conn) = h2::client::handshake(tcp).await.map_err(|e| e.to_string())?;
+    let (h2, conn) = h2::client::handshake(tcp).await.map_err(Fail::io)?;
     let driver = tokio::spawn(async move {
         let _ = conn.await;
     });
-    let result = stream(link, client, port, send).await;
+    let result = stream(link, Client { h2, port, auth: passphrase.and_then(bearer) }, send).await;
     driver.abort();
     result
 }
 
-async fn stream(link: &Link, client: Client, port: u16, send: &mut impl FnMut(Update)) -> Result<(), String> {
+async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> Result<(), Fail> {
+    let port = client.port;
+    // The stream first: a wrong passphrase is then refused once, not on every call.
+    let mut ready = client.h2.clone().ready().await.map_err(Fail::io)?;
+    let (resp, mut tx) = ready.send_request(request(&client, "TelemetryStream"), false).map_err(Fail::io)?;
+    tx.send_data(frame(&pb::Empty {}), true).map_err(Fail::io)?;
+    let resp = resp.await.map_err(Fail::io)?;
+    if let Some(s) = grpc_status(resp.headers()).filter(|s| *s != 0) {
+        return Err(Fail::Status(s));
+    }
     // The actions the game takes. Asked again while streaming: in the menu or while a map loads
-    // 5.0 may give none, or no answer in time. A game that only shares state (4.10) answers
-    // "unimplemented", so it is asked rarely.
-    let (mut actions, again) = list_actions(&client, port).await;
+    // it may give none, or no answer in time.
+    let mut actions: Vec<String> = vec![];
     let shared = std::sync::Arc::new(Mutex::new(actions.clone()));
     let refresh = {
         let (client, shared) = (client.clone(), shared.clone());
         tokio::spawn(async move {
-            let mut wait = again;
             loop {
-                tokio::time::sleep(wait).await;
-                let (got, next) = list_actions(&client, port).await;
+                let (got, next) = list_actions(&client).await;
                 *shared.lock().unwrap() = got;
-                wait = next;
+                tokio::time::sleep(next).await;
             }
         })
     };
     let _stop = AbortOnDrop(refresh);
-    *link.client.lock().unwrap() = Some((client.clone(), port));
-    let mut ready = client.ready().await.map_err(|e| e.to_string())?;
-    let (resp, mut tx) = ready.send_request(request(port, "TelemetryStream"), false).map_err(|e| e.to_string())?;
-    tx.send_data(frame(&pb::Empty {}), true).map_err(|e| e.to_string())?;
-    let resp = resp.await.map_err(|e| e.to_string())?;
-    if grpc_status(resp.headers()).is_some_and(|s| s != 0) {
-        return Err("refused".into());
-    }
+    *link.client.lock().unwrap() = Some(client);
     let mut body = resp.into_body();
     let mut buf = BytesMut::new();
     let mut sections = Sections::default();
     let mut emitted = Instant::now() - EMIT_EVERY;
     let mut pending = false;
-    send(Update { link: "linked", port, actions: actions.clone(), live: Live::default() });
     loop {
         let now_actions = shared.lock().unwrap().clone();
         if now_actions != actions {
@@ -703,7 +818,7 @@ async fn stream(link: &Link, client: Client, port: u16, send: &mut impl FnMut(Up
         let now = Instant::now();
         match next {
             Ok(Some(chunk)) => {
-                let chunk = chunk.map_err(|e| e.to_string())?;
+                let chunk = chunk.map_err(Fail::io)?;
                 let _ = body.flow_control().release_capacity(chunk.len());
                 buf.extend_from_slice(&chunk);
                 while let Some(msg) = take(&mut buf) {
@@ -716,7 +831,13 @@ async fn stream(link: &Link, client: Client, port: u16, send: &mut impl FnMut(Up
                     }
                 }
             }
-            Ok(None) => return Ok(()),
+            // The status comes last: the player made a new passphrase, or the game is closing.
+            Ok(None) => {
+                return match body.trailers().await.ok().flatten().as_ref().and_then(grpc_status) {
+                    Some(s) if s != 0 => Err(Fail::Status(s)),
+                    _ => Ok(()),
+                }
+            }
             Err(_) => pending = true,
         }
         if pending && now.duration_since(emitted) >= EMIT_EVERY {
@@ -749,13 +870,14 @@ mod tests {
                     }),
                     power: Some(pb::Power { powerplants: true, engines: false, weapons: true, shield_generators: true, ..Default::default() }),
                     shields: Some(pb::Shields { level: 1.0 }),
-                    health: 1.0,
+                    health: Some(1.0),
                     master_mode: Some(pb::MasterMode { mode: 2, spooled: true }),
                     ..Default::default()
                 }),
             }),
             weapons: Some(pb::WeaponsFrame {
                 settings: Some(pb::WeaponsSettings { gimbals_locked: true, staggered_fire: false }),
+                preset_index: 0,
                 weapons: vec![pb::Weapon { name: "KLWE_LaserRepeater_S1".into(), is_powered: true, ready_to_fire: true }; 2],
                 countermeasures: vec![pb::Countermeasure { r#type: 1, amount: 48 }, pb::Countermeasure { r#type: 2, amount: 5 }],
             }),
@@ -803,6 +925,13 @@ mod tests {
         assert_eq!(i.g_meter, Some(pb::Gauge { current: 0.0, max: 3.4770613 }));
         assert_eq!(i.heading, Some(359.99857));
         assert_eq!(pb::Instruments::decode(&[][..]).unwrap().hydrogen_fuel, None);
+        let mut qt = vec![0x1d];
+        qt.extend_from_slice(&0.75f32.to_le_bytes()); // 3 quantum_fuel
+        assert_eq!(pb::Instruments::decode(&qt[..]).unwrap().quantum_fuel, Some(0.75));
+        // Doors open and locked; hull at exactly 0 is a reading, not a gap; gun group 2.
+        let v = pb::Vehicle::decode(&[0x32, 4, 0x08, 1, 0x10, 2, 0x5d, 0, 0, 0, 0][..]).unwrap();
+        assert_eq!((v.doors, v.health), (Some(pb::DoorState { open_state: 1, lock_state: 2 }), Some(0.0)));
+        assert_eq!(pb::WeaponsFrame::decode(&[0x10, 1][..]).unwrap().preset_index, 1);
         // powerplants, engines, weapons, coolers, life support, sensors, shield generators and emitters on; no gravity generators.
         let p = pb::Power::decode(&[0x08, 1, 0x10, 1, 0x18, 1, 0x20, 1, 0x28, 1, 0x38, 1, 0x40, 1, 0x48, 1][..]).unwrap();
         assert!(p.coolers && p.life_support && p.sensors && p.shield_emitters && !p.gravity_generators);
@@ -822,7 +951,7 @@ mod tests {
         st.extend_from_slice(b"Turret_Seat");
         let st = pb::ActorState::decode(&st[..]).unwrap();
         assert_eq!((st.crew_role, st.seat_name.as_str()), (2, "Turret_Seat"));
-        // Operator mode 7 (mining), 5.0.
+        // Operator mode 7 (mining).
         assert_eq!(pb::ActorState::decode(&[0x28, 7][..]).unwrap().operator_mode, Some(7));
         let r = pb::StreamResponse::decode(&[0x42, 2, 0x08, 1][..]).unwrap();
         assert!(r.turret.unwrap().light_amplification);
@@ -842,16 +971,42 @@ mod tests {
     }
 
     #[test]
-    fn user_cfg_line() {
+    fn user_cfg_lines() {
         let cfg = "r_DisplayInfo = 0\r\n; note\r\nserver.game.telemetry.enabled = 0\r\n\r\n";
         let on = with_telemetry(cfg, true);
-        assert_eq!(on, "r_DisplayInfo = 0\r\n; note\r\nserver.game.telemetry.enabled=1\r\n");
-        assert!(cfg_on(&on) && !cfg_on(cfg));
+        assert_eq!(on, "r_DisplayInfo = 0\r\n; note\r\nserver.game.telemetry.enabled=1\r\nserver.game.telemetry.trigger.actions.enabled=1\r\n");
+        assert!(cfg_on(&on, CFG_KEY) && cfg_on(&on, CFG_ACTIONS) && !cfg_on(cfg, CFG_KEY));
+        assert_eq!(with_telemetry(&on, true), on);
         assert_eq!(with_telemetry(&on, false), "r_DisplayInfo = 0\r\n; note\r\n");
-        assert_eq!(with_telemetry("", true), "server.game.telemetry.enabled=1\n");
+        // A passphrase the player set stays.
+        assert_eq!(with_telemetry("server.game.telemetry.enabled=1\nserver.game.telemetry.passphrase = abc\n", false), "server.game.telemetry.passphrase = abc\n");
         assert_eq!(with_telemetry("server.game.telemetry.enabled=1\n", false), "");
         assert_eq!(port_for(None), DEFAULT_PORT);
         assert_eq!(cfg_value("grpc.client.server.port = 2950\n", "grpc.client.server.port").as_deref(), Some("2950"));
+    }
+
+    #[test]
+    fn finds_the_passphrase() {
+        let row = |v: &str| format!("<Attributes Version=\"35\">\n <Attr name=\"Other\" value=\"1\"/>\n <Attr name=\"GameTelemetryPassphrase\" value=\"{v}\"/>\n</Attributes>");
+        assert_eq!(passphrase_in(&row("pilot&amp;co 7")).as_deref(), Some("pilot&co 7"));
+        assert_eq!(passphrase_in(&row("")), None);
+        assert_eq!(passphrase_in(&row("pil\u{f6}t")), None);
+        assert_eq!(passphrase_in("<Attributes><Attr name=\"Other\" value=\"1\"/></Attributes>"), None);
+
+        let root = std::env::temp_dir().join(format!("ec-pass-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(passphrase_for(&root), None);
+        let profile = root.join("user").join("client").join("0").join("Profiles").join("default");
+        std::fs::create_dir_all(&profile).unwrap();
+        assert_eq!(passphrase_for(&root), None);
+        std::fs::write(profile.join("attributes.xml"), row("from-the-game")).unwrap();
+        assert_eq!(passphrase_for(&root).as_deref(), Some("from-the-game"));
+        // One the player sets in user.cfg is the one the game uses.
+        std::fs::write(root.join("user.cfg"), "server.game.telemetry.passphrase = mine\n").unwrap();
+        assert_eq!(passphrase_for(&root).as_deref(), Some("mine"));
+        std::fs::remove_dir_all(&root).unwrap();
+        // It never shows when a request is printed.
+        assert!(!format!("{:?}", bearer("mine").unwrap()).contains("mine"));
     }
 
     #[test]
@@ -861,40 +1016,49 @@ mod tests {
         assert_eq!(status_name(0), "failed");
     }
 
-    /// A stand-in game: answers ListTriggerableActions and TriggerGameAction, and streams frames.
-    #[tokio::test]
-    async fn talks_to_a_game() {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        tokio::spawn(async move {
-            let (tcp, _) = listener.accept().await.unwrap();
-            let mut conn = h2::server::handshake(tcp).await.unwrap();
-            while let Some(Ok((req, mut respond))) = conn.accept().await {
-                let path = req.uri().path().to_string();
-                tokio::spawn(async move {
-                    let ok = http::Response::builder().header("content-type", "application/grpc").body(()).unwrap();
-                    let mut tx = respond.send_response(ok, false).unwrap();
-                    let mut trailers = http::HeaderMap::new();
-                    trailers.insert("grpc-status", "0".parse().unwrap());
-                    if path.ends_with("/ListTriggerableActions") {
-                        tx.send_data(frame(&pb::ListResponse { actions: vec![pb::Triggerable { action_name: "v_lights".into() }] }), false).unwrap();
-                        tx.send_trailers(trailers).unwrap();
-                    } else if path.ends_with("/TriggerGameAction") {
-                        tx.send_data(frame(&pb::TriggerResponse { status: 7, message: String::new() }), false).unwrap();
-                        tx.send_trailers(trailers).unwrap();
-                    } else {
-                        for _ in 0..3 {
-                            tx.send_data(frame(&prospector()), false).unwrap();
-                            tokio::time::sleep(Duration::from_millis(30)).await;
+    const PASS: &str = "Bearer open-sesame";
+
+    /// A stand-in game: wants the passphrase, answers ListTriggerableActions and
+    /// TriggerGameAction, streams a few frames, then ends the stream with `last`.
+    async fn game(listener: tokio::net::TcpListener, last: &'static str, calls: std::sync::Arc<Mutex<Vec<String>>>) {
+        while let Ok((tcp, _)) = listener.accept().await {
+            let calls = calls.clone();
+            tokio::spawn(async move {
+                let Ok(mut conn) = h2::server::handshake(tcp).await else { return };
+                while let Some(Ok((req, mut respond))) = conn.accept().await {
+                    let path = req.uri().path().to_string();
+                    calls.lock().unwrap().push(path.rsplit('/').next().unwrap().to_string());
+                    let known = req.headers().get("authorization").is_some_and(|v| v == PASS);
+                    tokio::spawn(async move {
+                        let head = http::Response::builder().header("content-type", "application/grpc");
+                        if !known {
+                            respond.send_response(head.header("grpc-status", "16").body(()).unwrap(), true).unwrap();
+                            return;
                         }
-                        tokio::time::sleep(Duration::from_millis(300)).await;
+                        let mut tx = respond.send_response(head.body(()).unwrap(), false).unwrap();
+                        let mut trailers = http::HeaderMap::new();
+                        trailers.insert("grpc-status", "0".parse().unwrap());
+                        if path.ends_with("/ListTriggerableActions") {
+                            tx.send_data(frame(&pb::ListResponse { actions: vec![pb::Triggerable { action_name: "v_lights".into() }] }), false).unwrap();
+                        } else if path.ends_with("/TriggerGameAction") {
+                            tx.send_data(frame(&pb::TriggerResponse { status: 7, message: String::new() }), false).unwrap();
+                        } else {
+                            for _ in 0..4 {
+                                tx.send_data(frame(&prospector()), false).unwrap();
+                                tokio::time::sleep(Duration::from_millis(60)).await;
+                            }
+                            tokio::time::sleep(Duration::from_millis(200)).await;
+                            trailers.insert("grpc-status", last.parse().unwrap());
+                        }
                         tx.send_trailers(trailers).unwrap();
-                    }
-                });
-            }
-        });
-        let link = Link::default();
-        let mut seen = vec![];
+                    });
+                }
+            });
+        }
+    }
+
+    #[test]
+    fn recordings_keep_the_raw_frames() {
         let recorder = Link::default();
         recorder.record();
         recorder.keep(&frame(&prospector()).slice(5..), &["v_lights".to_string()]);
@@ -904,22 +1068,58 @@ mod tests {
         assert_eq!(head["frames"], 1);
         let len = u32::from_be_bytes(file[nl + 5..nl + 9].try_into().unwrap()) as usize;
         assert_eq!(pb::StreamResponse::decode(&file[nl + 9..nl + 9 + len]).unwrap(), prospector());
+    }
+
+    #[tokio::test]
+    async fn talks_to_a_game() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let calls = std::sync::Arc::new(Mutex::new(vec![]));
+        tokio::spawn(game(listener, "16", calls.clone()));
+        let link = Link::default();
+        // No passphrase, or the wrong one: refused after a single call.
+        for wrong in [None, Some("closed")] {
+            calls.lock().unwrap().clear();
+            assert_eq!(session(&link, port, wrong, &mut |_| panic!("nothing to show")).await, Err(Fail::Status(UNAUTHENTICATED)));
+            assert_eq!(*calls.lock().unwrap(), ["TelemetryStream"]);
+        }
+        let mut seen = vec![];
         let mut keep = |u| seen.push(u);
-        let streaming = session(&link, port, &mut keep);
+        let streaming = session(&link, port, Some("open-sesame"), &mut keep);
         let (result, status) = tokio::join!(streaming, async {
-            tokio::time::sleep(Duration::from_millis(100)).await;
+            tokio::time::sleep(Duration::from_millis(150)).await;
             link.trigger("v_lights", None).await
         });
-        assert!(result.is_ok());
-        assert!(link.stop().is_none());
+        // The stream closes with "unauthenticated" when the player makes a new passphrase.
+        assert_eq!(result, Err(Fail::Status(UNAUTHENTICATED)));
         assert_eq!(status, Ok("filtered"));
-        // Linked as soon as the game answers, live once it sends state.
-        assert_eq!(seen[0].link, "linked");
-        assert!(seen.iter().any(|u| u.link == "live"));
-        assert_eq!(seen[0].actions, vec!["v_lights".to_string()]);
         let last = seen.iter().rev().find(|u| u.live.vehicle.is_some()).expect("a ship");
         assert_eq!(last.link, "live");
+        assert_eq!(last.actions, vec!["v_lights".to_string()]);
         assert_eq!(last.live.vehicle.as_ref().unwrap().class_name, "MISC_Prospector");
         assert_eq!(last.live.weapons.as_ref().unwrap().countermeasures[0].amount, 48);
+    }
+
+    /// A refused passphrase is sent once; the new one from the player's profile gets in.
+    #[tokio::test]
+    async fn waits_for_a_new_passphrase() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let calls = std::sync::Arc::new(Mutex::new(vec![]));
+        tokio::spawn(game(listener, "0", calls.clone()));
+        let root = std::env::temp_dir().join(format!("ec-link-{}", std::process::id()));
+        std::fs::create_dir_all(&root).unwrap();
+        let cfg = |p: &str| std::fs::write(root.join("user.cfg"), format!("grpc.client.server.port={port}\nserver.game.telemetry.passphrase={p}\n")).unwrap();
+        cfg("closed");
+        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+        let folder = root.clone();
+        let task = tokio::spawn(run(Default::default(), move || Some(folder.clone()), move |u| tx.send(u.link).unwrap()));
+        assert_eq!(rx.recv().await, Some("locked"));
+        tokio::time::sleep(Duration::from_millis(3500)).await;
+        assert_eq!(calls.lock().unwrap().len(), 1);
+        cfg("open-sesame");
+        assert_eq!(rx.recv().await, Some("live"));
+        task.abort();
+        std::fs::remove_dir_all(&root).unwrap();
     }
 }

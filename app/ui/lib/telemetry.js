@@ -6,17 +6,18 @@ import { tr, group } from './i18n.js';
 
 // Deployment states: 1 retracted, 2 deploying, 3 deployed, 4 retracting.
 const deployed = s => s == null ? undefined : s === 2 || s === 3;
-// A setting the ship offers (enabled) is on or off; one it doesn't offer is left out.
-const avail = a => a?.enabled ? !!a.active : undefined;
+// A flight setting's switch is `enabled`; `active` says whether it is acting right now (G-safe at a
+// standstill is on, not active). Checked against each action's effect, on and off.
+const avail = a => a ? !!a.enabled : undefined;
 
 /**
  * Switch state keys (as the layout names them) and their value, from a live update's
- * `vehicle` and `weapons`. Doors, port locks, lock rotation, look ahead, scan mode, mining
- * mode, auto precision and the gun group aren't sent, so they never appear.
+ * `vehicle` and `weapons`. Port locks, lock rotation, look ahead and auto precision aren't sent, so
+ * they never appear; nor do door locks, which the game sends but doesn't keep right.
  */
 /** The seat operator's mode (ActorOperatorMode): only the ones the console acts on. */
 export const OP = { inactive: 1, flight: 2, scanning: 6, mining: 7, salvage: 11 };
-/** The operator mode the game sent (5.0 and later), or null. */
+/** The operator mode the game sent (only while seated), or null. */
 export function operatorMode(live) {
   const m = live?.actor?.state?.operator_mode;
   return m > 0 ? m : null;
@@ -29,11 +30,13 @@ export function switchesOf(live) {
     const f = v.flight, s = f?.settings, p = v.power;
     if (p) Object.assign(out, { power: !!p.powerplants, pwr_thr: !!p.engines, pwr_shd: !!p.shield_generators, pwr_wpn: !!p.weapons });
     out.lights = !!v.lights_enabled;
+    // One state for the whole ship: 1 open, 2 closed.
+    const door = v.doors?.open_state;
+    if (door === 1 || door === 2) out.doors = door === 1;
     if (f?.state) { out.gear = deployed(f.state.gear); out.vtol = deployed(f.state.vtol); }
     if (s) {
-      // Decoupled, the game sends coupled as neither offered nor active (5.0 PTU, checked in game),
-      // so any coupled it sends that isn't active is decoupled. Not sent at all: unknown.
-      out.decoupled = s.ifcs_coupled ? !(s.ifcs_coupled.enabled && s.ifcs_coupled.active) : undefined;
+      const coupled = avail(s.ifcs_coupled);
+      out.decoupled = coupled == null ? undefined : !coupled;
       Object.assign(out, {
         limiter: avail(s.ifcs_speed_limiter), gsafe: avail(s.ifcs_g_safe), esp: avail(s.ifcs_esp), prox: avail(s.ifcs_proximity_assist),
         stability: avail(s.ifcs_stability), gravcomp: avail(s.ifcs_gravity_compensation), windcomp: avail(s.ifcs_wind_compensation),
@@ -47,7 +50,9 @@ export function switchesOf(live) {
     if (mode === 1 || mode === 2) out.navmode = mode === 1 ? 'nav' : 'scm';
   }
   if (w?.settings) { out.gimbal = !!w.settings.gimbals_locked; out.stagger = !!w.settings.staggered_fire; }
-  // 5.0: the operator mode lights Scan mode, and Mining mode or Salvage mode. 4.10 doesn't send it.
+  // The gun group in use, from 0; with no guns listed it means nothing.
+  if (w?.weapons?.length) out.guns = w.preset_index || 0;
+  // The operator mode lights Scan mode, and Mining mode or Salvage mode.
   const op = operatorMode(live);
   if (op) { out.scan = op === OP.scanning; out.industrial = op === OP.mining || op === OP.salvage; }
   for (const k of Object.keys(out)) if (out[k] === undefined) delete out[k];
@@ -80,21 +85,24 @@ export function lamp(state) {
 }
 
 const pct = v => Math.max(0, Math.min(100, Math.floor(v * 100 + 1e-6)));
-// The game sends the largest float for an altitude that doesn't apply.
-const finite = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e30;
+export const finite = v => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e30;
+// With no ground below, the game sends the largest float or tens of millions of km.
+const NO_GROUND = 250_000;
+/** Radar altitude in metres, or null with no ground in range. */
+export const radarAlt = ins => ins && finite(ins.radar_altitude) && ins.radar_altitude > 0 && ins.radar_altitude < NO_GROUND ? ins.radar_altitude : null;
+/** Outside temperature in °C, or null: absolute zero is what the game sends for no reading. */
+export const outside = e => e && finite(e.external_temperature) && e.external_temperature > -273 ? e.external_temperature : null;
 
 /** The ship's instruments for the status display; a missing one is null. */
 export function instruments(v) {
   const ins = v?.flight?.instruments;
   return {
     shields: v?.shields ? pct(v.shields.level) : null,
-    // A hull of exactly 0 is what an unsent value looks like.
-    hull: v?.health > 0 ? pct(v.health) : null,
+    hull: v?.health != null ? pct(v.health) : null,
     boost: ins?.boost ? pct(ins.boost.reserves) : null,
     speed: ins && finite(ins.speed) ? Math.round(ins.speed) : null,
-    radarAlt: ins && finite(ins.radar_altitude) && ins.radar_altitude > 0 ? ins.radar_altitude : null,
-    // 4.10 never sends it, and an unsent value reads 0: exactly 0 counts as unknown.
-    vertical: ins && finite(ins.vertical_speed_indicator) && ins.vertical_speed_indicator !== 0 ? Math.round(ins.vertical_speed_indicator) : null,
+    radarAlt: radarAlt(ins),
+    vertical: ins && finite(ins.vertical_speed_indicator) ? Math.round(ins.vertical_speed_indicator) : null,
   };
 }
 
@@ -143,28 +151,29 @@ export function vitals(live) {
     body: vt.body_temperature ? vt.body_temperature.current : null,
     heart: vt.heart_rate > 0 ? Math.round(vt.heart_rate) : null,
     gravity: finite(vt.gravity) ? vt.gravity : null,
-    outside: e ? e.external_temperature : null,
+    outside: outside(e),
     breathable: e ? !!e.breathable_atmosphere : null,
   };
 }
 
 /**
  * Whether a press goes through the game link: a tap of an action the game says it takes,
- * while the link is up and sending through it is on. Holds stay on keys.
+ * while the link is up and sending through it is on. Holds stay on keys, and so do the door locks:
+ * 5.0 answers ok to that one and locks nothing (cig-oss/starcitizen-sdk issue 17).
  */
-export const viaGame = (link, k, mode, on) => !!(on && link?.link === 'live' && mode === 'tap' && k?.action && link.actions?.includes(k.action));
+const DEAF = new Set(['v_toggle_all_doorlocks']);
+export const viaGame = (link, k, mode, on) => !!(on && link?.link === 'live' && mode === 'tap' && k?.action && !DEAF.has(k.action) && link.actions?.includes(k.action));
 
-// The operator mode (actor state field 5) lights the keys that pick it. The schema has it but no
-// recording of 4.10 or 5.0 PTU carries it yet, so until a build sends it these keys stay unlit.
+// The operator mode (actor state field 5) lights the keys that pick it.
 const MODE_KEYS = { 2: 'op_flight', 3: 'op_guns', 5: 'missile', 6: 'op_scan', 8: 'op_quantum' };
 /**
- * More switch state keys, beside switchesOf: cruise control (4.10 sends it on, and off as an
- * empty value) and, when the game sends the operator mode, the keys that pick one.
+ * More switch state keys, beside switchesOf: cruise control and, while the game sends the operator
+ * mode, the keys that pick one.
  */
 export function keyLamps(live) {
   const out = {};
   const s = live?.vehicle?.flight?.settings;
-  if (s?.ifcs_cruise_mode) out.cruise = !!s.ifcs_cruise_mode.active;
+  if (s?.ifcs_cruise_mode) out.cruise = avail(s.ifcs_cruise_mode);
   const mode = operatorMode(live);
   if (mode) for (const [m, key] of Object.entries(MODE_KEYS)) out[key] = +m === mode;
   return out;

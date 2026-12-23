@@ -239,12 +239,14 @@ async fn game_action(app: State<'_, App>, action: String, hold_ms: Option<u32>) 
     link.trigger(&action, hold_ms).await.map(str::to_string)
 }
 
+/// A channel folder (LIVE, PTU…) and what its user.cfg turns on.
 #[derive(Serialize)]
-struct TelemetrySetup {
-    /// The Windows variable 4.10 reads (GRPC_CLIENT_SERVER_ENABLED) is set.
-    env: bool,
-    /// Channel folders (LIVE, PTU…) and whether their user.cfg turns telemetry on.
-    channels: Vec<(String, bool)>,
+struct TelemetryChannel {
+    name: String,
+    /// The game shares its state.
+    on: bool,
+    /// The game takes actions.
+    actions: bool,
 }
 
 fn telemetry_channels(app: &App) -> Vec<PathBuf> {
@@ -252,47 +254,42 @@ fn telemetry_channels(app: &App) -> Vec<PathBuf> {
     current.map(|c| telemetry::sibling_channels(&c)).unwrap_or_default()
 }
 
-/// Whether telemetry is turned on for the game, as far as Windows and user.cfg say.
+/// Whether telemetry is turned on for the game, as far as each channel's user.cfg says.
 #[tauri::command]
-fn telemetry_setup(app: State<'_, App>) -> TelemetrySetup {
-    #[cfg(windows)]
-    let env = win::user_env("GRPC_CLIENT_SERVER_ENABLED").is_some_and(|v| v.eq_ignore_ascii_case("true") || v == "1");
-    #[cfg(not(windows))]
-    let env = false;
-    let channels = telemetry_channels(&app)
+fn telemetry_setup(app: State<'_, App>) -> Vec<TelemetryChannel> {
+    telemetry_channels(&app)
         .into_iter()
         .map(|c| {
-            let on = std::fs::read_to_string(c.join("user.cfg")).is_ok_and(|cfg| telemetry::cfg_on(&cfg));
-            (c.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(), on)
+            let cfg = std::fs::read_to_string(c.join("user.cfg")).unwrap_or_default();
+            TelemetryChannel {
+                name: c.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default(),
+                on: telemetry::cfg_on(&cfg, telemetry::CFG_KEY),
+                actions: telemetry::cfg_on(&cfg, telemetry::CFG_ACTIONS),
+            }
         })
-        .collect();
-    TelemetrySetup { env, channels }
+        .collect()
 }
 
-/// Turns the game's telemetry on or off: the Windows variable 4.10 reads, and the user.cfg
-/// line 5.0 reads in each channel folder. The game picks it up on its next start.
+/// Turns the game's telemetry on or off: two lines in each channel's user.cfg. The game picks
+/// them up on its next start, and makes its own passphrase the first time.
 #[tauri::command]
-fn telemetry_enable(app: State<'_, App>, on: bool) -> Result<TelemetrySetup, String> {
+fn telemetry_enable(app: State<'_, App>, on: bool) -> Result<Vec<TelemetryChannel>, String> {
     let channels = telemetry_channels(&app);
     if channels.is_empty() {
         return Err("Start Star Citizen once, so the console finds its folder".into());
     }
     for c in &channels {
         let path = c.join("user.cfg");
-        let cfg = std::fs::read_to_string(&path).unwrap_or_default();
+        // A file that is there but can't be read is left alone, never written over.
+        let cfg = match std::fs::read_to_string(&path) {
+            Ok(cfg) => cfg,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(e) => return Err(format!("{}: {e}", path.display())),
+        };
         let next = telemetry::with_telemetry(&cfg, on);
         if next != cfg {
             std::fs::write(&path, next).map_err(|e| format!("{}: {e}", path.display()))?;
         }
-    }
-    #[cfg(windows)]
-    if !win::user_env_shared() {
-        let cmd = if on { "setx GRPC_CLIENT_SERVER_ENABLED true" } else { r"reg delete HKCU\Environment /v GRPC_CLIENT_SERVER_ENABLED /f" };
-        return Err(format!("On Windows 10 the Store copy can't set this for the game. Run \"{cmd}\" in a command prompt, then restart the RSI Launcher"));
-    }
-    #[cfg(windows)]
-    if !win::set_user_env("GRPC_CLIENT_SERVER_ENABLED", on.then_some("true")) {
-        return Err("Windows didn't take the setting".into());
     }
     Ok(telemetry_setup(app))
 }
