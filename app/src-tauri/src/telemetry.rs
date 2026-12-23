@@ -186,6 +186,32 @@ pub mod pb {
         #[prost(bool, tag = "2")]
         pub spooled: bool,
     }
+    /// A place or a jurisdiction: the game's own id, and the name the player sees.
+    #[derive(Clone, PartialEq, prost::Message, Serialize)]
+    pub struct Named {
+        #[prost(string, tag = "1")]
+        pub id: String,
+        #[prost(string, tag = "2")]
+        pub display_name: String,
+    }
+    #[derive(Clone, PartialEq, prost::Message, Serialize)]
+    pub struct QuantumTravel {
+        /// 1 off, 2 idle, 3 aligning, 4 travelling, 5 cooling down.
+        #[prost(int32, tag = "1")]
+        pub state: i32,
+        #[prost(float, tag = "2")]
+        pub spool_ratio: f32,
+        #[prost(float, tag = "3")]
+        pub calibration_ratio: f32,
+        /// Absent for a target without a name.
+        #[prost(message, optional, tag = "4")]
+        pub destination: Option<Named>,
+        /// Only while travelling.
+        #[prost(float, optional, tag = "5")]
+        pub eta_seconds: Option<f32>,
+        #[prost(double, optional, tag = "6")]
+        pub remaining_distance_m: Option<f64>,
+    }
     #[derive(Clone, PartialEq, prost::Message, Serialize)]
     pub struct Vehicle {
         #[prost(string, tag = "1")]
@@ -209,6 +235,8 @@ pub mod pb {
         pub health: Option<f32>,
         #[prost(message, optional, tag = "12")]
         pub master_mode: Option<MasterMode>,
+        #[prost(message, optional, tag = "13")]
+        pub quantum_travel: Option<QuantumTravel>,
     }
     #[derive(Clone, PartialEq, prost::Message, Serialize)]
     pub struct VehicleFrame {
@@ -277,6 +305,45 @@ pub mod pb {
         pub breathable_atmosphere: bool,
     }
     #[derive(Clone, PartialEq, prost::Message, Serialize)]
+    pub struct Location {
+        /// Outermost first: system, star, planet, moon, then the place.
+        #[prost(message, repeated, tag = "1")]
+        pub hierarchy: Vec<Named>,
+        #[prost(message, optional, tag = "2")]
+        pub jurisdiction: Option<Named>,
+        #[prost(bool, tag = "3")]
+        pub armistice_zone: bool,
+    }
+    #[derive(Clone, PartialEq, prost::Message, Serialize)]
+    pub struct Objective {
+        #[prost(string, tag = "1")]
+        pub text: String,
+    }
+    #[derive(Clone, PartialEq, prost::Message, Serialize)]
+    pub struct ContractDetails {
+        #[prost(string, tag = "2")]
+        pub title: String,
+        #[prost(string, tag = "3")]
+        pub giver_name: String,
+        #[prost(message, optional, tag = "4")]
+        pub current_objective: Option<Objective>,
+        #[prost(uint32, tag = "5")]
+        pub objectives_completed: u32,
+        #[prost(uint32, tag = "6")]
+        pub objectives_total: u32,
+        /// Milliseconds since 1970, for a contract with a time limit.
+        #[prost(int64, optional, tag = "7")]
+        pub ends_at_unix_ms: Option<i64>,
+    }
+    #[derive(Clone, PartialEq, prost::Message, Serialize)]
+    pub struct Contract {
+        #[prost(uint32, tag = "1")]
+        pub revision: u32,
+        /// Sent once per revision; `Sections` keeps the last.
+        #[prost(message, optional, tag = "2")]
+        pub details: Option<ContractDetails>,
+    }
+    #[derive(Clone, PartialEq, prost::Message, Serialize)]
     pub struct ActorState {
         /// 1 on foot, 2 EVA, 3 seated.
         #[prost(int32, tag = "1")]
@@ -294,6 +361,11 @@ pub mod pb {
         /// 7 mining, 8 quantum, 9 refuel, 11 salvage; 1 inactive). Only while seated.
         #[prost(int32, optional, tag = "5")]
         pub operator_mode: Option<i32>,
+        #[prost(message, optional, tag = "6")]
+        pub location: Option<Location>,
+        /// Absent while no contract is tracked.
+        #[prost(message, optional, tag = "7")]
+        pub tracked_contract: Option<Contract>,
     }
     #[derive(Clone, PartialEq, prost::Message, Serialize)]
     pub struct ActorFrame {
@@ -377,6 +449,8 @@ struct Sections {
     weapons: Option<(Instant, pb::WeaponsFrame)>,
     actor: Option<(Instant, pb::ActorFrame)>,
     turret: Option<(Instant, pb::TurretFrame)>,
+    /// The tracked contract's last details: the game sends them once per revision.
+    contract: Option<pb::ContractDetails>,
 }
 
 impl Sections {
@@ -387,7 +461,12 @@ impl Sections {
         if let Some(w) = msg.weapons {
             self.weapons = Some((now, w));
         }
-        if let Some(a) = msg.actor {
+        if let Some(mut a) = msg.actor {
+            match a.state.as_mut().and_then(|s| s.tracked_contract.as_mut()) {
+                Some(c) if c.details.is_some() => self.contract = c.details.clone(),
+                Some(c) => c.details = self.contract.clone(),
+                None => self.contract = None,
+            }
             self.actor = Some((now, a));
         }
         if let Some(t) = msg.turret {
@@ -931,6 +1010,13 @@ mod tests {
         // Doors open and locked; hull at exactly 0 is a reading, not a gap; gun group 2.
         let v = pb::Vehicle::decode(&[0x32, 4, 0x08, 1, 0x10, 2, 0x5d, 0, 0, 0, 0][..]).unwrap();
         assert_eq!((v.doors, v.health), (Some(pb::DoorState { open_state: 1, lock_state: 2 }), Some(0.0)));
+        // Quantum travel: travelling (4) to a named place, 2 s and 5 m out.
+        let mut qt = vec![0x08, 4, 0x22, 5, 0x12, 3, b'H', b'U', b'R', 0x2d];
+        qt.extend_from_slice(&2f32.to_le_bytes());
+        qt.push(0x31);
+        qt.extend_from_slice(&5f64.to_le_bytes());
+        let q = pb::QuantumTravel::decode(&qt[..]).unwrap();
+        assert_eq!((q.state, q.destination.unwrap().display_name.as_str(), q.eta_seconds, q.remaining_distance_m), (4, "HUR", Some(2.0), Some(5.0)));
         assert_eq!(pb::WeaponsFrame::decode(&[0x10, 1][..]).unwrap().preset_index, 1);
         // powerplants, engines, weapons, coolers, life support, sensors, shield generators and emitters on; no gravity generators.
         let p = pb::Power::decode(&[0x08, 1, 0x10, 1, 0x18, 1, 0x20, 1, 0x28, 1, 0x38, 1, 0x40, 1, 0x48, 1][..]).unwrap();
@@ -968,6 +1054,20 @@ mod tests {
         let later = s.live(t0 + STALE + Duration::from_millis(100));
         assert!(later.vehicle.is_none());
         assert!(later.weapons.is_some());
+    }
+
+    #[test]
+    fn keeps_the_contract_between_revisions() {
+        let actor = |c: Option<pb::Contract>| pb::StreamResponse { actor: Some(pb::ActorFrame { state: Some(pb::ActorState { tracked_contract: c, ..Default::default() }), ..Default::default() }), ..Default::default() };
+        let title = |s: &Sections, now| s.live(now).actor.and_then(|a| a.state).and_then(|s| s.tracked_contract).and_then(|c| c.details).map(|d| d.title);
+        let (mut s, now) = (Sections::default(), Instant::now());
+        s.merge(actor(Some(pb::Contract { revision: 1, details: Some(pb::ContractDetails { title: "Deliver".into(), ..Default::default() }) })), now);
+        s.merge(actor(Some(pb::Contract { revision: 1, details: None })), now);
+        assert_eq!(title(&s, now).as_deref(), Some("Deliver"));
+        // Untracked, then another whose details haven't come yet: the old ones are gone.
+        s.merge(actor(None), now);
+        s.merge(actor(Some(pb::Contract { revision: 2, details: None })), now);
+        assert_eq!(title(&s, now), None);
     }
 
     #[test]

@@ -1,5 +1,5 @@
 {
- "_note": "Real frames from Star Citizen 5.0, as the app passes them to the UI. From starglance (github.com/bradqui/starglance, fixtures/5.0, MIT, Copyright (c) 2026 Brad Quillen and contributors), names, ids and balance replaced: a landed Prospector on 5.0.205.33738 LIVE, and an F8C Lightning on 5.0.205.24958 PTU cruising in NAV, in a quantum jump, on gun group 2, and its pilot on foot.",
+ "_note": "Real frames from Star Citizen 5.0, as the app passes them to the UI. From starglance (github.com/bradqui/starglance, fixtures/5.0, MIT, Copyright (c) 2026 Brad Quillen and contributors), names, ids and balance replaced: a landed Prospector on 5.0.205.33738 LIVE, and an F8C Lightning on 5.0.205.24958 PTU cruising in NAV, in a quantum jump, on gun group 2, and its pilot on foot, in an armistice zone, and with a contract tracked (its details, sent once, put back in).",
  "landed": {
   "vehicle": {
    "name": "MISC Prospector",
@@ -104,6 +104,11 @@
     "mode": 2,
     "spooled": true
    },
+   "quantum_travel": {
+    "state": 2,
+    "spool_ratio": 0.0,
+    "calibration_ratio": 0.0
+   },
    "lights_enabled": false
   },
   "weapons": {
@@ -165,7 +170,28 @@
     "crew_role": 1,
     "seat_name": "MISC_Prospector_SCItem_Seat_100000000002",
     "uec_balance": 1250000,
-    "operator_mode": 3
+    "operator_mode": 3,
+    "location": {
+     "hierarchy": [
+      {
+       "id": "StantonSolarSystem",
+       "display_name": "Stanton System"
+      },
+      {
+       "id": "StantonStar",
+       "display_name": "Stanton"
+      },
+      {
+       "id": "RR_HUR_L1",
+       "display_name": "HUR-L1 Green Glade Station"
+      }
+     ],
+     "jurisdiction": {
+      "id": "UEE",
+      "display_name": "UEE"
+     },
+     "armistice_zone": false
+    }
    },
    "environment": {
     "external_temperature": 20.99999,
@@ -277,6 +303,11 @@
     "mode": 1,
     "spooled": true
    },
+   "quantum_travel": {
+    "state": 2,
+    "spool_ratio": 1.0,
+    "calibration_ratio": 0.2325251
+   },
    "lights_enabled": false
   },
   "weapons": {
@@ -368,7 +399,35 @@
     "crew_role": 1,
     "seat_name": "ANVL_Lightning_F8_SCItem_Seat_Pilot_100000000002",
     "uec_balance": 1250000,
-    "operator_mode": 8
+    "operator_mode": 8,
+    "location": {
+     "hierarchy": [
+      {
+       "id": "StantonSolarSystem",
+       "display_name": "Stanton System"
+      },
+      {
+       "id": "StantonStar",
+       "display_name": "Stanton"
+      },
+      {
+       "id": "Stanton2",
+       "display_name": "Crusader"
+      },
+      {
+       "id": "Stanton2_Orison",
+       "display_name": "Orison"
+      }
+     ],
+     "jurisdiction": {
+      "id": "CrusaderIndustries",
+      "display_name": "Crusader Industries"
+     },
+     "armistice_zone": true
+    },
+    "tracked_contract": {
+     "revision": 3
+    }
    },
    "environment": {
     "external_temperature": 20.99999,
@@ -480,6 +539,17 @@
     "mode": 1,
     "spooled": true
    },
+   "quantum_travel": {
+    "state": 4,
+    "spool_ratio": 1.0,
+    "calibration_ratio": 1.0,
+    "destination": {
+     "id": "Stanton2",
+     "display_name": "Crusader"
+    },
+    "eta_seconds": 3.854897,
+    "remaining_distance_m": 65171420.0
+   },
    "lights_enabled": false
   },
   "weapons": {
@@ -571,7 +641,23 @@
     "crew_role": 1,
     "seat_name": "ANVL_Lightning_F8_SCItem_Seat_Pilot_100000000002",
     "uec_balance": 1250000,
-    "operator_mode": 8
+    "operator_mode": 8,
+    "location": {
+     "hierarchy": [
+      {
+       "id": "StantonSolarSystem",
+       "display_name": "Stanton System"
+      }
+     ],
+     "jurisdiction": {
+      "id": "CrusaderIndustries",
+      "display_name": "Crusader Industries"
+     },
+     "armistice_zone": false
+    },
+    "tracked_contract": {
+     "revision": 3
+    }
    },
    "environment": {
     "external_temperature": 20.99999,
@@ -683,6 +769,11 @@
     "mode": 2,
     "spooled": true
    },
+   "quantum_travel": {
+    "state": 2,
+    "spool_ratio": 0.0,
+    "calibration_ratio": 0.0
+   },
    "lights_enabled": false
   },
   "weapons": {
@@ -744,7 +835,35 @@
     "crew_role": 1,
     "seat_name": "ANVL_Lightning_F8_SCItem_Seat_Pilot_100000000002",
     "uec_balance": 1250000,
-    "operator_mode": 3
+    "operator_mode": 3,
+    "location": {
+     "hierarchy": [
+      {
+       "id": "StantonSolarSystem",
+       "display_name": "Stanton System"
+      },
+      {
+       "id": "StantonStar",
+       "display_name": "Stanton"
+      },
+      {
+       "id": "Stanton2",
+       "display_name": "Crusader"
+      },
+      {
+       "id": "Stanton2c",
+       "display_name": "Yela"
+      }
+     ],
+     "jurisdiction": {
+      "id": "CrusaderIndustries",
+      "display_name": "Crusader Industries"
+     },
+     "armistice_zone": false
+    },
+    "tracked_contract": {
+     "revision": 6
+    }
    },
    "environment": {
     "external_temperature": 20.99999,
@@ -781,6 +900,169 @@
    "state": {
     "locomotion": 1,
     "uec_balance": 1250000,
+    "location": {
+     "hierarchy": [
+      {
+       "id": "StantonSolarSystem",
+       "display_name": "Stanton System"
+      },
+      {
+       "id": "StantonStar",
+       "display_name": "Stanton"
+      },
+      {
+       "id": "Stanton2",
+       "display_name": "Crusader"
+      },
+      {
+       "id": "Stanton2_Orison",
+       "display_name": "Orison"
+      }
+     ],
+     "jurisdiction": {
+      "id": "CrusaderIndustries",
+      "display_name": "Crusader Industries"
+     },
+     "armistice_zone": false
+    },
+    "crew_role": 0,
+    "seat_name": ""
+   },
+   "environment": {
+    "external_temperature": 20.99999,
+    "breathable_atmosphere": true
+   }
+  }
+ },
+ "armistice": {
+  "actor": {
+   "vitals": {
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "heart_rate": 60.98079,
+    "gravity": 1.000342
+   },
+   "state": {
+    "locomotion": 1,
+    "uec_balance": 1250000,
+    "location": {
+     "hierarchy": [
+      {
+       "id": "StantonSolarSystem",
+       "display_name": "Stanton System"
+      },
+      {
+       "id": "StantonStar",
+       "display_name": "Stanton"
+      },
+      {
+       "id": "Stanton2",
+       "display_name": "Crusader"
+      },
+      {
+       "id": "Stanton2_Orison",
+       "display_name": "Orison"
+      }
+     ],
+     "jurisdiction": {
+      "id": "CrusaderIndustries",
+      "display_name": "Crusader Industries"
+     },
+     "armistice_zone": true
+    },
+    "crew_role": 0,
+    "seat_name": ""
+   },
+   "environment": {
+    "external_temperature": 20.99999,
+    "breathable_atmosphere": true
+   }
+  }
+ },
+ "contract": {
+  "actor": {
+   "vitals": {
+    "health": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "oxygen": {
+     "current": 1.0,
+     "max": 1.0
+    },
+    "hunger": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "thirst": {
+     "current": 100.0,
+     "max": 100.0
+    },
+    "body_temperature": {
+     "current": 36.5,
+     "max": 100.0
+    },
+    "heart_rate": 59.506,
+    "gravity": 1.000342
+   },
+   "state": {
+    "locomotion": 1,
+    "uec_balance": 1250000,
+    "location": {
+     "hierarchy": [
+      {
+       "id": "StantonSolarSystem",
+       "display_name": "Stanton System"
+      },
+      {
+       "id": "StantonStar",
+       "display_name": "Stanton"
+      },
+      {
+       "id": "Stanton2",
+       "display_name": "Crusader"
+      },
+      {
+       "id": "Stanton2_Orison",
+       "display_name": "Orison"
+      }
+     ],
+     "jurisdiction": {
+      "id": "CrusaderIndustries",
+      "display_name": "Crusader Industries"
+     },
+     "armistice_zone": false
+    },
+    "tracked_contract": {
+     "revision": 2,
+     "details": {
+      "title": "Orison Platforms Under Attack",
+      "giver_name": "Northrock Service Group",
+      "current_objective": {
+       "text": "Go to Shuttle Stop"
+      },
+      "objectives_completed": 1,
+      "objectives_total": 2
+     }
+    },
     "crew_role": 0,
     "seat_name": ""
    },

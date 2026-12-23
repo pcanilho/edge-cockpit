@@ -26,6 +26,12 @@ export default {
       withdrawn: "Misión retirada",
     },
     youAreHere: "· estás aquí",
+    contract: "Contrato",
+    steps: "{done} de {total} hechos",
+    minutesLeft: "quedan {n} min",
+    aligning: "Alineando con {place} · {n} %",
+    target: "el objetivo",
+    inJump: "En quantum",
     blueprint: "Plano",
   },
   chips: {

@@ -68,12 +68,15 @@ Frame: `3: vehicle`, `4: weapons`, `6: actor`, `8: turret`. Each section counts 
 | `10 shields.1 level` | 0–1 |
 | `11 health` | hull, 0–1 |
 | `12 master_mode` | `1 mode` (1 NAV, 2 SCM), `2 spooled` |
+| `13 quantum_travel` | `1 state` (1 off, 2 idle, 3 aligning, 4 travelling, 5 cooling down), `2 spool_ratio`, `3 calibration_ratio`, `4 destination` (`1 id`, `2 display_name`; left out for a target with no name), `5 eta_seconds`, `6 remaining_distance_m` |
 
 **weapons**: `1 settings` (`4` staggered fire, `8` gimbals locked); `4 weapons` (`1 name`: item class plus `_<instance id>`; `2 is_powered`, `3 ready_to_fire`) for guns ready, and only the active group is listed; `2 preset_index` (from 0) for the lit gun group; `5 countermeasures` (`1 type`: 1 decoy, 2 noise; `2 amount`). The game sends no maximum.
 
 **turret** (frame `8`): `1 light_amplification`.
 
-**actor**: `1 vitals` (`1` health, `2` oxygen, `3` hunger, `4` thirst, `5` body temperature as `{1 current, 2 max}`; `7 heart_rate`, `8 gravity`); `2 state` (`1 locomotion`: 1 on foot, 2 EVA, 3 seated; `2 crew_role`: 1 pilot, 2 gunner, 3 crew; `3 seat_name`; `5 operator_mode`: lights the operator mode keys, Scan mode and Missile mode, and opens a mining ship's page); `3 environment` (`1 external_temperature`, `3 breathable_atmosphere`). Vitals show only on foot or in EVA.
+**actor**: `1 vitals` (`1` health, `2` oxygen, `3` hunger, `4` thirst, `5` body temperature as `{1 current, 2 max}`; `7 heart_rate`, `8 gravity`); `2 state` (`1 locomotion`: 1 on foot, 2 EVA, 3 seated; `2 crew_role`: 1 pilot, 2 gunner, 3 crew; `3 seat_name`; `5 operator_mode`: lights the operator mode keys, Scan mode and Missile mode, and opens a mining ship's page; `6 location`: `1 hierarchy` from system to place, `2 jurisdiction`, `3 armistice_zone`; `7 tracked_contract`: `1 revision`, `2 details` with `2 title`, `3 giver_name`, `4 current_objective`, `5` and `6` objectives done and in all, `7 ends_at_unix_ms`. The game sends the details once per revision, so the console keeps them); `3 environment` (`1 external_temperature`, `3 breathable_atmosphere`). Vitals show only on foot or in EVA.
+
+A change of law counts once it has held for a second, because `Game.log` says it too. Thrusters is not shown as a warning while the quantum drive travels or cools down: the game lights it then.
 
 Readings that mean "none":
 

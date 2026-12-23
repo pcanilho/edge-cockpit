@@ -1427,6 +1427,19 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   const jump = await pg.evaluate(() => ({ text: document.getElementById('tlm')?.innerText.replace(/\s+/g, ' '), chip: document.getElementById('tele-chip').textContent.trim() }));
   if (!new RegExp(T('tele.speed'), 'i').test(jump.text) || jump.chip !== T('chips.telemetryLive')) problems.push(`telemetry in a jump: ${JSON.stringify(jump)}`);
   if (shots) await pg.screenshot({ path: join(shots, 'telemetry-jump.png') });
+  // The jump, the place and the law come from the game; Thrusters off in a jump is no warning.
+  const st0 = await pg.evaluate(() => ({ where: document.getElementById('where-name').textContent, note: document.getElementById('where-note').textContent, qt: document.getElementById('qt-name').textContent, ann: [...document.querySelectorAll('#tlm .ann b')].map(b => b.textContent) }));
+  if (st0.where !== 'Stanton System' || !st0.note.startsWith('Crusader Industries') || !/^Crusader · 3 s · 65\D171 km$/.test(st0.qt) || st0.ann.length !== 1) problems.push(`status in a jump: ${JSON.stringify(st0)}`);
+  await checkLabels('status in a jump', false, pg);
+  // On foot in Orison: the armistice counts once it has held a second. Then a contract, with its steps.
+  for (const wait of [1100, 0]) { await pg.evaluate(u => window.xfd.telemetry(u), linkUpdate('armistice')); await pg.waitForTimeout(wait); }
+  if (!await pg.evaluate(() => document.getElementById('stage').classList.contains('armistice'))) problems.push('status: the game\'s armistice zone does not show');
+  await pg.evaluate(u => window.xfd.telemetry(u), linkUpdate('contract'));
+  const st1 = await pg.evaluate(() => ({ where: document.getElementById('where-name').textContent, kind: document.getElementById('mission-kind').textContent, obj: document.getElementById('mission-obj').textContent, text: document.getElementById('mission-text').textContent }));
+  if (st1.where !== 'Orison' || st1.kind !== `${T('status.contract')} · ${T('status.steps', { done: 1, total: 2 })}` || st1.obj !== 'Go to Shuttle Stop' || st1.text !== 'Orison Platforms Under Attack') problems.push(`status in Orison: ${JSON.stringify(st1)}`);
+  await checkLabels('status in Orison', false, pg);
+  if (shots) await pg.screenshot({ path: join(shots, 'telemetry-orison.png') });
+  await pg.evaluate(u => window.xfd.telemetry(u), G);
   // The game refuses the passphrase: the chip says so and nothing is claimed.
   await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'locked', actions: [], live: { vehicle: null, weapons: null, actor: null } }), G);
   if (await chip() !== T('tele.chipLocked') || Object.values(await sw()).some(v => v !== '-') || await pg.$('#tlm')) problems.push(`telemetry: a refused passphrase shows ${await chip()}`);

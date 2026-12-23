@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { switchesOf, operatorMode, keyLamps, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame } from '../ui/lib/telemetry.js';
+import { switchesOf, operatorMode, keyLamps, countermeasures, guns, lamp, instruments, shipLine, vitals, viaGame, whereabouts, contract, jump, warnings } from '../ui/lib/telemetry.js';
 import { Keys, RENAMED } from '../ui/lib/renamed.js';
 
 const U = JSON.parse(readFileSync(new URL('./fixtures/telemetry-prospector.json', import.meta.url)));
@@ -168,4 +168,23 @@ test('a key saved under its old name still finds the renamed key', () => {
     assert.ok(layout.includes(`"label": "${now}"`), now);
     assert.ok(!layout.includes(`"label": "${old}"`), old);
   }
+});
+
+test('place, contract and quantum jump read from real frames', () => {
+  assert.deepEqual(whereabouts(F.armistice), { name: 'Orison', within: ['Crusader', 'Stanton System'], system: 'Stanton', body: 2, law: 'Crusader Industries', armistice: true });
+  assert.equal(whereabouts(F.jump).name, 'Stanton System');
+  assert.equal(whereabouts({ actor: { state: {} } }), null);
+  assert.deepEqual(contract(F.contract), { title: 'Orison Platforms Under Attack', giver: 'Northrock Service Group', objective: 'Go to Shuttle Stop', done: 1, total: 2, ends: null });
+  assert.equal(contract(F.jump), null, 'a revision whose details have not come');
+  const j = jump(F.jump);
+  assert.deepEqual([j.going, j.to, Math.round(j.eta), Math.round(j.km)], [true, 'Crusader', 4, 65171]);
+  assert.equal(jump(F.cruise), null);
+  // A target with no name.
+  assert.equal(jump({ vehicle: { quantum_travel: { state: 4, eta_seconds: 50, remaining_distance_m: 6.7e9 } } }).to, null);
+});
+
+test('Thrusters is no warning in a quantum jump', () => {
+  assert.equal(F.jump.vehicle.annunciators.thr, 6);
+  assert.equal(warnings(F.jump.vehicle).thr, 1);
+  assert.equal(warnings({ ...F.jump.vehicle, quantum_travel: { state: 2 } }).thr, 6);
 });
