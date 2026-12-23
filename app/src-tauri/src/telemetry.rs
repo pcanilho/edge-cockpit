@@ -4,9 +4,9 @@
 //! passphrase the game made, read from the player's own profile or `user.cfg`. It goes only to
 //! the game: never to the UI, a phone, a recording or a message.
 //!
-//! CIG publishes no schema. The messages below are our own description of the fields the
-//! console reads, with the field numbers the game uses (docs/telemetry.md lists them). Fields
-//! the console doesn't read are skipped when decoding. The service has no reflection or TLS, and
+//! The messages below are our own description of the fields the console reads (docs/telemetry.md
+//! lists them); the tests in ../contract check them against CIG's published schema. Fields the
+//! console doesn't read are skipped when decoding. The service has no reflection or TLS, and
 //! the console only talks to it on the loopback address.
 
 use bytes::{Buf, BufMut, Bytes, BytesMut};
@@ -889,6 +889,7 @@ async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> R
     let mut sections = Sections::default();
     let mut emitted = Instant::now() - EMIT_EVERY;
     let mut pending = false;
+    let mut heard = false;
     loop {
         let now_actions = shared.lock().unwrap().clone();
         if now_actions != actions {
@@ -904,6 +905,7 @@ async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> R
                 let _ = body.flow_control().release_capacity(chunk.len());
                 buf.extend_from_slice(&chunk);
                 while let Some(msg) = take(&mut buf) {
+                    heard = true;
                     if let Some(b) = &msg {
                         link.keep(b, &actions);
                     }
@@ -916,7 +918,8 @@ async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> R
             // The status comes last: the player made a new passphrase, or the game is closing.
             Ok(None) => {
                 return match body.trailers().await.ok().flatten().as_ref().and_then(grpc_status) {
-                    Some(s) if s != 0 => Err(Fail::Status(s)),
+                    // Once it has streamed, "unavailable" is the game going, not a missing passphrase.
+                    Some(s) if s != 0 && !(heard && s == UNAVAILABLE) => Err(Fail::Status(s)),
                     _ => Ok(()),
                 }
             }

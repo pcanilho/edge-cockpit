@@ -49,7 +49,9 @@ jobs:
         run: npm test
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
-          workspaces: app/src-tauri
+          workspaces: |
+            app/src-tauri
+            app/src-tauri/contract
           save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Rust tests on Linux, with the Game.log replay through the line filter
         working-directory: app/src-tauri
@@ -57,6 +59,11 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
           cargo test --locked
+      - name: The telemetry link agrees with CIG's schema and links to its mock game
+        working-directory: app/src-tauri/contract
+        run: |
+          sudo apt-get install -y -q --no-install-recommends protobuf-compiler
+          cargo test --locked --test contract
       - name: Every page renders with full labels, nothing idles, and touches are fast
         working-directory: app
         run: |

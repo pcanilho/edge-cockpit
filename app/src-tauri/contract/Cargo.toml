@@ -1,0 +1,27 @@
+[package]
+name = "edge-cockpit-contract"
+version = "0.0.0"
+publish = false
+edition = "2021"
+license = "GPL-3.0-or-later"
+
+# The app's telemetry link against CIG's own schema and mock game (docs/telemetry.md). The SDK is
+# fetched for the test run only: none of it is in this repository or in the app.
+[dependencies]
+bytes = "1"
+h2 = "0.4"
+http = "1"
+prost = { version = "0.14", default-features = false, features = ["derive", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["io-util", "macros", "net", "rt-multi-thread", "sync", "time"] }
+
+[dev-dependencies]
+prost-types = "0.14"
+sc-telemetry-mock = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+sc-telemetry-proto = { git = "https://github.com/cig-oss/starcitizen-sdk", tag = "sc-5.0.4" }
+tonic = { version = "0.14", default-features = false }
+
+# Its own workspace, so the app's build never sees it.
+[workspace]
+members = ["."]
