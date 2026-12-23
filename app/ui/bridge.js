@@ -76,6 +76,7 @@ export const onTray = f => tauri?.event.listen('tray', e => f(e.payload));
 export const onAutostart = f => tauri?.event.listen('autostart', e => f(e.payload));
 /** onScreen(dark) when the screen goes off or wakes. */
 export const onScreen = f => tauri?.event.listen('screen', e => f(e.payload));
+export const screenDark = () => tauri ? tauri.core.invoke('screen_dark') : Promise.resolve(false);
 /** Opens a new GitHub issue for the app in the browser, with a title and body filled in. */
 // Windows and WebView2 versions, and the report file (Documents\\Edge Cockpit\\report.txt).
 export const reportInfo = () => tauri ? tauri.core.invoke('report_info') : Promise.resolve({ os: 'Browser', webview: navigator.userAgent.match(/Chrome\/([\d.]+)/)?.[1] || '?' });

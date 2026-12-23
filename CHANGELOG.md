@@ -9,7 +9,8 @@
 - **Radar altitude** no longer reads a false height away from a planet.
 - **A `user.cfg` that can't be read is left alone** instead of being replaced.
 - **Star Citizen 4.10 support is gone**, with its environment variable. The Store version asks for fewer permissions.
-- Weekday names fit the Log page's Contracts table in Portuguese.
+- **Screen off works after a start with Windows.** The app turned the screen off before the console had loaded, so the console stayed lit, and Screen off now did nothing until a restart. The console now asks for the screen's state once it loads, and Screen off now always applies.
+- **History fits every weekday in Portuguese.** In the Contracts table, segunda-feira was cut off in the last column.
 
 ## 0.14.3
 

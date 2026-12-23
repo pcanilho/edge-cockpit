@@ -820,6 +820,13 @@ fn sleep_screen(handle: AppHandle) {
     set_dark(&handle, true);
 }
 
+/// Whether the screen is off, for a console that has just loaded: a start with Windows turns
+/// it off before the page is there to hear about it.
+#[tauri::command]
+fn screen_dark(app: State<'_, App>) -> bool {
+    app.dark.load(Ordering::SeqCst)
+}
+
 fn wake(handle: &AppHandle) {
     let app = handle.state::<App>();
     let gen = app.wake_gen.fetch_add(1, Ordering::SeqCst) + 1;
@@ -890,11 +897,15 @@ fn toggle_panel(handle: &AppHandle) {
 
 fn set_dark(handle: &AppHandle, dark: bool) {
     let app = handle.state::<App>();
-    if app.dark.swap(dark, Ordering::SeqCst) == dark {
+    let changed = app.dark.swap(dark, Ordering::SeqCst) != dark;
+    // The console is told every time, so one that missed a change still follows the next ask.
+    let _ = handle.emit("screen", dark);
+    if !changed && !dark {
         return;
     }
+    // Asked to go dark again, the backlight gets another try too: a display that is still
+    // starting with Windows may not answer the first one.
     release_all(&app);
-    let _ = handle.emit("screen", dark);
     app.phones.broadcast("screen", serde_json::Value::Bool(dark));
     // DDC/CI takes tens of milliseconds a call, so it runs off the UI thread.
     let h = handle.clone();
@@ -1561,7 +1572,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             key, wheel, ui_ready, user_ships, past_logs, history_load, history_save, release_keys, game_info, read_binds, install_binds, run_as_admin, quit,
             save_profile, load_profile, save_user_ships, install_profile_binds, binds_backups, read_binds_backup, dismiss_binds_loss, save_page, page_files,
-            get_prefs, set_pref, wake_screen, sleep_screen, check_update, install_update, perf,
+            get_prefs, set_pref, wake_screen, sleep_screen, screen_dark, check_update, install_update, perf,
             displays, set_display, fix_touch, refit, identify_screens, night_backlight, report_issue, report_info, save_report, world_prices, world_status, world_chart,
             phones_view, phones_enable, phones_set, phones_forget, share,
             telemetry_now, game_action, telemetry_setup, telemetry_enable, telemetry_record, scan_decode

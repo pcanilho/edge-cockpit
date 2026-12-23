@@ -1669,7 +1669,13 @@ function setDark(dark) {
   document.body.classList.toggle('is-dark', dark);
   if (dark) { openSheet(false); bridge.releaseKeys(); }
 }
-bridge.onScreen?.(setDark);
+// A start with Windows turns the screen off before this page listens, so it asks once it does.
+// An event that came in meanwhile is newer than the answer.
+let screenHeard = false;
+bridge.onScreen(dark => { screenHeard = true; setDark(dark); })
+  ?.then(() => (onPhone ? false : bridge.screenDark()))
+  .then(dark => { if (dark && !screenHeard) setDark(true); })
+  .catch(() => {});
 $('dark').addEventListener('pointerdown', () => bridge.wakeScreen());
 
 // ---------- updates ----------
