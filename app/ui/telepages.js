@@ -7,14 +7,14 @@ import { model as fyModel, paints as fyPaints } from './outlines.js';
 import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
 import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside, whereabouts, driveStep } from './lib/telemetry.js';
-import { group, trf, NUMS } from './lib/i18n.js';
+import { group, tr, trf, NUMS } from './lib/i18n.js';
 
 const { C, T, mono } = G;
 // The pages' words, looked up once: they repaint with every telemetry update.
 const S = group('tp');
 const FT = {
   lastHit: trf('tp.lastHit'), hullLost: trf('tp.hullLost'), rate: trf('tp.rate'), emptyIn: trf('tp.emptyIn'), fullIn: trf('tp.fullIn'),
-  secs: trf('tp.secs'), sec: trf('tp.sec'), gunN: trf('tp.gunN'), gunNCaps: trf('tp.gunNCaps'), notSentCaps: trf('tp.notSentCaps'), perMin: trf('tp.perMin'),
+  secs: trf('tp.secs'), sec: trf('tp.sec'), gunN: trf('tp.gunN'), notSentCaps: trf('tp.notSentCaps'), perMin: trf('tp.perMin'),
   crewRole: trf('tp.crewRole'), size: trf('tp.size'), shipTotal: trf('tp.shipTotal'), rated: trf('tp.rated'), gPeak: trf('tp.gPeak'),
   clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'),
 };
@@ -73,6 +73,7 @@ export function flightOf(live) {
     h2: i && finite(i.hydrogen_fuel) ? i.hydrogen_fuel : null,
     qt: i && finite(i.quantum_fuel) ? i.quantum_fuel : null,
     shields: v?.shields ? v.shields.level : null,
+    faces: v?.shields?.faces || [],
     hull: v?.health ?? null,
     ann: v?.annunciators || null,
     mode: v?.master_mode?.mode ?? null,
@@ -178,9 +179,11 @@ export function scene(id) {
     add(plate(1874, 680, S.plate.weapons), slot(24, 44, 632, 640, 'weapons', false)),
   ];
   if (id === 'tl-combat') return [
-    add(head(382, 760, id), slot(24, 52, 712, 632, 'threat', false)),
+    add(head(382, 760, id), slot(24, 52, 712, 474, 'threat', false),
+      ...[['Operator guns', tr('scenes.op.guns')], ['Missile mode'], ['Operator scan', tr('scenes.op.scan')], ['Operator quantum', tr('scenes.op.quantum')]]
+        .map(([k, label], i) => keycap(24 + i * 181, 540, 169, 144, k, { ...(label && { label }), fs: 14, is: 28 }))),
     add(plate(1148, 700, S.plate.defence), slot(24, 44, 652, 400, 'defence'), bigCount(keycap(24, 466, 314, 220, 'Decoy', { fs: 16, is: 30 })), bigCount(keycap(362, 466, 314, 220, 'Noise', { fs: 16, is: 30 }))),
-    add(plate(1854, 700, S.plate.guns), slot(24, 44, 652, 640, 'guns')),
+    add(plate(1854, 700, S.plate.guns), slot(24, 44, 652, 640, 'guns'), resetPeak()),
   ];
   if (id === 'tl-suit') return [
     add(head(382, 900, id), ...split(24, 52, 852, 632, 'vitals')),
@@ -242,21 +245,22 @@ const secs = n => (n === 1 ? FT.sec : FT.secs)({ n });
  * rate) and under the hull (the last hit), from the game's own readings. Nothing until there are
  * enough of them.
  */
-function trendLines(which, level, x, y) {
+function trendLines(which, level, x, y, o = {}) {
+  const big = { ls: 2.4, ...o }, small = { c: C.paint, ls: 2.4, ...o }, f0 = o.fs || 15, f1 = o.fs || 12, dy = o.dy || 26;
   const now = performance.now();
   if (level == null) return '';
   // The hull doesn't drain, it takes hits: when and how much the last one took.
   if (which === 'hu') {
     if (trend.hit == null) return '';
     const ago = Math.round((now - trend.hit) / 1000), lost = Math.max(1, Math.round(trend.lost * 100));
-    return T(x, y, 15, FT.lastHit({ ago: secs(ago) }), { c: ago < 10 ? C.amber : C.muted, ls: 2.4 }) + T(x, y + 26, 12, FT.hullLost({ n: lost }), { c: C.paint, ls: 2.4 });
+    return T(x, y, f0, FT.lastHit({ ago: secs(ago) }), { c: ago < 10 ? C.amber : C.muted, ...big }) + T(x, y + dy, f1, FT.hullLost({ n: lost }), small);
   }
   const r = rateOf(trend.sh);
   if (r == null) return '';
   const per = Math.abs(r * 100), rate = FT.rate({ n: per < 10 ? per.toFixed(1) : Math.round(per) });
-  if (r < -0.002) return T(x, y, 15, '▼ ' + rate, { c: C.amber, ls: 2.4 }) + T(x, y + 26, 12, FT.emptyIn({ time: secs(Math.max(1, Math.round(level / -r))) }), { c: C.paint, ls: 2.4 });
-  if (r > 0.002) return T(x, y, 15, '▲ ' + rate, { c: C.ok, ls: 2.4 }) + (level < 0.995 ? T(x, y + 26, 12, FT.fullIn({ time: secs(Math.max(1, Math.round((1 - level) / r))) }), { c: C.paint, ls: 2.4 }) : '');
-  return T(x, y, 15, S.steady, { c: C.muted, ls: 2.4 });
+  if (r < -0.002) return T(x, y, f0, '▼ ' + rate, { c: C.amber, ...big }) + (level > 0 ? T(x, y + dy, f1, FT.emptyIn({ time: secs(Math.max(1, Math.round(level / -r))) }), small) : '');
+  if (r > 0.002) return T(x, y, f0, '▲ ' + rate, { c: C.ok, ...big }) + (level < 0.995 ? T(x, y + dy, f1, FT.fullIn({ time: secs(Math.max(1, Math.round((1 - level) / r))) }), small) : '');
+  return T(x, y, f0, S.steady, { c: C.muted, ...big });
 }
 function shHull(d) {
   const sh = pct(d.shields), hu = pct(d.hull);
@@ -367,26 +371,63 @@ function weapons(live) {
 const WORD = { 1: S.word.nominal, 2: S.off, 3: S.word.minor, 4: S.word.minor, 5: S.word.major, 6: S.word.major };
 function threat(d) {
   const a = d.ann;
-  if (!a) return NOT(712, 632, d.v ? S.lightsNotSent : S.notInShip);
+  if (!a) return NOT(712, 474, d.v ? S.lightsNotSent : S.notInShip);
   const big = (k, n) => `<b class="${lampCls(a[k])} ${flashing(a[k]) ? 'fl' : ''}">${n}<small>${WORD[a[k]] || '—'}</small></b>`;
   return `<div class="tl-threat">${big('misl', S.ann.misl)}${big('hit', S.ann.hit)}</div>
-    <div class="tl-ann four">${['radr', 'prox', 'shld', 'wpn'].map(k => `<b class="${lampCls(a[k])} ${flashing(a[k]) ? 'fl' : ''}">${ANN_NAME[k]}</b>`).join('')}</div>
-    <div class="tl-src">${S.threatNote}</div>`;
+    <div class="tl-ann four">${['radr', 'prox', 'shld', 'wpn'].map(k => `<b class="${lampCls(a[k])} ${flashing(a[k]) ? 'fl' : ''}">${ANN_NAME[k]}</b>`).join('')}</div>`;
+}
+// Shield faces in the order the game sends them; how many depends on the ship: 1 all round, 2 or 4.
+const FACES = { 1: [['', 0, 179.9]], 2: [['front', 0, 86], ['back', 180, 86]], 4: [['front', 0, 40], ['back', 180, 40], ['left', 270, 40], ['right', 90, 40]] };
+const WEAK = 0.5;
+/** The face to turn away from the fire: under half, the weakest, and worse off than the rest. */
+function weakFace(d) {
+  const f = d.faces, min = Math.min(...f);
+  return FACES[f.length] && f.length > 1 && d.mode !== 1 && min < WEAK && Math.max(...f) > min + 0.05 ? FACES[f.length][f.indexOf(min)][0] : null;
+}
+function shieldRing(d, cx, cy, r) {
+  const faces = FACES[d.faces.length] ? d.faces : [d.shields], weak = weakFace(d);
+  let dark = `<circle cx="${cx}" cy="${cy}" r="${r + 24}" fill="#040b10" stroke="#ffffff10" stroke-width="2"/>`, lit = '', text = '';
+  FACES[faces.length].forEach(([name, at, half], i) => {
+    const p = pct(faces[i]), c = name && name === weak ? C.amber : C.cyan;
+    dark += `<path d="${G.arc(cx, cy, r, at - half, at + half)}" stroke="#13212b" stroke-width="22" fill="none"/>`;
+    if (p) lit += `<path d="${G.arc(cx, cy, r, at - half, at - half + 2 * half * p / 100)}" stroke="${c}" stroke-width="22" fill="none"/>`;
+    if (!name) return;
+    const a = at * Math.PI / 180, x = cx + Math.sin(a) * (r - 48), y = cy - Math.cos(a) * (r - 40);
+    text += mono(x, y - 5, 24, p, { c }) + T(x, y + 16, 10, S.g.face[name], { c: C.muted, ls: 1 });
+  });
+  return dark + (lit ? `<g filter="url(#gx-gl)">${lit}</g>` : '') + text
+    + `<path d="M${cx} ${cy - 40}l13 38 28 22v10l-30-7-5 15h-12l-5-15-30 7v-10l28-22z" fill="#16303a" stroke="${C.ok}" stroke-width="2"/>`;
 }
 function defence(d) {
-  const sh = pct(d.shields), hu = pct(d.hull);
-  return G.svg(652, 400, (sh == null ? T(170, 190, 14, S.g.shieldsNotSent, { c: C.dim, ls: 2 }) : G.ring(170, 190, 130, sh, { title: S.g.shields, c: C.cyan, glow: true, fs: 52 }))
-    + (hu == null ? T(482, 190, 14, S.g.hullNotSent, { c: C.dim, ls: 2 }) : G.ring(482, 190, 130, hu, { title: S.g.hull, c: hu < 25 ? C.red : hu < 50 ? C.amber : C.ok, glow: true, fs: 52 }))
-    + trendLines('sh', d.shields, 170, 352) + trendLines('hu', d.hull, 482, 352));
+  const sh = pct(d.shields), hu = pct(d.hull), bo = d.boost ? pct(d.boost.reserves) : null, weak = sh == null ? null : weakFace(d);
+  const o = { a: 'start', ls: 0.6, fs: 12, dy: 20 };
+  const row = (y, name, v, c) => T(376, y, 13, name, { c: C.muted, ls: 3, a: 'start' }) + (v == null ? T(376, y + 38, 16, S.g.notSent, { c: C.dim, ls: 2, a: 'start' }) : mono(376, y + 40, 44, `${v}<tspan font-size="20" fill="${C.muted}"> %</tspan>`, { c, a: 'start' }));
+  return G.svg(652, 400, (sh == null ? T(180, 190, 14, S.g.shieldsNotSent, { c: C.dim, ls: 2 }) : shieldRing(d, 180, 182, 132)) + (weak ? T(180, 368, 16, S.g.weak[weak], { c: C.amber, ls: 2 }) : '')
+    + row(38, S.g.shields, sh, C.cyan) + trendLines('sh', d.shields, 376, 114, o)
+    + row(170, S.g.hull, hu, hu < 25 ? C.red : hu < 50 ? C.amber : C.ok) + trendLines('hu', d.hull, 376, 246, o)
+    + row(302, S.g.boost, bo, C.ink));
 }
-function guns(live) {
-  const w = live?.weapons, list = w?.weapons || [];
-  if (!list.length) return NOT(652, 640, S.gunsNotSent);
-  const ready = list.filter(g => g.is_powered && g.ready_to_fire).length, n = list.length, st = w.settings || {};
-  const per = Math.min(150, 560 / n);
-  return G.svg(652, 640, G.ring(326, 220, 160, ready / n * 100, { title: S.g.gunsReady, c: C.ok, glow: true, sw: 24, noNum: true }) + mono(326, 214, 90, `${ready}/${n}`, { c: C.ok })
-    + list.map((g, i) => `<g transform="translate(${326 + (i - (n - 1) / 2) * per - per / 2 + 6} 452)"><rect width="${per - 12}" height="70" rx="8" fill="#070b0e" stroke="#ffffff18"/><circle cx="24" cy="35" r="9" fill="${g.ready_to_fire && g.is_powered ? C.ok : '#333'}"/>${per > 110 ? T(per / 2 + 10, 35, 14, FT.gunNCaps({ n: i + 1 }), { c: C.paint, ls: 2 }) : mono(per / 2 + 6, 35, 16, i + 1, { c: C.paint })}</g>`).join('')
-    + `<g transform="translate(40 560)">${T(0, 20, 13, S.g.gimbals, { c: C.muted, ls: 3, a: 'start' })}${T(130, 20, 18, st.gimbals_locked ? S.g.locked : S.g.free, { c: C.amber, ls: 3, a: 'start' })}${T(330, 20, 13, S.g.stagger, { c: C.muted, ls: 3, a: 'start' })}${T(450, 20, 18, st.staggered_fire ? S.g.on : S.g.off, { c: C.paint, ls: 3, a: 'start' })}</g>`);
+// The highest G so far, back to now: a game command with no key of its own, so only while the link takes it.
+const RESET_PEAK = { action: 'v_ifcs_reset_gmeter_max', label: S.resetPeak };
+function resetPeak() {
+  const el = h(`<button class="tl-reset" data-tk="greset" hidden>${S.resetPeak}</button>`);
+  pressable(el, { up: () => K.fire(RESET_PEAK, el) });
+  return el;
+}
+/** The gun group in use with its guns, then the G load. The game lists the guns of that group only. */
+function guns(d, live) {
+  const w = live?.weapons, list = w?.weapons || [], st = w?.settings, at = list.length ? w.preset_index || 0 : -1;
+  const byName = new Map();
+  for (const g of list) { const k = classOf(g.name); byName.set(k, [...(byName.get(k) || []), g.is_powered && g.ready_to_fire]); }
+  const rows = [...byName].map(([cls, r]) => {
+    const info = cls ? once(gunCache, cls, () => gunInfo(cls)) : null, up = r.filter(Boolean).length, all = up === r.length;
+    return `<li class="${all ? 'on' : ''}"><i></i><span>${r.length > 1 ? `${r.length} × ` : ''}${esc(info?.name ? [info.name, info.size != null ? FT.size({ n: info.size }) : null].filter(Boolean).join(' · ') : cls ? plainName(cls) : S.gun)}</span><em>${all ? S.ready : `${up}/${r.length} ${S.ready}`}</em></li>`;
+  }).join('');
+  const val = (n, v) => `<div><i>${n}</i><b>${v}</b></div>`;
+  return `<div class="tl-gg"><i>${S.gunGroup}</i><div class="grp">${Array.from({ length: Math.max(3, at + 1) }, (_, i) => `<b class="${i === at ? 'now' : ''}">${i + 1}</b>`).join('')}</div>
+    <i>${S.inGroup}</i><ul>${rows || `<li class="none">${S.gunsNotSent}</li>`}</ul>
+    <div class="row num">${val(S.gLoad, d.g ? d.g.current.toFixed(1) : '—')}${val(S.gMost, d.g ? d.g.max.toFixed(1) : '—')}</div>
+    <div class="row">${val(S.gimbals, !st ? '—' : st.gimbals_locked ? S.locked : S.free)}${val(S.stagger, !st ? '—' : st.staggered_fire ? S.on : S.off)}</div></div>`;
 }
 
 const gp = g => (g && g.max > 0 && finite(g.current) ? Math.floor(Math.max(0, Math.min(1, g.current / g.max)) * 100 + 1e-6) : null);
@@ -634,7 +675,7 @@ const PAINT = {
   energy: (d) => energy(d), modes: (d) => modes(d), caution: (d) => caution(d), 'sh-hull': (d) => shHull(d),
   approach: (d) => approach(d), touchdown: (d) => touchdown(d), sink: (d) => sink(d),
   bus: (d) => bus(d), ifcs: (d) => ifcs(d), weapons: (d, l) => weapons(l),
-  threat: (d) => threat(d), defence: (d) => defence(d), guns: (d, l) => guns(l),
+  threat: (d) => threat(d), defence: (d) => defence(d), guns: (d, l) => guns(d, l),
   s3left: (d) => s3left(d), s3name: (d, l) => s3name(l), paints: (d, l) => paintsPlate(l), loadout: (d, l) => loadoutPlate(l),
   qmode: (d) => qmode(d), fuel: (d) => fuelPlate(d), place: (d, l) => placePlate(d, l),
   seat: (d, l) => seatCard(l), gunsmini: (d, l) => gunsMini(l), tlamp: (d, l) => turretLamp(l),
@@ -794,6 +835,7 @@ export function paint(root, live) {
   for (const el of root.querySelectorAll('[data-tk]')) {
     const k = el.dataset.tk;
     if (k === 'ship3d') { ship3d(el, live); continue; }
+    if (k === 'greset') { el.hidden = !d.g || !K.takes?.(RESET_PEAK); continue; }
     if (k === 'pg') {
       const list = pages(live), i = list.findIndex(p => p.id === el.dataset.page);
       const t = `${i < 0 ? '—' : i + 1} / ${list.length}`;

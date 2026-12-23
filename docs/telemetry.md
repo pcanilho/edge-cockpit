@@ -65,7 +65,7 @@ Frame: `3: vehicle`, `4: weapons`, `6: actor`, `8: turret`. Each section counts 
 | `8 flight.2 settings` | `{1 enabled, 2 active}` for `1` coupled, `2` ESP, `3` gravity compensation, `4` G-safe, `5` cruise control, `7` speed limiter, `8` proximity assist, `10` stability, `16` wind compensation. `enabled` is the switch, `active` whether it is acting now: G-safe in a quantum jump is on and not acting. Lamps and switches follow `enabled`; the Systems page shows On, Standby or Off. Also `12`/`13` advanced HUD in SCM/NAV, `19` light amplification. |
 | `8 flight.3 instruments` | `1 speed` (m/s), `2 hydrogen_fuel` and `3 quantum_fuel` (0–1), `10 heading` (°), `4 g_meter` (`1 current`, `2 max`), `5 boost` (`1 engaged`, `3 reserves` 0–1), `7 radar_altitude` (m), `8 vertical_speed_indicator` (m/s) |
 | `9 power` | `1` power plants, `2` engines, `3` weapons, `8` shield generators |
-| `10 shields.1 level` | 0–1 |
+| `10 shields` | `1 level` 0–1, `2 faces` 0–1 each in the order front, back, left, right: 1 (all round), 2 (front, back) or 4, by ship |
 | `11 health` | hull, 0–1 |
 | `12 master_mode` | `1 mode` (1 NAV, 2 SCM), `2 spooled` |
 | `13 quantum_travel` | `1 state` (1 off, 2 idle, 3 aligning, 4 travelling, 5 cooling down), `2 spool_ratio`, `3 calibration_ratio`, `4 destination` (`1 id`, `2 display_name`; left out for a target with no name), `5 eta_seconds`, `6 remaining_distance_m` |

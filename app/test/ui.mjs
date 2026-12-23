@@ -1460,6 +1460,26 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   const q1 = await drive();
   if (q1.now !== 1 || q1.done !== 1 || q1.eta || q1.place !== 'Stanton System > Crusader > Orison') problems.push(`Quantum page while calibrating: ${JSON.stringify(q1)}`);
   await checkLabels('Quantum page while calibrating', false, pg);
+  // The Combat page: the gun group, the reset key the game takes, and the weak one of four shield faces.
+  const fight = linkUpdate('group2');
+  fight.live.vehicle.shields = { level: 0.71, faces: [0.22, 1, 0.61, 1] };
+  await pg.evaluate(() => window.xfd.show('tl-combat'));
+  await pg.evaluate(u => window.xfd.telemetry(u), fight);
+  const gg = () => pg.evaluate(() => ({ group: document.querySelector('#console .tl-gg .now')?.textContent, guns: document.querySelector('#console .tl-gg li span').textContent, reset: !document.querySelector('#console .tl-reset').hidden, shields: document.querySelector('#console [data-tk="defence"]').textContent }));
+  const c0 = await gg();
+  if (c0.group !== '2' || !c0.guns.startsWith('2 × ') || c0.reset || !c0.shields.includes(T('tp.g.weak.front'))) problems.push(`Combat page: ${JSON.stringify(c0)}`);
+  await pg.evaluate(u => { window.xfdSent = []; window.xfdTestAction = a => { window.xfdSent.push(a); return 'ok'; }; window.xfd.telemetry(u); }, { ...fight, actions: ['v_ifcs_reset_gmeter_max'] });
+  await checkLabels('Combat page', false, pg);
+  if (shots) await pg.screenshot({ path: join(shots, 'telemetry-combat.png') });
+  if (!(await gg()).reset) problems.push('Combat page: no key to reset the G peak');
+  else await pg.click('#console .tl-reset');
+  const sent = await pg.evaluate(() => { delete window.xfdTestAction; return window.xfdSent; });
+  if (sent.join() !== 'v_ifcs_reset_gmeter_max') problems.push(`Combat page: Reset peak sent ${JSON.stringify(sent)}`);
+  // One shield all round: no face to name.
+  await pg.evaluate(u => window.xfd.telemetry(u), linkUpdate('cruise'));
+  const c1 = await gg();
+  if (c1.group !== '1' || c1.shields.includes(T('tp.g.face.front'))) problems.push(`Combat page with one shield: ${JSON.stringify(c1)}`);
+  await checkLabels('Combat page with one shield', false, pg);
   await pg.evaluate(u => window.xfd.telemetry(u), G);
   // The game refuses the passphrase: the chip says so and nothing is claimed.
   await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'locked', actions: [], live: { vehicle: null, weapons: null, actor: null } }), G);

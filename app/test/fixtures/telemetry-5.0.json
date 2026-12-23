@@ -97,7 +97,10 @@
     "gravity_generators": false
    },
    "shields": {
-    "level": 1.0
+    "level": 1.0,
+    "faces": [
+     1.0
+    ]
    },
    "health": 1.0,
    "master_mode": {
@@ -296,7 +299,10 @@
     "shield_emitters": false
    },
    "shields": {
-    "level": 0.0
+    "level": 0.0,
+    "faces": [
+     0.0
+    ]
    },
    "health": 1.0,
    "master_mode": {
@@ -532,7 +538,10 @@
     "shield_emitters": false
    },
    "shields": {
-    "level": 0.0
+    "level": 0.0,
+    "faces": [
+     0.0
+    ]
    },
    "health": 1.0,
    "master_mode": {
@@ -762,7 +771,10 @@
     "gravity_generators": false
    },
    "shields": {
-    "level": 1.0
+    "level": 1.0,
+    "faces": [
+     1.0
+    ]
    },
    "health": 1.0,
    "master_mode": {
