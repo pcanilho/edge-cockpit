@@ -872,17 +872,21 @@ async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> R
     // it may give none, or no answer in time.
     let mut actions: Vec<String> = vec![];
     let shared = std::sync::Arc::new(Mutex::new(actions.clone()));
-    let refresh = {
+    let ask = {
         let (client, shared) = (client.clone(), shared.clone());
-        tokio::spawn(async move {
+        async move {
             loop {
                 let (got, next) = list_actions(&client).await;
                 *shared.lock().unwrap() = got;
                 tokio::time::sleep(next).await;
             }
-        })
+        }
     };
-    let _stop = AbortOnDrop(refresh);
+    // Not before the first frame, or a second without one: the game opens the stream first and
+    // refuses a wrong passphrase after, and it must not be sent twice.
+    let mut ask = Some(ask);
+    let mut _asking = None;
+    let opened = Instant::now();
     *link.client.lock().unwrap() = Some(client);
     let mut body = resp.into_body();
     let mut buf = BytesMut::new();
@@ -924,6 +928,9 @@ async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> R
                 }
             }
             Err(_) => pending = true,
+        }
+        if heard || now.duration_since(opened) >= Duration::from_secs(1) {
+            _asking = _asking.or_else(|| ask.take().map(|a| AbortOnDrop(tokio::spawn(a))));
         }
         if pending && now.duration_since(emitted) >= EMIT_EVERY {
             pending = false;
