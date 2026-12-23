@@ -8,6 +8,7 @@
 - **The status screen reads the game.** Where you are, whose law applies and whether weapons are free now come from the game link, as does the contract you track, with its steps, giver and time left. In a quantum jump it counts down to arrival. Without the link they come from Game.log, as before.
 - **The Quantum page shows the jump.** Each step of the drive from spool to cooldown, where the jump goes, when it arrives, the distance left, and spool and calibration in percent. A new plate says where you are, whose law applies and whether weapons are free. The stopwatch is gone: the game now sends the spool itself.
 - **The Combat page shows each shield face.** On ships with two or four faces, a ring round the ship shows each one and names the weak one. The Guns plate shows the gun group in use, its guns, the G load and its peak, with a key that resets the peak. Keys for Guns, Missile mode, Scan and Quantum fill the empty strip.
+- **Mode deck, a new Telemetry page.** Keys for Flight, Guns, Missiles, Scan and Quantum, and beside them the readings and ten keys for the mode you are in. It follows the mode when you change it in the game too. The other pages stay as they are.
 - **Thrusters is no warning in a quantum jump.** The game lights it then because the drive is flying.
 - **Switches show the switch.** G-safe, ESP and proximity assist read On while they are on, also when they have nothing to do. The Systems page shows On, Standby or Off.
 - **Radar altitude** no longer reads a false height away from a planet.

@@ -1538,6 +1538,21 @@ svg.gx { display: block; overflow: visible; }
 .tl-gg .num { grid-template-columns: 180px 1fr; border-top: 1px solid #ffffff16; } .tl-gg .num b { font: 500 50px/1 var(--mono); }
 .tl-reset { position: absolute; left: 444px; top: 502px; width: 202px; height: 78px; border: 0; border-radius: 8px; background: linear-gradient(180deg, #2b343d, #171d23); box-shadow: inset 0 0 0 2px #ffffff2a, 0 3px 0 #0b0e11; font: 700 15px/1.2 var(--hud); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); }
 .tl-reset.pressed { transform: translateY(2px); box-shadow: inset 0 0 0 2px var(--cyan); } .tl-reset.fired { box-shadow: inset 0 0 0 2px var(--ok); }
+/* The mode deck: what the mode you are in needs. */
+.tl-mode > .cap.glamp-on { box-shadow: inset 0 0 0 3px var(--cyan), 0 0 22px #58d2f066; }
+.tl-mode > .cap > .lv, .tl-mode > .cap > .lvt { display: none; }
+.tl-dk { position: relative; z-index: 1; height: 100%; }
+.tl-dk .dq { height: 410px; } .tl-dk .tl-q { padding: 28px 40px; }
+.tl-dk .dv { display: grid; gap: 40px 24px; } .tl-dk .three { grid-template-columns: repeat(3, 1fr); } .tl-dk .two { grid-template-columns: 1fr 1fr; }
+.tl-dk .dv i { display: block; font: 700 13px/1.2 var(--hud); letter-spacing: .2em; color: var(--muted); text-transform: uppercase; }
+.tl-dk .dv b { display: block; margin-top: 12px; font: 500 52px/1 var(--mono); color: var(--ink); } .tl-dk .dv small { margin-left: 8px; font-size: 20px; color: var(--muted); }
+.tl-dk .dv b.am { color: var(--hold); } .tl-dk .dv b.rd { color: var(--danger); }
+.tl-dk > .dv { margin: 34px 40px 0; }
+.tl-dk .at { padding-top: 28px; border-top: 1px solid #ffffff16; } .tl-dk .at b { font: 600 28px/1.15 var(--body); }
+.tl-dk .ds { position: absolute; left: 470px; right: 30px; top: 0; height: 480px; display: flex; flex-direction: column; padding-top: 30px; }
+.tl-dk .ds .tl-gg { padding: 0; flex: 1; min-height: 0; } .tl-dk .ds .dv b { font-size: 38px; } .tl-dk .ds .dv { gap: 26px 16px; padding-bottom: 10px; }
+.tl-dk .ds p { flex: 1; margin-top: 14px; font: 500 14px/1.4 var(--body); color: var(--dim); }
+.tl-dk .tl-threat { position: absolute; left: 30px; right: 30px; bottom: 28px; height: 120px; } .tl-dk .tl-threat b { font-size: 30px; }
 /* Quantum: the drive's steps, the jump and where you are. */
 .tl-q { position: relative; z-index: 1; height: 100%; padding: 24px 28px; display: flex; flex-direction: column; }
 .tl-q i, .tl-place i { display: block; font: 700 13px/1.2 var(--hud); letter-spacing: .24em; color: var(--muted); text-transform: uppercase; }

@@ -91,6 +91,7 @@ async function checkLabels(where, sheet = false, pg = page) {
       const text = n.textContent.trim();
       const el = n.parentElement;
       if (!text || !visible(el) || !!el.closest('.sheet') !== sheet || el.closest('.toast, .banner')) continue;
+      if (/\b(undefined|NaN)\b/.test(text)) out.push(`"${text}": a word that isn't there`);
       if (getComputedStyle(el).textOverflow === 'ellipsis') out.push(`${text}: ellipsis`);
       const range = document.createRange(); range.selectNodeContents(n);
       // Scrolled out of a scrolling list (the key picker's) isn't cut off.
@@ -1480,6 +1481,27 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   const c1 = await gg();
   if (c1.group !== '1' || c1.shields.includes(T('tp.g.face.front'))) problems.push(`Combat page with one shield: ${JSON.stringify(c1)}`);
   await checkLabels('Combat page with one shield', false, pg);
+  // The mode deck follows the operator mode: its key, its glass and its keys. A key held down keeps its set until let go.
+  const inMode = (m, frame = 'group2') => { const u = linkUpdate(frame); u.live.actor.state.operator_mode = m; return u; };
+  await pg.evaluate(() => window.xfd.show('tl-deck'));
+  const deck = () => pg.evaluate(() => ({ lit: document.querySelector('#console .tl-mode > .glamp-on')?.parentElement.dataset.k, keys: [...document.querySelectorAll('#console .tl-dkey')].map(e => e.dataset.k), title: document.querySelector('#console [data-tk="deckkeys"]').previousElementSibling.querySelector('.title').textContent }));
+  for (const [m, lit, first] of [[2, 'Operator flight', 'Landing gear'], [3, 'Operator guns', 'Decoy'], [5, 'Missile mode', 'Decoy'], [6, 'Operator scan', 'Ping'], [8, 'Operator quantum', 'Quantum']]) {
+    await pg.evaluate(u => window.xfd.telemetry(u), inMode(m, m === 8 ? 'jump' : 'group2'));
+    const dk = await deck();
+    if (dk.lit !== lit || dk.keys[0] !== first || dk.keys.length !== 10) problems.push(`mode deck in mode ${m}: ${JSON.stringify(dk)}`);
+    await checkLabels(`mode deck in mode ${m}`, false, pg);
+    if (shots) await pg.screenshot({ path: join(shots, `telemetry-deck-${m}.png`) });
+  }
+  await pg.evaluate(() => document.querySelector('#console .tl-dkey').classList.add('pressed'));
+  await pg.evaluate(u => window.xfd.telemetry(u), inMode(3));
+  if ((await deck()).keys[0] !== 'Quantum') problems.push('mode deck: the keys changed under a finger');
+  await pg.evaluate(() => document.querySelector('#console .pressed').classList.remove('pressed'));
+  await pg.evaluate(u => window.xfd.telemetry(u), inMode(3));
+  if ((await deck()).keys[0] !== 'Decoy') problems.push('mode deck: the keys did not follow after letting go');
+  // A mode with no deck of its own (refuelling) lights no key and shows Flight.
+  await pg.evaluate(u => window.xfd.telemetry(u), inMode(9));
+  const dk9 = await deck();
+  if (dk9.lit || dk9.title !== T('scenes.op.flight')) problems.push(`mode deck in refuelling mode: ${JSON.stringify(dk9)}`);
   await pg.evaluate(u => window.xfd.telemetry(u), G);
   // The game refuses the passphrase: the chip says so and nothing is claimed.
   await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'locked', actions: [], live: { vehicle: null, weapons: null, actor: null } }), G);
