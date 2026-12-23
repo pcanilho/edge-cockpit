@@ -6,7 +6,7 @@ import { plate, screen, keycap, onOffKey, h, icon, esc, pressable } from './cont
 import { model as fyModel, paints as fyPaints } from './outlines.js';
 import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
-import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside } from './lib/telemetry.js';
+import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside, whereabouts, driveStep } from './lib/telemetry.js';
 import { group, trf, NUMS } from './lib/i18n.js';
 
 const { C, T, mono } = G;
@@ -14,7 +14,7 @@ const { C, T, mono } = G;
 const S = group('tp');
 const FT = {
   lastHit: trf('tp.lastHit'), hullLost: trf('tp.hullLost'), rate: trf('tp.rate'), emptyIn: trf('tp.emptyIn'), fullIn: trf('tp.fullIn'),
-  secs: trf('tp.secs'), sec: trf('tp.sec'), gunN: trf('tp.gunN'), gunNCaps: trf('tp.gunNCaps'), notSentCaps: trf('tp.notSentCaps'), lastSpool: trf('tp.lastSpool'), perMin: trf('tp.perMin'),
+  secs: trf('tp.secs'), sec: trf('tp.sec'), gunN: trf('tp.gunN'), gunNCaps: trf('tp.gunNCaps'), notSentCaps: trf('tp.notSentCaps'), perMin: trf('tp.perMin'),
   crewRole: trf('tp.crewRole'), size: trf('tp.size'), shipTotal: trf('tp.shipTotal'), rated: trf('tp.rated'), gPeak: trf('tp.gPeak'),
   clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'),
 };
@@ -188,9 +188,9 @@ export function scene(id) {
     add(plate(1894, 660, S.plate.wallet), slot(24, 44, 612, 260, 'wallet'), slot(24, 330, 612, 354, 'where', false)),
   ];
   if (id === 'tl-quantum') return [
-    add(head(382, 900, id), slot(24, 52, 852, 400, 'qmode', false), keycap(24, 470, 414, 214, 'NAV / SCM', { fs: 16, is: 30 }), keycap(462, 470, 414, 214, 'Quantum', { fs: 16, is: 30 })),
+    add(head(382, 900, id), slot(24, 52, 852, 400, 'qmode'), keycap(24, 470, 414, 214, 'NAV / SCM', { fs: 16, is: 30 }), keycap(462, 470, 414, 214, 'Quantum', { fs: 16, is: 30 })),
     add(plate(1288, 600, S.plate.fuel), slot(24, 44, 552, 640, 'fuel')),
-    add(plate(1894, 660, S.plate.heading), slot(24, 44, 612, 640, 'nav')),
+    add(plate(1894, 660, S.whereYouAre), slot(24, 44, 612, 640, 'place')),
   ];
   if (id === 'tl-turret') return [
     add(head(382, 760, id), slot(24, 52, 712, 300, 'seat', false),
@@ -434,8 +434,8 @@ function where(live) {
 }
 
 // ---------- quantum and fuel ----------
-// The game says only whether the drive is spooled, so the console times the spool itself.
-let spool = { key: '', t0: null, last: null };
+// How far the jump was when it began (metres), for how much of it is behind you.
+let trip = null;
 // Hydrogen over the last two minutes, per ship, for the burn rate.
 let fuel = { ship: '', samples: [] };
 const FUEL_WINDOW = 120e3, FUEL_MIN = 20e3;
@@ -460,10 +460,9 @@ export function observe(live, now = performance.now()) {
   if (d.hull != null && hu0 != null && d.hull < hu0 - 0.0005) { trend.lost = (trend.hit != null && now - trend.hit < 1500 ? trend.lost : 0) + (hu0 - d.hull); trend.hit = now; }
   sample(trend.sh, d.shields, now);
   sample(trend.hu, d.hull, now);
-  const k = `${ship}:${d.mode}`;
-  if (d.mode == null) spool = { key: '', t0: null, last: null };
-  else if (k !== spool.key) spool = { key: k, t0: d.spooled ? null : now, last: spool.key.startsWith(ship + ':') ? spool.last : null };
-  else if (spool.t0 != null && d.spooled) spool = { ...spool, t0: null, last: (now - spool.t0) / 1000 };
+  const q = d.v?.quantum_travel;
+  if (q?.state !== 4) trip = null;
+  else if (finite(q.remaining_distance_m)) trip = Math.max(trip || 0, q.remaining_distance_m);
   if (ship !== fuel.ship) fuel = { ship, samples: [] };
   if (d.h2 == null) { fuel.samples = []; return; }
   const prev = fuel.samples.at(-1);
@@ -483,23 +482,38 @@ function burn() {
   return slope < -1e-6 ? -slope : 0;
 }
 export const clock = sec => { const m = Math.floor(sec / 60), h = Math.floor(m / 60); return h ? FT.clockH({ h, m: String(m % 60).padStart(2, '0') }) : m ? FT.clockM({ m, s: String(Math.floor(sec % 60)).padStart(2, '0') }) : FT.clockS({ s: Math.floor(sec) }); };
-function qmode(d) {
-  if (d.mode == null) return `<div class="tl-mc"><b>${S.nav}<small>${S.notSent}</small></b><b>${S.scm}<small>${S.notSent}</small></b></div>`;
-  const now = performance.now(), spinning = spool.t0 != null;
-  const tm = spinning ? ((now - spool.t0) / 1000).toFixed(1) + ' s' : spool.last != null ? spool.last.toFixed(1) + ' s' : null;
-  return `<div class="tl-mc"><b class="${d.mode === 1 ? 'sel' : ''}">${S.nav}<small>${d.mode === 1 ? S.navNote : '—'}</small></b><b class="${d.mode === 2 ? 'sel' : ''}">${S.scm}<small>${d.mode === 2 ? S.scmNote : '—'}</small></b></div>
-    <div class="tl-spool">${G.svg(852, 290, stopwatch(spinning ? (now - spool.t0) / 1000 : spool.last, spinning))}</div>`;
+const STEPS = [S.q.spool, S.q.calibrate, S.q.align, S.q.jump, S.q.cooldown];
+/** What the drive is doing, in words. */
+function driveWord(q, mode, { now, done }) {
+  if (now === 3 || now === 2) return q.destination?.display_name || S.q.unnamed;
+  if (now === 4) return S.q.cooling;
+  if (now === 0) return S.spooling;
+  if (now === 1) return S.q.calibrating;
+  if (done === 2) return S.q.ready;
+  if (done === 1) return S.spooled;
+  return mode === 2 ? S.q.needsNav : S.q.off;
 }
-/** A stopwatch dial for the spool: the console's own timing, from the switch to spooled. */
-function stopwatch(sec, running) {
-  const cx = 150, cy = 150, r = 116, c = running ? C.amber : C.ok;
-  let s = sec == null ? `<circle cx="${cx}" cy="${cy}" r="${r + 14}" fill="#040b10" stroke="#ffffff10" stroke-width="2"/>` + T(cx, cy, 14, S.g.switchModes, { c: C.dim, ls: 2 }) + T(cx, cy + 24, 14, S.g.toTimeIt, { c: C.dim, ls: 2 })
-    : G.dial(cx, cy, r, Math.min(sec, 30), { min: 0, max: 30, step: 5, c, unit: S.g.seconds, title: '', fmt: () => sec.toFixed(1) });
-  s += `<g transform="translate(330 70)">` + T(0, 0, 13, running ? S.g.spooling : S.g.spooled, { c, ls: 4, a: 'start' })
-    + `<rect y="22" width="470" height="14" rx="7" fill="#0c1a22"/><rect y="22" width="${running ? 235 : 470}" height="14" rx="7" fill="${c}" filter="url(#gx-gl)" opacity="${running ? .6 : 1}"/>`
-    + T(0, 80, 13, sec == null ? S.g.spoolNotMeasured : running ? S.g.timingSpool : FT.lastSpool({ n: sec.toFixed(1) }), { c: C.muted, ls: 2.4, a: 'start' })
-    + T(0, 130, 12, S.g.spoolNote1, { c: C.dim, ls: 1.6, a: 'start' }) + T(0, 152, 12, S.g.spoolNote2, { c: C.dim, ls: 1.6, a: 'start' }) + '</g>';
-  return s;
+function qmode(d) {
+  const q = d.v?.quantum_travel;
+  if (!q) return `<div class="tl-q"><div class="none">${S.q.drive}<small>${d.v ? S.notSent : S.g.notInShip}</small></div></div>`;
+  const st = driveStep(q, d.mode), going = st.now === 3, eta = going && finite(q.eta_seconds) ? q.eta_seconds : null;
+  const m = going && finite(q.remaining_distance_m) ? q.remaining_distance_m : null;
+  // The bar is the step in hand: the jump by distance, else the spool or the calibration.
+  const bar = going ? (m == null || !trip ? 0 : 1 - m / trip) : st.now === 1 || st.now === 2 || st.done === 2 ? q.calibration_ratio : q.spool_ratio;
+  const val = (name, v, unit, on) => `<div><i>${name}</i><b class="${on ? 'ok' : ''}">${v}${unit ? `<small>${unit}</small>` : ''}</b></div>`;
+  return `<div class="tl-q"><div class="steps">${STEPS.map((n, i) => `<span class="${i === st.now ? 'now' : i < st.done ? 'done' : ''}">${n}</span>`).join('')}</div>
+    <div class="to"><div><i>${going ? S.q.inJumpTo : st.now === 2 ? S.q.aligningTo : S.q.drive}</i><b>${esc(driveWord(q, d.mode, st))}</b></div>
+      ${eta == null ? '' : `<div class="eta"><i>${S.q.arrivesIn}</i><b>${eta < 60 ? FT.clockS({ s: eta.toFixed(1) }) : clock(eta)}</b></div>`}</div>
+    <div class="bar"><u style="transform:scaleX(${Math.max(0, Math.min(1, bar)).toFixed(3)})"></u></div>
+    <div class="vals">${val(S.q.distanceLeft, m == null ? '—' : Math.round(m / 1000).toLocaleString(NUMS), m == null ? '' : 'km')}${val(S.q.spool, pct(q.spool_ratio), '%', q.spool_ratio >= 1)}${val(S.q.calibration, pct(q.calibration_ratio), '%', q.calibration_ratio >= 1)}${val(S.mode, d.mode == null ? '—' : d.mode === 1 ? S.nav : S.scm, '', d.mode === 1)}</div></div>`;
+}
+/** Where you are, from the system down to the place, with whose law holds and whether weapons work. */
+function placePlate(d, live) {
+  const w = whereabouts(live), top = G.svg(612, 104, G.heading(26, 22, 560, 70, d.hdg));
+  if (!w) return `${top}<div class="tl-place"><i>${S.q.youAreHere}</i><p>${S.notSent}</p></div>`;
+  const lawless = /ungoverned|lawless|unclaimed/i.test(w.law || '');
+  return `${top}<div class="tl-place"><i>${S.q.youAreHere}</i><ol>${[...w.within].reverse().concat(w.name).slice(-5).map(n => `<li>${esc(n)}</li>`).join('')}</ol>
+    <div class="law"><i>${S.q.law}</i><b class="${lawless ? 'am' : ''}">${esc(w.law || S.notSent)}</b><i>${S.q.weapons}</i><b class="${w.armistice ? 'am' : ''}">${w.armistice ? S.q.weaponsLocked : S.q.weaponsFree}</b></div></div>`;
 }
 /** Hydrogen time left on a 0 to 60 minute arc; past an hour it pins and the number says so. */
 function lasts(cx, cy, r, sec) {
@@ -523,11 +537,6 @@ function fuelPlate(d) {
     s += T(276, 584, 11, S.g.fromDrop, { c: C.dim, ls: 1.6 });
   }
   return G.svg(W, H, s);
-}
-function navPlate(d) {
-  return G.svg(612, 640, G.heading(30, 30, 552, 64, d.hdg)
-    + G.tape(40, 150, 200, 460, d.speed, { title: S.g.speed, unit: S.g.ms, ppu: 4, minor: 5, major: 25, min: 0, c: C.cyan, fmt: v => Math.round(v), side: 'left' })
-    + G.tape(372, 150, 200, 460, d.ralt, { title: S.g.radarAlt, unit: S.g.metres, ppu: 9, minor: 1, major: 5, c: C.ok, fmt: v => (v < 100 ? v.toFixed(1) : Math.round(v)), side: 'right', ground: true }));
 }
 
 // ---------- turret ----------
@@ -627,7 +636,7 @@ const PAINT = {
   bus: (d) => bus(d), ifcs: (d) => ifcs(d), weapons: (d, l) => weapons(l),
   threat: (d) => threat(d), defence: (d) => defence(d), guns: (d, l) => guns(l),
   s3left: (d) => s3left(d), s3name: (d, l) => s3name(l), paints: (d, l) => paintsPlate(l), loadout: (d, l) => loadoutPlate(l),
-  qmode: (d) => qmode(d), fuel: (d) => fuelPlate(d), nav: (d) => navPlate(d),
+  qmode: (d) => qmode(d), fuel: (d) => fuelPlate(d), place: (d, l) => placePlate(d, l),
   seat: (d, l) => seatCard(l), gunsmini: (d, l) => gunsMini(l), tlamp: (d, l) => turretLamp(l),
   ...Object.fromEntries(Object.keys(VITALS).map(p => [`vitals-${p}`, (d, l) => vitals(l, p)])),
   env: (d, l) => env(l), breath: (d, l) => breath(l), wallet: (d, l) => wallet(l), where: (d, l) => where(l),
