@@ -128,6 +128,24 @@ pub fn hide_panel() {
     }
 }
 
+/// Shows or hides the console's web page (`shows`, when that changes) and sets how much memory
+/// WebView2 aims for. The page keeps running either way: phones and the log still go through it.
+pub fn rest_webview(c: &webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Controller, shows: Option<bool>, low: bool) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2_19, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW, COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL,
+    };
+    use windows_core::Interface;
+    unsafe {
+        if let Some(on) = shows {
+            let _ = c.SetIsVisible(on);
+        }
+        // Older WebView2 runtimes don't have the memory level: they keep the normal one.
+        if let Ok(v) = c.CoreWebView2().and_then(|v| v.cast::<ICoreWebView2_19>()) {
+            let _ = v.SetMemoryUsageTargetLevel(if low { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_LOW } else { COREWEBVIEW2_MEMORY_USAGE_TARGET_LEVEL_NORMAL });
+        }
+    }
+}
+
 /// One display as Windows has it: GDI name (\\.\DISPLAY2), the monitor's own name,
 /// its rectangle on the desktop, and whether a touch digitizer is mapped to it.
 pub struct Display {

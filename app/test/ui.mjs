@@ -400,6 +400,14 @@ for (const id of ['mining', 'cargo', 'salvage']) {
   }
   if (!(await txt('#wd-cm')).includes(T('wd.cm.cheapestToBuy'))) problems.push('world: Find > Gold shows no places');
   if (shots) await page.screenshot({ path: join(shots, 'world-find-gold.png') });
+  // A log line that changes nothing here leaves the page's plates as they are.
+  const kept = await page.evaluate(() => {
+    const parts = () => ['wd-xh', 'wd-tm', 'wd-sv', 'wd-cmhead', 'wd-cm'].map(id => document.getElementById(id).firstElementChild);
+    const was = parts();
+    window.xfd.feed(['<2026-11-17T18:05:00.000Z> [Notice] <CreateMissionObjectiveMarker> nothing for this page']);
+    return parts().every((e, i) => e && e === was[i]);
+  });
+  if (!kept) problems.push('world: a log line that changes nothing redrew the page');
   await page.click('#wd-xh .wsync');
   await checkLabels('world sync dialog');
   await page.click('.wdlg [data-s=o3]');

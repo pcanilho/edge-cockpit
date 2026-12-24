@@ -45,6 +45,9 @@ prost = { version = "0.14", default-features = false, features = ["derive", "std
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 
 [target.'cfg(windows)'.dependencies]
+# The console's web page at rest: the same versions the window library uses.
+webview2-com = "0.39"
+windows-core = "0.62"
 windows = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_UI_Input_KeyboardAndMouse",
