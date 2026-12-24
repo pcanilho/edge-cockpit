@@ -1,0 +1,56 @@
+name: Bench
+
+# The console must not get heavier by accident: every live page plays the same flight on the PR and
+# on its base, in turns on one runner, and what an update costs is compared. A PR that means to
+# spend more carries the perf-change label; the differences are then listed, not failed.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions: {}
+
+concurrency:
+  group: bench-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bench:
+    name: bench
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+        working-directory: app
+      - name: Build both UIs
+        run: |
+          node app/scripts/sync.mjs
+          # The base shares this PR's packages unless the PR changes them: a dependency bump can
+          # move files the base's sync script copies.
+          if cmp -s app/package-lock.json base/app/package-lock.json; then
+            ln -s "$PWD/app/node_modules" base/app/node_modules
+          else
+            (cd base/app && npm ci)
+          fi
+          node base/app/scripts/sync.mjs
+      - name: No page costs more than on the base
+        working-directory: app
+        env:
+          PERF_CHANGE: ${{ contains(github.event.pull_request.labels.*.name, 'perf-change') && '1' || '0' }}
+        run: |
+          npx playwright install --with-deps chromium
+          node test/bench.mjs ../base/app/ui ui
