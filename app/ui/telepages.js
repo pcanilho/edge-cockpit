@@ -77,6 +77,7 @@ export function flightOf(live) {
     faces: v?.shields?.faces || [],
     hull: v?.health ?? null,
     ann: v?.annunciators || null,
+    calm: v?.calm || v?.annunciators || null,
     mode: v?.master_mode?.mode ?? null,
     spooled: v?.master_mode ? !!v.master_mode.spooled : null,
     landed: st ? !!st.is_landed : null,
@@ -291,9 +292,10 @@ function modes(d) {
 // Acknowledged warnings stay lit but stop calling for attention until a new one comes on.
 let acked = '';
 function caution(d) {
-  const a = d.ann;
-  const key = a ? ANN.map(k => a[k]).join() : '';
-  const minor = anyAnn(a, [3, 4]), major = anyAnn(a, [5, 6]);
+  // The lamps show what the game says; the two lights leave out systems that are only starting (steady.js).
+  const a = d.ann, need = d.calm;
+  const key = need ? ANN.map(k => need[k]).join() : '';
+  const minor = anyAnn(need, [3, 4]), major = anyAnn(need, [5, 6]);
   const quiet = key === acked;
   return `<div class="tl-mc"><b class="${minor ? 'cau' : ''} ${minor && !quiet ? 'fl' : ''}" data-ack>${S.masterCaution}<small>${minor ? S.tapAck : S.allClear}</small></b><b class="${major ? 'war' : ''} ${major && !quiet ? 'fl' : ''}" data-ack>${S.masterWarning}<small>${major ? S.tapAck : S.allClear}</small></b></div>
     <div class="tl-ann">${ANN.map(k => `<b class="${a ? lampCls(a[k]) : ''} ${a && flashing(a[k]) ? 'fl' : ''}">${ANN_NAME[k]}</b>`).join('')}</div>`;
@@ -916,4 +918,4 @@ export function paint(root, live) {
   }
 }
 /** A tap on master caution or warning acknowledges what is lit now. */
-export function acknowledge(live) { const a = live?.vehicle?.annunciators; acked = a ? ANN.map(k => a[k]).join() : ''; }
+export function acknowledge(live) { const a = live?.vehicle?.calm || live?.vehicle?.annunciators; acked = a ? ANN.map(k => a[k]).join() : ''; }

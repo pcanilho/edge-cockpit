@@ -21,6 +21,8 @@ const SERVICE: &str = "sc.game.telemetry.v1.GameTelemetryService";
 const STALE: Duration = Duration::from_millis(1500);
 /// The UI gets at most this many updates a second, and only when something changed.
 const EMIT_EVERY: Duration = Duration::from_millis(100);
+/// How often an unchanged reading goes out again.
+const BEAT: Duration = Duration::from_secs(1);
 
 #[allow(clippy::derive_partial_eq_without_eq)]
 pub mod pb {
@@ -480,7 +482,33 @@ impl Sections {
         fn fresh<T: Clone>(s: &Option<(Instant, T)>, now: Instant) -> Option<T> {
             s.as_ref().filter(|(t, _)| now.duration_since(*t) < STALE).map(|(_, v)| v.clone())
         }
-        Live { vehicle: fresh(&self.vehicle, now), weapons: fresh(&self.weapons, now), actor: fresh(&self.actor, now), turret: fresh(&self.turret, now) }
+        let mut vehicle = fresh(&self.vehicle, now);
+        if let Some(i) = vehicle.as_mut().and_then(|v| v.flight.as_mut()).and_then(|f| f.instruments.as_mut()) {
+            still(i);
+        }
+        Live { vehicle, weapons: fresh(&self.weapons, now), actor: fresh(&self.actor, now), turret: fresh(&self.turret, now) }
+    }
+}
+
+/// Drops the digits below what any gauge shows. A parked or hovering ship drifts by millionths, and
+/// each of those would otherwise be an update for the console to work through. Fuel, shields and
+/// boost stay as sent: the console measures how fast they move.
+fn still(i: &mut pb::Instruments) {
+    let round = |v: &mut f32| {
+        if v.is_finite() && v.abs() < 1e6 {
+            // Adding 0 turns -0 into 0.
+            *v = (*v * 100.0).round() / 100.0 + 0.0;
+        }
+    };
+    round(&mut i.speed);
+    round(&mut i.vertical_speed_indicator);
+    round(&mut i.radar_altitude);
+    if let Some(h) = i.heading.as_mut() {
+        round(h);
+    }
+    if let Some(g) = i.g_meter.as_mut() {
+        round(&mut g.current);
+        round(&mut g.max);
     }
 }
 
@@ -804,8 +832,8 @@ pub fn sibling_channels(channel: &Path) -> Vec<PathBuf> {
 /// the port and the passphrase), `emit` gets every change, `link` keeps the connection for actions.
 pub async fn run(link: std::sync::Arc<Link>, channel: impl Fn() -> Option<PathBuf>, emit: impl Fn(Update)) {
     let mut last: Option<Update> = None;
-    let mut send = |u: Update| {
-        if last.as_ref() != Some(&u) {
+    let mut send = |u: Update, again: bool| {
+        if again || last.as_ref() != Some(&u) {
             emit(u.clone());
             last = Some(u);
         }
@@ -837,7 +865,7 @@ pub async fn run(link: std::sync::Arc<Link>, channel: impl Fn() -> Option<PathBu
                 _ => "off",
             }
         };
-        send(Update { link: state, port, actions: vec![], live: Live::default() });
+        send(Update { link: state, port, actions: vec![], live: Live::default() }, false);
         tokio::time::sleep(Duration::from_secs(3)).await;
     }
 }
@@ -846,7 +874,7 @@ async fn connect(port: u16) -> Result<tokio::net::TcpStream, Fail> {
     tokio::time::timeout(Duration::from_secs(1), tokio::net::TcpStream::connect(("127.0.0.1", port))).await.map_err(Fail::io)?.map_err(Fail::io)
 }
 
-async fn session(link: &Link, port: u16, passphrase: Option<&str>, send: &mut impl FnMut(Update)) -> Result<(), Fail> {
+async fn session(link: &Link, port: u16, passphrase: Option<&str>, send: &mut impl FnMut(Update, bool)) -> Result<(), Fail> {
     let tcp = connect(port).await?;
     let _ = tcp.set_nodelay(true);
     let (h2, conn) = h2::client::handshake(tcp).await.map_err(Fail::io)?;
@@ -858,7 +886,7 @@ async fn session(link: &Link, port: u16, passphrase: Option<&str>, send: &mut im
     result
 }
 
-async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> Result<(), Fail> {
+async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update, bool)) -> Result<(), Fail> {
     let port = client.port;
     // The stream first: a wrong passphrase is then refused once, not on every call.
     let mut ready = client.h2.clone().ready().await.map_err(Fail::io)?;
@@ -892,6 +920,7 @@ async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> R
     let mut buf = BytesMut::new();
     let mut sections = Sections::default();
     let mut emitted = Instant::now() - EMIT_EVERY;
+    let mut beat = Instant::now();
     let mut pending = false;
     let mut heard = false;
     loop {
@@ -936,7 +965,13 @@ async fn stream(link: &Link, client: Client, send: &mut impl FnMut(Update)) -> R
             pending = false;
             emitted = now;
             let live = sections.live(now);
-            send(Update { link: state_of(&live), port, actions: actions.clone(), live });
+            // Nothing new goes out once a second all the same: what the console times (a rate, a
+            // warning that has to last) needs to see that it stood still.
+            let again = now.duration_since(beat) >= BEAT;
+            if again {
+                beat = now;
+            }
+            send(Update { link: state_of(&live), port, actions: actions.clone(), live }, again);
         }
     }
 }
@@ -976,6 +1011,27 @@ mod tests {
             actor: None,
             turret: None,
         }
+    }
+
+    #[test]
+    fn a_drift_too_small_to_show_is_no_change() {
+        let t0 = Instant::now();
+        let live = |vsi: f32, speed: f32, h2: f32| {
+            let mut m = prospector();
+            let i = m.vehicle.as_mut().unwrap().state.as_mut().unwrap().flight.as_mut().unwrap().instruments.as_mut().unwrap();
+            (i.vertical_speed_indicator, i.speed, i.hydrogen_fuel) = (vsi, speed, Some(h2));
+            let mut s = Sections::default();
+            s.merge(m, t0);
+            s.live(t0)
+        };
+        assert_eq!(live(-1.3e-7, 0.0005, 0.9), live(2.2e-7, 0.0001, 0.9));
+        assert_ne!(live(0.0, 0.1, 0.9), live(0.0, 0.2, 0.9));
+        // Fuel goes down in small steps, and the burn rate is worked out from them.
+        assert_ne!(live(0.0, 0.0, 0.9999), live(0.0, 0.0, 0.9998));
+        // No ground in range is still the largest float.
+        let mut i = pb::Instruments { radar_altitude: f32::MAX, ..Default::default() };
+        still(&mut i);
+        assert_eq!(i.radar_altitude, f32::MAX);
     }
 
     #[test]
@@ -1200,11 +1256,11 @@ mod tests {
         // No passphrase, or the wrong one: refused after a single call.
         for wrong in [None, Some("closed")] {
             calls.lock().unwrap().clear();
-            assert_eq!(session(&link, port, wrong, &mut |_| panic!("nothing to show")).await, Err(Fail::Status(UNAUTHENTICATED)));
+            assert_eq!(session(&link, port, wrong, &mut |_, _| panic!("nothing to show")).await, Err(Fail::Status(UNAUTHENTICATED)));
             assert_eq!(*calls.lock().unwrap(), ["TelemetryStream"]);
         }
         let mut seen = vec![];
-        let mut keep = |u| seen.push(u);
+        let mut keep = |u, _| seen.push(u);
         let streaming = session(&link, port, Some("open-sesame"), &mut keep);
         let (result, status) = tokio::join!(streaming, async {
             tokio::time::sleep(Duration::from_millis(150)).await;

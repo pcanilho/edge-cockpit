@@ -23,6 +23,7 @@ import * as tele from './lib/telemetry.js';
 import { Keys } from './lib/renamed.js';
 import * as tp from './telepages.js';
 import * as approach from './lib/approach.js';
+import * as steady from './lib/steady.js';
 import { reportText, issueBody } from './lib/report.js';
 import * as history from './lib/history.js';
 import * as sig from './signature.js';
@@ -689,8 +690,14 @@ function paintNow() {
   if (key !== nowKey) { nowKey = key; paintStatus(); } else if (n.jump) paintJump(n.jump);
 }
 
+let steadied = steady.fresh(store.get('gear-steps', {}));
 function applyTelemetry(u) {
-  if (u) link = u;
+  if (u) {
+    const r = steady.steady(steadied, u.live, performance.now());
+    if (r.state.steps !== steadied.steps) store.set('gear-steps', r.state.steps);
+    steadied = r.state;
+    link = r.live === u.live ? u : { ...u, live: r.live };
+  }
   if (onPhone) return;
   noteBalance();
   noteLaw();

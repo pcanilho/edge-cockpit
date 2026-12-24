@@ -6,6 +6,9 @@
 - **Lighter night mode and alerts.** Night mode no longer filters the whole console each time a number moves, and an alert's flash no longer redraws the keys under it. Both look the same.
 - **A hidden console rests.** Hidden from the tray, it draws nothing. With the screen off or the console hidden, it also gives memory back to Windows.
 - **Game.log takes little memory to read.** It is read in pieces, not whole, and faster. The first page is built once at start, not twice, and Verse and Log redraw only what changed.
+- **Steady height.** Radar altitude no longer jumps as the gear moves or the ship lifts off, and a parked ship reads 0. The jump is measured on each ship the first time it happens.
+- **No Master warning for a system that is only starting.** The lamps still show what the game says. A system that has not started after 15 seconds is a warning, as is any missile or hit, at once.
+- **Less work and memory.** A ship that sits still sends one update a second instead of ten, and the 3D Ship page gives its graphics memory back a minute after you leave it.
 
 ## 0.15.0
 
