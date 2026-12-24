@@ -1639,9 +1639,9 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
     big: document.querySelector('[data-tk="approach"]')?.textContent || '', cut: [...document.querySelectorAll('.tl-take .tl-check b')].filter(b => b.scrollWidth > b.clientWidth + 1).length }));
   await send(at(true, false)); await pg.evaluate(() => window.xfd.show('tl-approach')); await send(at(true, false));
   const parked = await look();
-  if (!parked.title || !parked.am.includes('Thrusters') || parked.cut || parked.keys.join() !== 'true,true' || parked.gauges.join() !== 'false,false') problems.push(`takeoff check: parked ${JSON.stringify(parked)}`);
+  if (!parked.title || !parked.am.includes(T('tp.tk.thrusters')) || parked.cut || parked.keys.join() !== 'true,true' || parked.gauges.join() !== 'false,false') problems.push(`takeoff check: parked ${JSON.stringify(parked)}`);
   await send(at(true, true));
-  if ((await look()).am.includes('Thrusters')) problems.push('takeoff check: Thrusters still to do once they are on');
+  if ((await look()).am.includes(T('tp.tk.thrusters'))) problems.push('takeoff check: Thrusters still to do once they are on');
   await pg.evaluate(() => document.querySelector('.tl-leave .cap').classList.add('pressed'));
   await send(at(false, true, 3, 2));
   const held = await look();
