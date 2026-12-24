@@ -1754,6 +1754,54 @@ for (const has of [true, false]) {
   await ctx.close();
 }
 
+// How long the suit lasts, what the session earned and how far the quantum fuel goes: blank until measured, then told.
+// The page's clock runs ahead, so minutes of readings take no time.
+{
+  const L = linkUpdate('landed');
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push('time left: ' + e.message));
+  await pg.route(/fleetyards|fltyrd/, r => r.abort());
+  await pg.goto(base + '?demo=ship');
+  await pg.waitForSelector('body[data-ready]');
+  await pg.evaluate(L => {
+    const real = performance.now.bind(performance), g = (current, max) => ({ current, max });
+    let ahead = 0, aUEC = 100_000;
+    performance.now = () => real() + ahead;
+    window.send = (ms, k, fuel, q = {}, paid = 0) => {
+      ahead += ms; aUEC += paid;
+      const u = structuredClone(L), v = u.live.vehicle, a = u.live.actor;
+      v.class_name = 'AEGS_Gladius'; v.flight.state.is_landed = false; v.flight.instruments.quantum_fuel = fuel; v.quantum_travel = { ...v.quantum_travel, state: 2, ...q };
+      a.vitals = { ...a.vitals, oxygen: g(0.5 - k * 0.00055, 1), hunger: g(62.4 - k * 0.0049, 100), thirst: g(25 - k * 0.0055, 100) }; a.state.uec_balance = aUEC;
+      window.xfd.telemetry(u);
+    };
+    window.xfd.feed([`<${new Date(Date.now() - 5000).toISOString()}> CVehicleMovementBase::SetDriver: Local client node [1] granted control token for 'AEGS_Gladius_123' [123]`]);
+    // Follow game takes the first reading as a takeoff.
+    window.send(100, 0, 0.9);
+    window.xfd.show('tl-suit');
+    window.send(100, 0, 0.9);
+  }, L);
+  const oxygen = () => pg.evaluate(() => document.querySelector('#console [data-tk="vitals-oxygen"]').textContent), needs = () => pg.evaluate(() => document.querySelector('#console [data-tk="vitals-needs"]').textContent);
+  if ((await oxygen()).includes(T('tp.g.lasts'))) problems.push('time left: oxygen told before it was measured');
+  await pg.evaluate(() => { for (let k = 1; k <= 60; k++) window.send(1000, k, 0.9); });
+  const ox = await oxygen(), low = await needs(), lowIn = time => T('tp.lowIn', { time }).toUpperCase();
+  if (!ox.includes(T('tp.g.lasts')) || !ox.includes(T('tp.minutes', { m: 14 }))) problems.push(`time left: oxygen says "${ox}"`);
+  // Thirst is low already: its colour says so, and there is no time to tell.
+  if (!low.includes(lowIn(T('tp.clockH', { h: 1, m: 49 }))) || low.split(lowIn('').trim()).length !== 2) problems.push(`time left: hunger and thirst say "${low}"`);
+  await pg.waitForFunction(none => !document.querySelector('#console [data-tk="earned"]').textContent.includes(none) || (window.send(100, 60, 0.9), false), T('tp.g.sessionNone'));
+  await pg.evaluate(() => { window.send(100, 60, 0.9, {}, 7500); window.send(100, 60, 0.9, {}, -9000); });
+  const earned = (await pg.evaluate(() => [...document.querySelectorAll('#console [data-tk="earned"] text')].map(t => t.textContent))).filter(t => /\d/.test(t)).map(t => t.replace(/[^0-9\u2212]/g, '')).join(' ');
+  if (earned !== '\u22121500 7500 9000') problems.push(`time left: the session shows "${earned}"`);
+  await checkLabels('Suit page with times', false, pg);
+  await pg.evaluate(() => window.xfd.show('tl-quantum'));
+  const range = () => pg.evaluate(() => document.querySelector('#console [data-tk="fuel"]').textContent);
+  if ((await range()).includes(T('tp.g.range'))) problems.push('time left: a range before any jump');
+  await pg.evaluate(() => { for (let i = 0; i <= 10; i++) window.send(200, 60, 0.9, { state: 4, remaining_distance_m: 3e10 * (1 - i / 10) }); window.send(200, 60, 0.75, { state: 5 }); });
+  if (!(await range()).includes(T('tp.about', { n: 150 }))) problems.push(`time left: the fuel plate says "${await range()}"`);
+  await checkLabels('Quantum page with a range', false, pg);
+  await ctx.close();
+}
+
 // There is no radar altitude away from a planet, and often no log line when you sit back down: Follow game takes the pilot seat from the game link, and Approach closes after
 // takeoff once the gear is up, back to the ship's page.
 {

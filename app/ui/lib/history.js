@@ -127,8 +127,9 @@ const SAME = 20_000;
  *  from the game link, a trade and the balance change it made shown as one row. Each row:
  *  { at, delta, balance (null when the link was off), place, trade (null for a change the log did not explain) }.
  *  Earned and spent count each change once. */
-export function money(h, range, now, list = []) {
-  const from = now - RANGES[range] * DAY;
+export const money = (h, range, now, list = []) => since(h, now - RANGES[range] * DAY, list);
+/** The same, from a moment on (ms). */
+export function since(h, from, list = []) {
   const changes = h.money.filter(m => Date.parse(m.at) >= from).map(m => ({ ...m, trade: null }));
   const used = new Set();
   for (const t of list.flatMap(s => s.trades || [])) {
