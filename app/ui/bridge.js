@@ -111,11 +111,11 @@ export const telemetryEnable = on => tauri ? tauri.core.invoke('telemetry_enable
 export const telemetryRecord = on => tauri ? tauri.core.invoke('telemetry_record', { on }) : Promise.resolve(on ? null : 'Documents\\Edge Cockpit\\telemetry.sctl');
 export const quit = () => tauri ? tauri.core.invoke('quit') : window.close();
 
-/** onBatch({ lines, live, reset }) for each batch of Game.log lines. */
+/** onBatch({ lines, live, reset }) for each batch of Game.log lines. Resolves once it listens; in a preview, once the demo has played. */
 export function onGameLog(onBatch) {
   if (tauri) return tauri.event.listen('game-log', e => onBatch(e.payload)).then(() => tauri.core.invoke('ui_ready'));
   const demo = new URLSearchParams(location.search).get('demo');
-  if (demo) setTimeout(() => onBatch({ lines: DEMO[demo] || DEMO.ship, live: true, reset: true }), 50);
+  if (demo) return new Promise(done => setTimeout(() => { onBatch({ lines: DEMO[demo] || DEMO.ship, live: true, reset: true }); done(); }, 50));
 }
 
 // A session for the Log page, with the game log's own time stamps.

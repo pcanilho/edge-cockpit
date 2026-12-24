@@ -2553,7 +2553,7 @@ function onLog({ lines, live, reset }) {
   world.onLog();
   chart.onLog();
 }
-bridge.onGameLog(onLog);
+const listening = bridge.onGameLog(onLog);
 
 /** The system chart's marker: the last place Game.log named in this system, how, when, and the route there. */
 function fixFor(fix, ev, was, now, line) {
@@ -2944,4 +2944,6 @@ window.xfd = {
   /** Presses a key by label, as a touch would (UI tests). */
   press: l => fire(K.key(l)),
   show, current: () => current, raise, setup: showSetup, legend: showLegend, welcome: openWelcome, feed: (lines, live = true) => onLog({ lines, live }), recap: t => { session = { ...NEW_TALLY, ...t }; showRecap(); }, perf: perf.toggle, showSection, bindHealth, reloadBinds, bindsProfile, reportProblem, backupProfile, paintBackups, pages: () => layout.decks.find(d => d.id === 'main').pages.map(p => p.id), chart: chart.state, chartGoods: name => { chart.show(name); show('chart'); }, scan: sig.testReceive, phonePlate: plate => phone.configure({ plate }) };
+// A preview is ready once its demo has played, however fast the page was.
+if (!bridge.inApp) await listening;
 document.body.dataset.ready = '1';
