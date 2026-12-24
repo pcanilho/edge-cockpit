@@ -423,6 +423,12 @@ export function calls(live) {
   const d = flightOf(live);
   return { landed: d.landed, gear: d.gear, ralt: d.ralt, vsi: d.vsi, speed: d.speed, missile: d.ann?.misl ?? null, weak: d.shields == null ? null : weakFace(d), drive: d.v?.quantum_travel || null };
 }
+/** What the flight recorder keeps (lib/flights.js), out of the same readings the pages show. */
+export function recorded(live, place) {
+  const d = flightOf(live), vt = live?.actor?.vitals?.health;
+  return { ship: d.v?.class_name || '', landed: d.landed, on: d.v?.power ? !!d.v.power.engines : null, speed: d.speed, g: d.g?.current ?? null, hull: d.hull, faces: d.faces.length ? d.faces : d.shields == null ? null : [d.shields], mode: d.mode,
+    hit: d.ann?.hit ?? null, misl: d.ann?.misl ?? null, jump: d.v?.quantum_travel?.state === 4, sink: track.touch?.sink ?? null, place, health: vt?.max ? vt.current / vt.max : null, heart: live?.actor?.vitals?.heart_rate ?? null };
+}
 /** Landing callouts on or off, with a lamp: a switch of the console's own, so it shows its state. */
 function calloutKey(x, y, w, ht) {
   const el = h(`<div class="well tl-call" data-tk="callouts" style="left:${x}px;top:${y}px;width:${w}px;height:${ht}px"><div class="cap"><span class="led"></span>${icon('speaker', 30)}<span class="lg" style="--fs:18px">${S.callouts}</span><span class="st"></span></div></div>`);

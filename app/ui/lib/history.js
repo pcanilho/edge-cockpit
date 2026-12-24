@@ -12,14 +12,14 @@ export const MONEY_MAX = 5000;
 
 /** An empty history. `logs` is each read log backup's name to its sessions (none for a log with no session);
  *  `people` the same log's name to the players it named (a book, see people.js). */
-export const empty = () => ({ v: 1, logs: {}, people: {}, money: [] });
+export const empty = () => ({ v: 1, logs: {}, people: {}, money: [], flights: [], last: [] });
 
 /** A history from its saved JSON, or an empty one when there is none or it is not one. */
 export function load(json) {
   try {
     const h = JSON.parse(json || 'null');
     // A history kept before players were: those logs are read again for them.
-    if (h && h.v === 1 && h.logs && typeof h.logs === 'object' && Array.isArray(h.money)) return h.people && typeof h.people === 'object' ? h : { ...h, people: {} };
+    if (h && h.v === 1 && h.logs && typeof h.logs === 'object' && Array.isArray(h.money)) return { ...h, people: h.people && typeof h.people === 'object' ? h.people : {}, flights: Array.isArray(h.flights) ? h.flights : [], last: Array.isArray(h.last) ? h.last : [] };
   } catch { /* a broken file starts over */ }
   return empty();
 }
@@ -56,6 +56,20 @@ export function addBalance(h, last, balance, at, place = null) {
   const money = [...h.money, { at, delta: balance - last, balance, place }];
   return { ...h, money: money.length > MONEY_MAX ? money.slice(-MONEY_MAX) : money };
 }
+
+/** At most this many flights, and last minutes (about 10 KB each), are kept: the newest. */
+export const FLIGHTS_MAX = 2000, LAST_MAX = 10;
+/** The history with a finished flight and the last minute that ended it (see flights.js); either may be null. */
+export const addFlight = (h, flight, last = null) => ({ ...h, flights: flight ? [...h.flights, flight].slice(-FLIGHTS_MAX) : h.flights, last: last ? [...h.last, last].slice(-LAST_MAX) : h.last });
+/** The loss just kept turned out worse: disabled, then destroyed. */
+export const worse = (h, how) => {
+  const end = (list, k) => (list.length && list.at(-1)[k] === 'disabled' ? [...list.slice(0, -1), { ...list.at(-1), [k]: how }] : list);
+  return how === 'destroyed' ? { ...h, flights: end(h.flights, 'end'), last: end(h.last, 'how') } : h;
+};
+/** Flights that took off within the range, newest first. */
+export const flights = (h, range, now) => h.flights.filter(f => Date.parse(f.at) >= now - RANGES[range] * DAY).reverse();
+/** The last minute kept under this time, or null. */
+export const lastMinute = (h, at) => h.last.find(l => l.at === at) || null;
 
 /** Every kept session, plus the one being played (a digest or null), newest first, started within the range. */
 export function sessions(h, range, now, current = null) {

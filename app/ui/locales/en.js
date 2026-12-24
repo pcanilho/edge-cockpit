@@ -1968,6 +1968,23 @@ export default {
     },
   },
   hist: {
+    /** The last minute before a loss, from the flight recorder. */
+    last: {
+      open: "Last minute",
+      title: "{ship} · {how} · {at}",
+      onFoot: "On foot · downed · {at}",
+      how: { disabled: "disabled", destroyed: "destroyed", down: "downed" },
+      back: "Back to timeline",
+      sh: "Shields",
+      hu: "Hull",
+      v: "Speed",
+      g: "G load",
+      he: "Health",
+      hr: "Heart rate",
+      mark: { missile: "Missile", hit: "Hit", nav: "NAV mode", scm: "SCM mode" },
+      face: { front: "Front shield", back: "Back shield", left: "Left shield", right: "Right shield" },
+      navNote: "Going to NAV drops the shields on purpose.",
+    },
     range: {
       week: "Last 7 days",
       month: "Last 30 days",
@@ -1979,6 +1996,12 @@ export default {
       destroyed: "Ship destroyed",
     },
     col: {
+      took: "Took off",
+      route: "Route",
+      time: "Time",
+      top: "Top speed",
+      peakG: "Peak G",
+      touchdown: "Touchdown",
       when: "When",
       what: "What",
       by: "By",
@@ -2007,6 +2030,8 @@ export default {
       whatWhere: "What and where",
     },
     foot: {
+      flights: "{when}: {flights} · tap a lost ship for its last minute",
+      softest: ", softest touchdown {n} m/s",
       combat: "{when}: {downed} downed, {ships} destroyed{kills} · the game stopped logging kills in 2026",
       kills: ", {kills}",
       contracts: "{when}: {taken} taken, {done} completed · by the name the game gives each",
@@ -2016,6 +2041,8 @@ export default {
       contractsBy: "{when}: {taken} taken, {done} completed · kind and organisation from the contract's first marker",
     },
     empty: {
+      flights: "No flight in this time. Flights are recorded while the game link is on, from now on.",
+      flightsOff: "No flight in this time. Turn on telemetry in Settings › Game link to record them.",
       combat: "Nothing downed you or your ship in this time.",
       contracts: "No contract in this time.",
       noLink: "No purchase or sale in this time. Turn on the game link in Settings for every change to your balance.",
@@ -2024,6 +2051,7 @@ export default {
       sessions: "No session in this time. The game keeps each finished session's log, and Edge Cockpit reads it.",
     },
     n: {
+      flights: { one: "{n} flight", other: "{n} flights" },
       times: {
         one: "{n} time",
         other: "{n} times",
@@ -2051,6 +2079,7 @@ export default {
       contracts: "Contracts",
       money: "Money",
       ships: "Ships",
+      flights: "Flights",
     },
     span: {
       week: "Week",

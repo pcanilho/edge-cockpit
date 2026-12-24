@@ -445,6 +445,12 @@ function go(k) {
   [...rail.children].forEach((b, j) => b.classList.toggle('cur', j === k));
 }
 
+/** Goes to the view that holds an element, when it is not the one that shows. */
+export function reveal(el) {
+  const k = views.findIndex(v => v.el.contains(el) && (!v.fold || v.fold.some(c => leaves(c.p).some(it => it.els.some(e => e.contains(el))))));
+  if (k >= 0 && !(views[k].key === cur.plate && views.filter(w => w.key === cur.plate).indexOf(views[k]) === cur.view)) go(k);
+}
+
 /** Steps with a swipe along the rail. */
 function swipeRail() {
   let x0 = null, y0 = null, done = false;
