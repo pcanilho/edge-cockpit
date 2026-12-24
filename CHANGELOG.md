@@ -3,6 +3,9 @@
 ## Unreleased
 
 - **Lighter Quantum, Mode deck and Combat pages.** A moved reading redraws only itself, not the plate around it. They look the same.
+- **Steady height.** Radar altitude no longer jumps as the gear moves or the ship lifts off, and a parked ship reads 0. The jump is measured on each ship the first time it happens.
+- **No Master warning for a system that is only starting.** The lamps still show what the game says. A system that has not started after 15 seconds is a warning, as is any missile or hit, at once.
+- **Less work and memory.** A ship that sits still sends one update a second instead of ten, and the 3D Ship page gives its graphics memory back a minute after you leave it.
 
 ## 0.15.0
 
