@@ -81,6 +81,8 @@ A change of law counts once it has held for a second, because `Game.log` says it
 Readings that mean "none":
 
 - Radar altitude with no ground below: the largest float, or about 5.9e10 m. The console takes 250 km and up as none.
+- Radar altitude in flight with the gear down is the height under the gear. Landed, or with the gear up or raising, it is taken from higher in the hull (4.5 m on an Avenger Titan). `ui/lib/steady.js` measures the jump on each ship and takes it off.
+- A system switched on shows a major warning until it has started (Shields on a Titan: 7.5 s), and Proximity shows one for an instant at lift-off. The lamps show both; Master caution and warning don't count them.
 - `external_temperature` of -273.15.
 - `quantum_fuel` is left out with the engines off, and on ships with no quantum drive.
 
