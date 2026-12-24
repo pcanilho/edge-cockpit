@@ -1503,6 +1503,15 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   const dk9 = await deck();
   if (dk9.lit || dk9.title !== T('scenes.op.flight')) problems.push(`mode deck in refuelling mode: ${JSON.stringify(dk9)}`);
   await pg.evaluate(u => window.xfd.telemetry(u), G);
+  // A moved reading redraws that reading: the lists and gauges beside it stay the same nodes.
+  for (const [id, sel] of [['tl-quantum', '.tl-place ol'], ['tl-deck', '.tl-dk svg']]) {
+    await pg.evaluate(id => window.xfd.show(id), id);
+    const turned = structuredClone(G);
+    turned.live.vehicle.flight.instruments.heading = (G.live.vehicle.flight.instruments.heading + 20) % 360;
+    turned.live.vehicle.flight.instruments.speed += 50;
+    const same = await pg.evaluate(([sel, a, b]) => { window.xfd.telemetry(a); const e = document.querySelector(`#console ${sel}`); window.xfd.telemetry(b); return !!e && e === document.querySelector(`#console ${sel}`); }, [sel, G, turned]);
+    if (!same) problems.push(`${id}: a moved heading redrew the whole plate`);
+  }
   // The game refuses the passphrase: the chip says so and nothing is claimed.
   await pg.evaluate(u => window.xfd.telemetry({ ...u, link: 'locked', actions: [], live: { vehicle: null, weapons: null, actor: null } }), G);
   if (await chip() !== T('tele.chipLocked') || Object.values(await sw()).some(v => v !== '-') || await pg.$('#tlm')) problems.push(`telemetry: a refused passphrase shows ${await chip()}`);
