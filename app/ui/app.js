@@ -22,6 +22,8 @@ import * as haptics from './haptics.js';
 import * as tele from './lib/telemetry.js';
 import { Keys } from './lib/renamed.js';
 import * as tp from './telepages.js';
+import * as voice from './voice.js';
+import { GROUPS as CALLOUTS } from './lib/callouts.js';
 import * as approach from './lib/approach.js';
 import * as steady from './lib/steady.js';
 import { reportText, issueBody } from './lib/report.js';
@@ -125,13 +127,14 @@ const THEMED = new Set(['DRAK', 'AEGS', 'ORIG', 'MISC', 'ANVL', 'RSI', 'CRUS', '
 const themeMode = v => (v === false ? 'off' : v === 'off' || THEMED.has(v) ? v : 'auto');
 // Ship plates shown on this screen: all four unless you left some out (at least one stays).
 const SHIP_PLATES = ['power', 'role', 'flight', 'gear'];
+const calloutsMode = v => CALLOUTS.filter(x => Array.isArray(v) && v.includes(x));
 const platesMode = v => (Array.isArray(v) && v.some(x => SHIP_PLATES.includes(x)) ? SHIP_PLATES.filter(x => v.includes(x)) : SHIP_PLATES);
 // Curated ship pages in the swipe: all of them unless you left some out (none only with pages of your own).
 const shipPagesMode = v => (Array.isArray(v) ? SWIPE.filter(x => v.includes(x)) : SWIPE);
 // Night backlight in percent; 0 leaves the backlight alone.
 const nightLevel = v => [0, 10, 30, 50].includes(+v) ? +v : 30;
 const nightMode = v => (v === true ? 'on' : ['on', 'auto'].includes(v) ? v : 'off');
-const opts = { night: nightMode(store.get('night', 'off')), sound: store.get('sound', true), flash: store.get('flash', true), auto: store.get('auto', true), recap: store.get('recap', true), alertSound: store.get('alertSound', true), mute: store.get('mute', false), anywhere: store.get('anywhere', false), stack: store.get('stack', true), large: store.get('large', false), shapes: store.get('shapes', false), calm: store.get('calm', false), plates: platesMode(store.get('plates', null)), shipPages: shipPagesMode(store.get('shipPages', null)), size: store.get('size', 'fit') === 'actual' ? 'actual' : 'fit', makerTheme: themeMode(store.get('makerTheme', 'auto')), vibrate: store.get('vibrate', true), nightLight: nightLevel(store.get('nightLight', 30)), layout: store.get('layout', 'telemetry') === 'classic' ? 'classic' : 'telemetry', gameSend: store.get('gameSend', true), tlHidden: [].concat(store.get('tlHidden', [])).filter(tp.isTele) };
+const opts = { night: nightMode(store.get('night', 'off')), sound: store.get('sound', true), flash: store.get('flash', true), auto: store.get('auto', true), recap: store.get('recap', true), alertSound: store.get('alertSound', true), callouts: calloutsMode(store.get('callouts', null)), mute: store.get('mute', false), anywhere: store.get('anywhere', false), stack: store.get('stack', true), large: store.get('large', false), shapes: store.get('shapes', false), calm: store.get('calm', false), plates: platesMode(store.get('plates', null)), shipPages: shipPagesMode(store.get('shipPages', null)), size: store.get('size', 'fit') === 'actual' ? 'actual' : 'fit', makerTheme: themeMode(store.get('makerTheme', 'auto')), vibrate: store.get('vibrate', true), nightLight: nightLevel(store.get('nightLight', 30)), layout: store.get('layout', 'telemetry') === 'classic' ? 'classic' : 'telemetry', gameSend: store.get('gameSend', true), tlHidden: [].concat(store.get('tlHidden', [])).filter(tp.isTele) };
 // The game link (see the game link section): off until the game shares its telemetry.
 let link = { link: 'off', port: 2942, actions: [], live: {} };
 /** The welcome screen's module, once it has been opened (welcome.js). */
@@ -731,6 +734,7 @@ function paintGauges() {
   const on = teleOn();
   if (on) {
     tp.observe(link.live);
+    voice.hear(tp.calls(link.live));
     // Into a gunner's seat: the Turret page; out of it: back to the ship.
     const st = link.live?.actor?.state, seat = st ? `${st.crew_role}:${st.seat_name || ''}` : '';
     if (seat !== seatSeen) {
@@ -1065,6 +1069,8 @@ const K = {
   },
   go: id => { tick('page'); show(id); },
   tele: () => link.live,
+  /** The landing callouts, for the key on Approach: null on a phone, which never speaks. */
+  callouts: onPhone ? null : { on: () => opts.callouts.includes('landing'), quiet: () => opts.mute, voice: voice.hasVoice, next: voice.next, flip: () => setCallout('landing') },
   repaint: () => paintGauges(),
   /** A live value for a status screen on a page of yours: only what Game.log gave. */
   live: f => {
@@ -1427,6 +1433,7 @@ function setOpt(name, v) {
   if (name === 'shipPages') { applyShipPages(); paintShipPages(); }
   if (name === 'plates' || name === 'size') paintScreenOpts();
   if (name === 'makerTheme') paintStatus();
+  if (name === 'callouts' || name === 'mute') paintCallouts();
   if (name === 'vibrate' && onPhone) haptics.enable(v);
   paintNight();
   stage.classList.toggle('large', !!opts.large);
@@ -1434,7 +1441,7 @@ function setOpt(name, v) {
   document.body.classList.toggle('calm', !!opts.calm);
   document.querySelectorAll('.opt[data-opt]').forEach(o => o.classList.toggle('on', !!opts[o.dataset.opt]));
   // Mute all wins over the two sound switches, which stay as set for when sound comes back.
-  document.querySelectorAll('.opt[data-opt=sound], .opt[data-opt=alertSound]').forEach(o => o.classList.toggle('muted', !!opts.mute));
+  document.querySelectorAll('.opt[data-opt=sound], .opt[data-opt=alertSound], #callouts-row').forEach(o => o.classList.toggle('muted', !!opts.mute));
   $('auto').classList.toggle('on', opts.auto);
   if (name === 'anywhere') paintIdle();
   if (name === 'auto' && v) follow(true);
@@ -1557,6 +1564,19 @@ function paintScreenOpts() {
   $('size-note').textContent = opts.size === 'actual' ? tr('size.actual') : tr('size.fit');
 }
 paintScreenOpts();
+// Callouts: spoken by the PC only, so a phone on the desk doesn't echo it. Each kind has its own switch.
+function setCallout(v, on = !opts.callouts.includes(v)) {
+  tick('toggle');
+  setOpt('callouts', CALLOUTS.filter(x => (x === v ? on : opts.callouts.includes(x))));
+  if (on && !opts.mute) voice.test(); else voice.hush();
+}
+function paintCallouts() {
+  document.querySelectorAll('#callouts-seg button').forEach(b => b.classList.toggle('cur', opts.callouts.includes(b.dataset.v)));
+  $('callouts-note').textContent = tr(voice.hasVoice() ? 'settings.feedback.calloutsNote' : 'settings.feedback.calloutsNoVoice');
+  if (opts.mute) voice.hush();
+  if (tp.isTele(current)) paintGauges();
+}
+document.querySelectorAll('#callouts-seg button').forEach(b => controls.pressable(b, { up: () => setCallout(b.dataset.v) }));
 controls.pressable($('sheet-close'), { up: () => openSheet(false) });
 controls.pressable($('auto'), { up: () => { tick('toggle'); setOpt('auto', !opts.auto); } });
 async function installBinds() {
@@ -1632,8 +1652,8 @@ $('qt').querySelector('svg').innerHTML = GLYPHS.quantum;
 
 // ---------- profile: settings, plate order, ship roles and keyboard binds in one file ----------
 // Saved as Documents\Edge Cockpit\profile.json, to copy to another PC or keep as a backup.
-const PROFILE_OPTS = ['layout', 'gameSend', 'night', 'nightLight', 'sound', 'flash', 'auto', 'recap', 'alertSound', 'mute', 'anywhere', 'stack', 'large', 'shapes', 'calm', 'makerTheme', 'plates', 'shipPages', 'size', 'autostart', 'screen_off'];
-const KEPT_AS_IS = new Set(['layout', 'night', 'nightLight', 'makerTheme', 'plates', 'size']);
+const PROFILE_OPTS = ['layout', 'gameSend', 'night', 'nightLight', 'sound', 'flash', 'auto', 'recap', 'alertSound', 'callouts', 'mute', 'anywhere', 'stack', 'large', 'shapes', 'calm', 'makerTheme', 'plates', 'shipPages', 'size', 'autostart', 'screen_off'];
+const KEPT_AS_IS = new Set(['layout', 'night', 'nightLight', 'makerTheme', 'plates', 'size', 'callouts']);
 /** The keyboard binds in an actionmaps.xml, as a Control Profile the game can load. */
 function bindsProfile(text) {
   const doc = new DOMParser().parseFromString(text, 'application/xml');
@@ -1695,6 +1715,7 @@ async function loadProfile() {
     else if (k === 'makerTheme' && v !== undefined) setOpt(k, themeMode(v));
     else if (k === 'plates' && v !== undefined) setOpt(k, platesMode(v));
     else if (k === 'shipPages' && v !== undefined) setOpt(k, shipPagesMode(v));
+    else if (k === 'callouts' && v !== undefined) setOpt(k, calloutsMode(v));
     else if (k === 'size' && (v === 'fit' || v === 'actual')) setOpt(k, v);
     else if (typeof v === 'boolean') setOpt(k, v);
   }
@@ -2903,6 +2924,7 @@ bridge.onTray?.(what => {
 });
 bridge.onAutostart?.(on => { opts.autostart = on; document.querySelectorAll('.opt[data-opt="autostart"]').forEach(o => o.classList.toggle('on', on)); });
 setOpt('night', opts.night);
+if (!onPhone) { voice.init(() => (opts.mute ? [] : opts.callouts), paintCallouts); paintCallouts(); }
 bridge.onShared?.(shared);
 if (!onPhone) { bridge.onTelemetry?.(applyTelemetry); bridge.telemetryNow().then(u => u && applyTelemetry(u)).catch(() => {});
   bridge.telemetrySetup().then(s => { setupSeen = s; paintTeleChip(); }).catch(() => {}); }

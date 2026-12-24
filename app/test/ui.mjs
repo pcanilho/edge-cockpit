@@ -1657,6 +1657,54 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await ctx.close();
 }
 
+// Callouts: silent until switched on, one key on Approach for the landing ones, Mute all wins, and a PC without a voice says so.
+// The voice is a stand-in that keeps the words.
+for (const has of [true, false]) {
+  const L = linkUpdate('landed');
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push('callouts: ' + e.message));
+  await pg.addInitScript(([has, lang]) => {
+    window.__said = [];
+    const web = { lang, localService: false, name: 'sends the words away' }, own = { lang, localService: true, name: 'on this PC' };
+    Object.defineProperty(window, 'speechSynthesis', { value: { getVoices: () => (has ? [web, own] : [web]), cancel() {}, addEventListener() {}, speak(u) { window.__said.push(u.voice.localService ? u.text : 'WRONG VOICE'); setTimeout(() => u.onend?.(), 20); } } });
+    window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } };
+  }, [has, LANG === 'en' ? 'en-US' : LANG]);
+  await pg.route(/fleetyards|fltyrd/, r => r.abort());
+  await pg.goto(base + '?demo=ship');
+  await pg.waitForSelector('body[data-ready]');
+  const fly = async (from, to, more = {}) => pg.evaluate(async ([L, from, to, more]) => {
+    for (let z = from; z >= to; z -= 2) {
+      const u = structuredClone(L), v = u.live.vehicle;
+      Object.assign(v.flight.state, { is_landed: false, gear: 3 }); Object.assign(v.flight.instruments, { radar_altitude: z, vertical_speed_indicator: -4, speed: 20 }); Object.assign(v.annunciators, more);
+      window.xfd.telemetry(u);
+      await new Promise(r => setTimeout(r, 40));
+    }
+  }, [L, from, to, more]);
+  const said = () => pg.evaluate(() => window.__said.splice(0));
+  const state = () => pg.evaluate(() => document.querySelector('.tl-call .st')?.textContent);
+  await fly(60, 58); await pg.evaluate(() => window.xfd.show('tl-approach')); await fly(58, 36);
+  if ((await said()).length) problems.push('callouts: spoke before they were switched on');
+  if (await state() !== T(has ? 'tp.off' : 'tp.noVoice')) problems.push(`callouts: the key says ${await state()} (voice ${has})`);
+  await pg.click('.tl-call'); await fly(64, 24, { misl: 5 });
+  const on = await said();
+  if (on.join() !== (has ? `${T('co.on')},50,40,30` : '')) problems.push(`callouts: said ${on} (voice ${has}), missile switched off`);
+  await pg.evaluate(() => { document.getElementById('sheet').hidden = false; window.xfd.showSection('feedback'); });
+  const note = await pg.textContent('#callouts-note');
+  if ((note === T('settings.feedback.calloutsNoVoice')) === has) problems.push(`callouts: the settings say "${note}" (voice ${has})`);
+  await checkLabels('callouts settings', false, pg);
+  if (has) {
+    await fly(66, 64, { misl: 1 });
+    await pg.click('#callouts-seg [data-v=landing]'); await pg.click('#callouts-seg [data-v=missile]'); await said();
+    await fly(64, 44, { misl: 5 });
+    const m = await said();
+    if (m.join() !== T('co.missile')) problems.push(`callouts: with only Missile on it said ${m}`);
+    await pg.click('.opt[data-opt=mute]'); await fly(64, 44, { misl: 1 }); await fly(64, 44, { misl: 5 });
+    if ((await said()).length) problems.push('callouts: spoke with Mute all on');
+  }
+  await ctx.close();
+}
+
 // There is no radar altitude away from a planet, and often no log line when you sit back down: Follow game takes the pilot seat from the game link, and Approach closes after
 // takeoff once the gear is up, back to the ship's page.
 {

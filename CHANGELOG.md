@@ -7,6 +7,8 @@
 - **No Master warning for a system that is only starting.** The lamps still show what the game says. A system that has not started after 15 seconds is a warning, as is any missile or hit, at once.
 - **Approach shows the ground you flew over.** The height you measured draws the ground behind the ship, with the path down and where it meets the ground at this rate. Ahead of the ship nothing is measured, and the page says so.
 - **Takeoff check.** Parked, Approach lists what is left before takeoff, with keys for Flight ready, Thrusters, Close doors, ATC and Docking on the same plates. The gauges are back at lift-off. After a landing it tells the sink rate you touched down at.
+- **Spoken callouts, off until you turn them on.** A Windows voice calls heights, sink rate and gear on the way down. Missile, weak shield and arrival have switches of their own in Settings › Feedback, and Approach has a Callouts key with the heights it calls. Only the PC speaks, and Mute all silences it. No voice in your language: Settings says how to add one.
+- **Sink rate turns red** with the gear out and less than 4 seconds to the ground.
 - **Approach takes half the processor time it did.**
 - **Less work and memory.** A ship that sits still sends one update a second instead of ten, and the 3D Ship page gives its graphics memory back a minute after you leave it.
 
