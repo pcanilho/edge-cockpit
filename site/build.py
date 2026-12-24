@@ -27,7 +27,7 @@ STORE_ID = "9N40T11TSHC1"
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 FONTS = {"chakra-petch": [600, 700], "inter": [400, 500, 600], "jetbrains-mono": [500]}
-IMAGES = ["panel", "panel-telemetry", "panel-mining", "panel-signature", "panel-alert", "panel-log", "panel-world", "panel-chart", "panel-editor", "panel-gauges", "phone-flight", "phone-power", "phone-role", "social-preview"]
+IMAGES = ["panel", "panel-telemetry", "panel-mining", "panel-signature", "panel-alert", "panel-log", "panel-approach", "panel-chart", "panel-editor", "panel-gauges", "phone-flight", "phone-power", "phone-role", "social-preview"]
 
 
 # Release dates the way each language writes them, month in full.
