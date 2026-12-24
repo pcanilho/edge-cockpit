@@ -907,11 +907,11 @@ export function paint(root, live) {
       if (el.textContent !== t) el.innerHTML = `<b>${i < 0 ? '—' : i + 1}</b> / ${list.length}`;
       continue;
     }
-    const html = PAINT[k]?.(d, live) ?? '', was = last.get(el);
+    // Line breaks between tags in the templates count as text, and text makes patch() redraw the parent whole.
+    const html = (PAINT[k]?.(d, live) ?? '').replace(/>\s+</g, '><'), was = last.get(el);
     if (was === html) continue;
     // The first drawing goes in whole; after that only what changed.
-    if (was != null && el.childElementCount === 1 && el.childNodes.length === 1 && kids(html).length === 1 && kids(was).length === 1) patch(el.firstElementChild, was, html);
-    else el.innerHTML = html;
+    refill(el, was || '', html);
     last.set(el, html);
   }
 }
