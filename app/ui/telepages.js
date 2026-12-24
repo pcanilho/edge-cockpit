@@ -8,6 +8,7 @@ import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
 import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside, whereabouts, driveStep, operatorMode, countermeasures } from './lib/telemetry.js';
 import { group, tr, trf, NUMS } from './lib/i18n.js';
+import * as trackOf from './lib/track.js';
 
 const { C, T, mono } = G;
 // The pages' words, looked up once: they repaint with every telemetry update.
@@ -16,7 +17,7 @@ const FT = {
   lastHit: trf('tp.lastHit'), hullLost: trf('tp.hullLost'), rate: trf('tp.rate'), emptyIn: trf('tp.emptyIn'), fullIn: trf('tp.fullIn'),
   secs: trf('tp.secs'), sec: trf('tp.sec'), groupN: trf('tp.groupN'), gunN: trf('tp.gunN'), notSentCaps: trf('tp.notSentCaps'), perMin: trf('tp.perMin'),
   crewRole: trf('tp.crewRole'), size: trf('tp.size'), shipTotal: trf('tp.shipTotal'), rated: trf('tp.rated'), gPeak: trf('tp.gPeak'),
-  clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'),
+  leftToDo: trf('tp.tk.left'), touchedAt: trf('tp.tk.touchedAt'), clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'),
 };
 
 /** The pages, in the order the pager steps through them. */
@@ -223,8 +224,10 @@ export function scene(id) {
   ];
   if (id === 'tl-approach') return [
     add(head(382, 1100, id), slot(24, 52, 1052, 632, 'approach')),
-    add(plate(1488, 520, S.plate.touchdown), slot(24, 44, 472, 640, 'touchdown', false)),
-    add(plate(2014, 540, S.plate.sinkRate), slot(24, 44, 492, 640, 'sink')),
+    add(plate(1488, 520, S.plate.touchdown), slot(24, 44, 472, 640, 'touchdown', false),
+      keysFor(472, S.tk.getReady, S.plate.touchdown, keycap(0, 0, 472, 203, 'Flight ready', { fs: 20, is: 34, lc: 'var(--ok)', lit: true }), onOffKey(0, 215, 472, 203, 'Thrusters'), keycap(0, 430, 472, 203, 'Close doors', { fs: 18, is: 30 }))),
+    add(plate(2014, 540, S.plate.sinkRate), slot(24, 44, 492, 640, 'sink'),
+      keysFor(492, S.tk.leave, S.plate.sinkRate, keycap(0, 0, 492, 312, 'ATC request', { fs: 20, is: 34 }), keycap(0, 324, 492, 309, 'Docking request', { fs: 20, is: 34 }))),
   ];
   if (id === 'tl-systems') return [
     add(head(382, 860, id), slot(24, 52, 812, 632, 'bus', false)),
@@ -330,29 +333,65 @@ function shHull(d) {
     + trendLines('sh', d.shields, 160, 270) + trendLines('hu', d.hull, 452, 270));
 }
 
+// Where the ship has been over the ground, and how it came down (track.js).
+const track = trackOf.fresh();
+let view = { up: 0, along: 0 };
+// The touchdown screen holds until Follow game has handed the page back, so it never flips on the way out.
+const TOUCH_SHOWN = 5500;
+/** Landed, with the touchdown told: the page is for leaving now. */
+const leaving = d => d.landed === true && (!track.touch || performance.now() - track.touch.at >= TOUCH_SHOWN);
 function approach(d) {
-  const W = 1052, H = 632, gy = 552, top = 70, lg = a => gy - Math.log10(1 + Math.max(0, a)) / Math.log10(1001) * (gy - top);
-  let s = `<rect width="${W}" height="${gy}" fill="#08202d" opacity=".6"/><rect y="${gy}" width="${W}" height="${H - gy}" fill="url(#gx-hatch)"/><line x1="0" x2="${W}" y1="${gy}" y2="${gy}" stroke="${C.amber}" stroke-width="3"/>`;
-  for (const a of [0, 5, 10, 25, 50, 100, 250, 500, 1000]) { const y = lg(a); s += `<line x1="70" x2="${W - 20}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".05"/><line x1="58" x2="76" y1="${y}" y2="${y}" stroke="${C.paint}" stroke-width="2"/>` + mono(50, y, 15, a, { c: C.muted, a: 'end' }); }
-  s += T(40, 40, 12, S.g.raltMetres, { c: C.muted, ls: 2, a: 'start' });
-  const mx = 260;
-  if (d.ralt == null) return G.svg(W, H, s + T(W / 2, 300, 18, d.v ? S.g.noRalt : S.g.notInShip, { c: C.dim, ls: 4 }));
-  const my = d.landed ? gy - 14 : lg(d.ralt);
-  if (d.landed) s += `<g transform="translate(${W / 2} 250)">${T(0, 0, 46, S.g.touchdown, { c: C.ok, ls: 10 })}${T(0, 50, 14, S.g.reportsLanded, { c: C.ok, ls: 4, op: 0.8 })}</g>`;
-  else if (d.vsi != null && d.speed != null && d.vsi < -0.5 && d.speed > Math.abs(d.vsi)) {
-    const hs = Math.sqrt(d.speed ** 2 - d.vsi ** 2), ang = Math.atan2(-d.vsi, hs), t = d.ralt / -d.vsi, dist = hs * t;
-    const tx = mx + Math.min(t * 130, W - mx - 120);
-    s += `<line x1="${mx}" y1="${my}" x2="${tx}" y2="${gy}" stroke="${C.cyan}" stroke-width="3" stroke-dasharray="10 8" filter="url(#gx-gl)"/><circle cx="${tx}" cy="${gy}" r="9" fill="none" stroke="${C.cyan}" stroke-width="3"/>`
-      + T(tx, gy + 30, 12, S.g.groundAt, { c: C.cyan, ls: 2 });
-    s += `<g transform="translate(${W - 330} 70)"><rect width="300" height="280" rx="10" fill="#02080cdd" stroke="#ffffff18"/>`
-      + T(24, 34, 12, S.g.descentAngle, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 76, 40, (ang * 180 / Math.PI).toFixed(1) + '°', { c: C.cyan, a: 'start' })
-      + T(24, 124, 12, S.g.timeToGround, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 166, 40, t.toFixed(1) + `<tspan font-size="18" fill="${C.muted}"> s</tspan>`, { c: C.amber, a: 'start' })
+  if (leaving(d)) return takeoff(d);
+  const W = 1052, H = 632, gy = 500, top = 84, mx = 430, x0 = 70;
+  if (d.landed) return G.svg(W, H, T(W / 2, 270, 46, S.g.touchdown, { c: C.ok, ls: 10 }) + T(W / 2, 320, 14, S.g.reportsLanded, { c: C.ok, ls: 4, op: 0.8 })
+    + (track.touch?.sink == null ? '' : mono(W / 2, 400, 44, track.touch.sink.toFixed(1) + `<tspan font-size="20" fill="${C.muted}"> m/s</tspan>`, { c: C.ink })));
+  const base = `<rect width="${W}" height="${H}" fill="#08202d" opacity=".5"/>`;
+  if (d.ralt == null) return G.svg(W, H, base + T(W / 2, 300, 18, d.v ? S.g.noRalt : S.g.notInShip, { c: C.dim, ls: 4 }));
+  const going = d.vsi != null && d.speed != null && d.vsi < -0.5 && d.speed > Math.abs(d.vsi);
+  const hs = going ? Math.sqrt(d.speed ** 2 - d.vsi ** 2) : 0, secs = going ? d.ralt / -d.vsi : 0, dist = hs * secs;
+  // Metres to pixels: along the path so the touchdown point fits ahead, up so the ship and the ground behind it fit.
+  const along = view.along = trackOf.scale(Math.max(50, Math.min(dist * 1.3, d.ralt * 20)), view.along), px = (mx - x0) / along;
+  const back = trackOf.behind(track).filter(p => p.back <= along);
+  const up = view.up = trackOf.scale(Math.max(20, d.ralt * 1.08, ...back.map(p => p.ground * 1.08)), view.up), py = (gy - top) / up;
+  const X = m => (mx - m * px).toFixed(1), Y = m => Math.max(top - 60, Math.min(H, gy - m * py)).toFixed(1);
+  let s = base;
+  for (let k = 0; k <= 5; k++) { const a = up * k / 5, y = Number(Y(a)); s += `<line x1="${x0}" x2="${W - 20}" y1="${y}" y2="${y}" stroke="#fff" stroke-opacity=".06"/>` + mono(x0 - 12, y, 14, a < 10000 ? +a.toFixed(1) : `${a / 1000}k`, { c: C.muted, a: 'end' }); }
+  s += T(28, 34, 12, S.g.raltMetres, { c: C.muted, ls: 2, a: 'start' });
+  const line = back.map(p => `${X(p.back)} ${Y(p.ground)}`).join('L');
+  s += `<path d="M${line}L${X(back.at(-1)?.back ?? 0)} ${H}L${mx} ${H}Z" fill="url(#gx-hatch)"/><path d="M${line}" fill="none" stroke="${C.amber}" stroke-width="3"/>`
+    + `<path d="M${back.slice(0, (back.findIndex(p => p.ship > up) + 1 || back.length + 1) - 1).map(p => `${X(p.back)} ${Y(p.ship)}`).join('L')}" fill="none" stroke="${C.paint}" stroke-width="2" opacity=".55"/>`
+    + `<line x1="${mx}" x2="${W - 20}" y1="${gy}" y2="${gy}" stroke="${C.amber}" stroke-width="2" stroke-dasharray="4 10" opacity=".7"/>`
+    + T((mx + W) / 2, gy + 74, 12, S.g.notMeasured, { c: C.muted, ls: 2 }) + `<rect x="${mx - 32 - S.g.groundBehind.length * 10}" y="${H - 44}" width="${S.g.groundBehind.length * 10 + 20}" height="30" rx="6" fill="#02080ccc"/>` + T(mx - 22, H - 29, 12, S.g.groundBehind, { c: C.amber, ls: 1, a: 'end' });
+  const my = Number(Y(d.ralt));
+  if (going) {
+    const tx = Math.min(mx + dist * px, W - 60);
+    s += `<line x1="${mx}" y1="${my}" x2="${tx}" y2="${gy}" stroke="${C.cyan}" stroke-width="3" stroke-dasharray="10 8"/><circle cx="${tx}" cy="${gy}" r="9" fill="#02080c" stroke="${C.cyan}" stroke-width="3"/>` + T(tx, gy + 30, 12, S.g.groundAt, { c: C.cyan, ls: 2, a: tx > W - 160 ? 'end' : 'middle' });
+    s += `<g transform="translate(${W - 330} 70)"><rect width="300" height="280" rx="10" fill="#02080c" stroke="#ffffff18"/>`
+      + T(24, 34, 12, S.g.timeToGround, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 76, 40, secs.toFixed(1) + `<tspan font-size="18" fill="${C.muted}"> s</tspan>`, { c: C.amber, a: 'start' })
+      + T(24, 124, 12, S.g.descentAngle, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 166, 40, (Math.atan2(-d.vsi, hs) * 180 / Math.PI).toFixed(1) + '°', { c: C.cyan, a: 'start' })
       + T(24, 214, 12, S.g.groundCovered, { c: C.muted, ls: 3, a: 'start' }) + mono(24, 252, 32, Math.round(dist) + `<tspan font-size="16" fill="${C.muted}"> m</tspan>`, { c: C.ink, a: 'start' }) + '</g>';
   }
-  s += `<g filter="url(#gx-gl)"><circle cx="${mx}" cy="${my}" r="16" fill="none" stroke="${C.ink}" stroke-width="3"/><path d="M${mx - 36} ${my}h20M${mx + 16} ${my}h20M${mx} ${my - 16}v-14" stroke="${C.ink}" stroke-width="3"/></g>`;
-  s += `<rect x="${mx - 60}" y="${my - 76}" width="120" height="40" rx="6" fill="#02080c" stroke="${C.ok}" stroke-width="2"/>` + mono(mx, my - 56, 24, d.ralt < 100 ? d.ralt.toFixed(1) + `<tspan font-size="13" fill="${C.muted}"> m</tspan>` : Math.round(d.ralt), { c: C.ok });
+  // No blur on the marks that move: it made this page the dearest one to draw.
+  s += `<line x1="${mx}" x2="${mx}" y1="${my + 16}" y2="${gy}" stroke="${C.ok}" stroke-width="2"/><circle cx="${mx}" cy="${my}" r="16" fill="#02080c" stroke="${C.ink}" stroke-width="3"/><path d="M${mx - 36} ${my}h20M${mx + 16} ${my}h20" stroke="${C.ink}" stroke-width="3"/>`;
+  s += `<rect x="${mx - 60}" y="${my - 68}" width="120" height="40" rx="6" fill="#02080c" stroke="${C.ok}" stroke-width="2"/>` + mono(mx, my - 48, 24, d.ralt < 100 ? d.ralt.toFixed(1) + `<tspan font-size="13" fill="${C.muted}"> m</tspan>` : Math.round(d.ralt), { c: C.ok });
   return G.svg(W, H, s);
 }
+/** What is left before takeoff, on the approach glass while the ship is parked. */
+function takeoff(d) {
+  const { rows, left } = trackOf.takeoff(d.v, d.calm);
+  const word = r => (r.k === 'lights' ? r.v.map(k => S.ann[k]).join(', ') || S.tk.clear : typeof r.v === 'number' ? `${r.v}%` : S.tk[r.v]);
+  return `<div class="tl-take"><h3 class="${left ? 'am' : ''}">${left ? FT.leftToDo({ n: left }) : S.tk.ready}</h3><p>${track.touch?.sink == null ? S.touchdownLive : FT.touchedAt({ n: track.touch.sink.toFixed(1) })}</p>
+    <div class="tl-check">${rows.map(r => `<b class="${r.s || 'no'}"><span><i></i>${S.tk[r.k]}</span><em>${word(r)}</em></b>`).join('')}</div></div>`;
+}
+/** Parked: the two side plates carry the keys for leaving. In flight: the gauges. Never under a finger. */
+function leaveKeys(p, on) {
+  if (p.hidden === !on || p.querySelector('.pressed')) return;
+  p.hidden = !on;
+  const pl = p.parentElement;
+  pl.querySelector('.tl-slot').hidden = on;
+  pl.querySelector('.title').textContent = on ? p.dataset.on : p.dataset.off;
+}
+const keysFor = (w, on, off, ...keys) => { const el = h(`<div class="tl-leave" data-tk="leave" style="left:24px;top:48px;width:${w}px;height:633px" hidden></div>`); Object.assign(el.dataset, { on, off }); return add(el, ...keys); };
 function touchdown(d) {
   const s = d.v?.flight?.settings;
   const dep = v => (v == null ? ['na', '—'] : [v === 3 ? 'on' : 'am', DEP[v]]);
@@ -369,7 +408,7 @@ function sink(d) {
   const vv = Math.max(-20, Math.min(20, v)), cy = 330, sc = 13, col = v < -0.5 ? C.amber : v > 0.5 ? C.ok : C.paint;
   return G.svg(492, 640, `<rect x="186" y="${cy - 270}" width="120" height="540" rx="10" fill="#071119" stroke="#ffffff14"/>`
     + [-20, -10, -5, 0, 5, 10, 20].map(t => `<line x1="306" x2="326" y1="${cy - t * sc}" y2="${cy - t * sc}" stroke="${C.paint}" stroke-width="2"/>` + mono(336, cy - t * sc, 15, t > 0 ? '+' + t : t, { c: C.muted, a: 'start' })).join('')
-    + `<rect x="196" y="${Math.min(cy, cy - vv * sc)}" width="100" height="${Math.abs(vv * sc) || 2}" fill="${col}" filter="url(#gx-gl)"/>`
+    + `<rect x="196" y="${Math.min(cy, cy - vv * sc)}" width="100" height="${Math.abs(vv * sc) || 2}" fill="${col}"/>`
     + T(246, 30, 12, S.g.sinkRate, { c: C.muted, ls: 3 }) + mono(100, cy, 40, Math.abs(v) < 0.5 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1), { c: v < -0.5 ? C.amber : C.ink })
     + T(100, cy + 40, 12, v < -0.5 ? S.g.descending : v > 0.5 ? S.g.climbing : S.g.level, { c: C.muted, ls: 3 }));
 }
@@ -560,6 +599,7 @@ export function shieldTrend() { const r = rateOf(trend.sh); return r == null ? n
 /** Fed every update, whatever page is showing, so the timers and rates are ready. */
 export function observe(live, now = performance.now()) {
   const d = flightOf(live), ship = d.v?.class_name || '';
+  trackOf.follow(track, { ...d, ship }, now);
   if (ship !== trend.ship) trend = { ship, sh: [], hu: [], hit: null, lost: 0 };
   const hu0 = trend.hu.at(-1)?.v;
   // A hit is a step down; hits close together count as one.
@@ -902,6 +942,7 @@ export function paint(root, live) {
     const k = el.dataset.tk;
     if (k === 'ship3d') { ship3d(el, live); continue; }
     if (k === 'greset') { el.hidden = !d.g || !K.takes?.(RESET_PEAK); continue; }
+    if (k === 'leave') { leaveKeys(el, leaving(d)); continue; }
     if (k === 'deckkeys') { swapDeck(el, deckOf(live)); continue; }
     if (k === 'pg') {
       const list = pages(live), i = list.findIndex(p => p.id === el.dataset.page);
