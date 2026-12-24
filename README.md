@@ -33,7 +33,7 @@ The welcome screen does the rest: screen, ship pages, telemetry, phone pairing.
 - **Ship pages** per role (fighter, mining, salvage, cargo and more), plus On foot, MFD, Map with a 3D system chart, Log and Verse (market, timers, server status). [Change a ship's role](docs/ships.md).
 - **Page builder**: your own pages, switches, sliders and key sequences, shareable as files.
 - **Follows the game**: opens the right page, shows your ship, location, mission and alerts. Nothing is guessed: switches stay unlit until the game or you set them.
-- **Telemetry** (Star Citizen 5.0): live switch states, warning lights, instrument pages and a 3D model of your ship. [docs/telemetry.md](docs/telemetry.md).
+- **Telemetry** (Star Citizen 5.0): live switch states, warning lights, instrument pages, spoken callouts and a 3D model of your ship. [docs/telemetry.md](docs/telemetry.md).
 - **Decode signature**: reads the scan number off the game window on a tap and names the mineral. Cloud Imperium hasn't said whether reading the screen is allowed, so it only runs when you tap it.
 - **Phones and tablets** join as extra screens over your network. No app to install.
 - English, Português, Français, Deutsch, Español.

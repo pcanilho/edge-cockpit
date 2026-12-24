@@ -9,6 +9,7 @@ import { view as shipView } from './ship3d.js';
 import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside, whereabouts, driveStep, operatorMode, countermeasures } from './lib/telemetry.js';
 import { group, tr, trf, NUMS } from './lib/i18n.js';
 import * as trackOf from './lib/track.js';
+import { HEIGHTS, sinkHigh } from './lib/callouts.js';
 
 const { C, T, mono } = G;
 // The pages' words, looked up once: they repaint with every telemetry update.
@@ -226,7 +227,7 @@ export function scene(id) {
     add(head(382, 1100, id), slot(24, 52, 1052, 632, 'approach')),
     add(plate(1488, 520, S.plate.touchdown), slot(24, 44, 472, 640, 'touchdown', false),
       keysFor(472, S.tk.getReady, S.plate.touchdown, keycap(0, 0, 472, 203, 'Flight ready', { fs: 20, is: 34, lc: 'var(--ok)', lit: true }), onOffKey(0, 215, 472, 203, 'Thrusters'), keycap(0, 430, 472, 203, 'Close doors', { fs: 18, is: 30 }))),
-    add(plate(2014, 540, S.plate.sinkRate), slot(24, 44, 492, 640, 'sink'),
+    add(plate(2014, 540, S.plate.sinkRate), slot(24, 44, 492, K.callouts ? 504 : 640, 'sink'), ...(K.callouts ? [calloutKey(24, 560, 492, 122)] : []),
       keysFor(492, S.tk.leave, S.plate.sinkRate, keycap(0, 0, 492, 312, 'ATC request', { fs: 20, is: 34 }), keycap(0, 324, 492, 309, 'Docking request', { fs: 20, is: 34 }))),
   ];
   if (id === 'tl-systems') return [
@@ -388,7 +389,7 @@ function leaveKeys(p, on) {
   if (p.hidden === !on || p.querySelector('.pressed')) return;
   p.hidden = !on;
   const pl = p.parentElement;
-  pl.querySelector('.tl-slot').hidden = on;
+  for (const el of pl.querySelectorAll('.tl-slot, .tl-call')) el.hidden = on;
   pl.querySelector('.title').textContent = on ? p.dataset.on : p.dataset.off;
 }
 const keysFor = (w, on, off, ...keys) => { const el = h(`<div class="tl-leave" data-tk="leave" style="left:24px;top:48px;width:${w}px;height:633px" hidden></div>`); Object.assign(el.dataset, { on, off }); return add(el, ...keys); };
@@ -404,13 +405,29 @@ function touchdown(d) {
 }
 function sink(d) {
   const v = d.vsi;
-  if (v == null) return NOT(492, 640);
-  const vv = Math.max(-20, Math.min(20, v)), cy = 330, sc = 13, col = v < -0.5 ? C.amber : v > 0.5 ? C.ok : C.paint;
-  return G.svg(492, 640, `<rect x="186" y="${cy - 270}" width="120" height="540" rx="10" fill="#071119" stroke="#ffffff14"/>`
-    + [-20, -10, -5, 0, 5, 10, 20].map(t => `<line x1="306" x2="326" y1="${cy - t * sc}" y2="${cy - t * sc}" stroke="${C.paint}" stroke-width="2"/>` + mono(336, cy - t * sc, 15, t > 0 ? '+' + t : t, { c: C.muted, a: 'start' })).join('')
-    + `<rect x="196" y="${Math.min(cy, cy - vv * sc)}" width="100" height="${Math.abs(vv * sc) || 2}" fill="${col}"/>`
-    + T(246, 30, 12, S.g.sinkRate, { c: C.muted, ls: 3 }) + mono(100, cy, 40, Math.abs(v) < 0.5 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1), { c: v < -0.5 ? C.amber : C.ink })
-    + T(100, cy + 40, 12, v < -0.5 ? S.g.descending : v > 0.5 ? S.g.climbing : S.g.level, { c: C.muted, ls: 3 }));
+  if (v == null) return NOT(492, 504);
+  // Red when the ground is too close for this rate, which is also when a callout says so.
+  const vv = Math.max(-20, Math.min(20, v)), cy = 270, sc = 10.5, high = sinkHigh(d), col = high ? C.red : v < -0.5 ? C.amber : v > 0.5 ? C.ok : C.paint;
+  // With the landing callouts on, the heights they call stand beside the gauge, the next one lit.
+  const spoken = K.callouts?.on() && !K.callouts.quiet() && K.callouts.voice(), x = spoken ? 210 : 186, vx = spoken ? 420 : 100, next = spoken ? K.callouts.next() : null;
+  const ladder = !spoken ? '' : T(84, 34, 12, S.spoken, { c: C.muted, ls: 3 }) + HEIGHTS.map((n, i) => { const y = 78 + i * 52, on = n === next;
+    return (on ? `<rect x="24" y="${y - 21}" width="120" height="42" rx="6" fill="#0d3442" stroke="${C.cyan}" stroke-width="2"/>` : '') + mono(84, y, 22, n, { c: on ? C.cyan : next == null || n > next ? C.dim : C.ink }); }).join('');
+  return G.svg(492, 504, `<rect x="${x}" y="${cy - 216}" width="104" height="432" rx="10" fill="#071119" stroke="#ffffff14"/>`
+    + [-20, -10, -5, 0, 5, 10, 20].map(t => `<line x1="${x + 104}" x2="${x + 122}" y1="${cy - t * sc}" y2="${cy - t * sc}" stroke="${C.paint}" stroke-width="2"/>` + mono(x + 130, cy - t * sc, 15, t > 0 ? '+' + t : t, { c: C.muted, a: 'start' })).join('')
+    + `<rect x="${x + 9}" y="${Math.min(cy, cy - vv * sc)}" width="86" height="${Math.abs(vv * sc) || 2}" fill="${col}"/>`
+    + ladder + T(spoken ? 330 : 246, 34, 12, S.g.sinkRate, { c: C.muted, ls: spoken ? 1 : 3 }) + mono(vx, cy, spoken ? 34 : 40, Math.abs(v) < 0.5 ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(1), { c: high ? C.red : v < -0.5 ? C.amber : C.ink })
+    + T(vx, cy + 40, 12, v < -0.5 ? S.g.descending : v > 0.5 ? S.g.climbing : S.g.level, { c: C.muted, ls: spoken ? 1.4 : 3 }));
+}
+/** What the callouts listen to (lib/callouts.js), with the same weak shield face the Combat page names. */
+export function calls(live) {
+  const d = flightOf(live);
+  return { landed: d.landed, gear: d.gear, ralt: d.ralt, vsi: d.vsi, speed: d.speed, missile: d.ann?.misl ?? null, weak: d.shields == null ? null : weakFace(d), drive: d.v?.quantum_travel || null };
+}
+/** Landing callouts on or off, with a lamp: a switch of the console's own, so it shows its state. */
+function calloutKey(x, y, w, ht) {
+  const el = h(`<div class="well tl-call" data-tk="callouts" style="left:${x}px;top:${y}px;width:${w}px;height:${ht}px"><div class="cap"><span class="led"></span>${icon('speaker', 30)}<span class="lg" style="--fs:18px">${S.callouts}</span><span class="st"></span></div></div>`);
+  pressable(el, { up: () => K.callouts.flip() });
+  return el;
 }
 
 const POWER = ['engines', 'weapons', 'shield_generators', 'shield_emitters', 'coolers', 'life_support', 'sensors', 'gravity_generators'].map(k => [S.bus[k], k]);
@@ -942,6 +959,13 @@ export function paint(root, live) {
     const k = el.dataset.tk;
     if (k === 'ship3d') { ship3d(el, live); continue; }
     if (k === 'greset') { el.hidden = !d.g || !K.takes?.(RESET_PEAK); continue; }
+    if (k === 'callouts') {
+      const c = K.callouts, on = c.on(), st = !c.voice() ? S.noVoice : c.quiet() && on ? S.muted : on ? S.on : S.off;
+      el.classList.toggle('on', on && !c.quiet() && c.voice());
+      const t = el.querySelector('.st');
+      if (t.textContent !== st) t.textContent = st;
+      continue;
+    }
     if (k === 'leave') { leaveKeys(el, leaving(d)); continue; }
     if (k === 'deckkeys') { swapDeck(el, deckOf(live)); continue; }
     if (k === 'pg') {

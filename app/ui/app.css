@@ -1482,7 +1482,8 @@ svg.gx { display: block; overflow: visible; }
 .tl-take p { margin: 10px 0 18px; font: 600 15px/1 var(--body); color: var(--muted); }
 .tl-take .tl-check { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; margin: 0; } .tl-take .tl-check b { height: 88px; min-width: 0; gap: 14px; } .tl-take .tl-check em { text-align: right; }
 .tl-leave > .well { position: absolute; }
-.tl-leave[hidden], .tl-slot[hidden] { display: none; }
+.tl-call { --lc: var(--ok); }
+.tl-leave[hidden], .tl-slot[hidden], .tl-call[hidden] { display: none; }
 .tl-bus { position: relative; width: 100%; height: 100%; }
 .tl-bus > svg { position: absolute; inset: 0; }
 .tl-bus b.brk { position: absolute; width: 150px; height: 84px; border-radius: 8px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
