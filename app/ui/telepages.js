@@ -7,8 +7,9 @@ import { model as fyModel, paints as fyPaints } from './outlines.js';
 import { gun as gunInfo, plainName, classOf } from './guns.js';
 import { view as shipView } from './ship3d.js';
 import { vitalStep, VITAL_STEPS, bodyStep, BODY_STEPS, finite, radarAlt, outside, whereabouts, driveStep, operatorMode, countermeasures } from './lib/telemetry.js';
-import { group, tr, trf, NUMS } from './lib/i18n.js';
+import { group, tr, trf, trn, NUMS } from './lib/i18n.js';
 import * as trackOf from './lib/track.js';
+import * as left from './lib/left.js';
 import { HEIGHTS, sinkHigh } from './lib/callouts.js';
 
 const { C, T, mono } = G;
@@ -18,7 +19,7 @@ const FT = {
   lastHit: trf('tp.lastHit'), hullLost: trf('tp.hullLost'), rate: trf('tp.rate'), emptyIn: trf('tp.emptyIn'), fullIn: trf('tp.fullIn'),
   secs: trf('tp.secs'), sec: trf('tp.sec'), groupN: trf('tp.groupN'), gunN: trf('tp.gunN'), notSentCaps: trf('tp.notSentCaps'), perMin: trf('tp.perMin'),
   crewRole: trf('tp.crewRole'), size: trf('tp.size'), shipTotal: trf('tp.shipTotal'), rated: trf('tp.rated'), gPeak: trf('tp.gPeak'),
-  leftToDo: trf('tp.tk.left'), touchedAt: trf('tp.tk.touchedAt'), clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'),
+  leftToDo: trf('tp.tk.left'), touchedAt: trf('tp.tk.touchedAt'), clockH: trf('tp.clockH'), clockM: trf('tp.clockM'), clockS: trf('tp.clockS'), minutes: trf('tp.minutes'), lowIn: trf('tp.lowIn'), about: trf('tp.about'),
 };
 
 /** The pages, in the order the pager steps through them. */
@@ -245,7 +246,7 @@ export function scene(id) {
   if (id === 'tl-suit') return [
     add(head(382, 900, id), ...split(24, 52, 852, 632, 'vitals')),
     add(plate(1288, 600, S.plate.environment), slot(24, 44, 552, 470, 'env'), slot(24, 530, 552, 150, 'breath', false)),
-    add(plate(1894, 660, S.plate.wallet), slot(24, 44, 612, 260, 'wallet'), slot(24, 330, 612, 354, 'where', false)),
+    add(plate(1894, 660, S.plate.wallet), slot(24, 44, 612, 260, 'wallet'), slot(24, 330, 612, 144, 'where', false), slot(24, 486, 612, 198, 'earned')),
   ];
   if (id === 'tl-quantum') return [
     add(head(382, 900, id), slot(24, 52, 852, 400, 'qmode'), keycap(24, 470, 414, 214, 'NAV / SCM', { fs: 16, is: 30 }), keycap(462, 470, 414, 214, 'Quantum', { fs: 16, is: 30 })),
@@ -563,11 +564,19 @@ const STEP_C = { '': '#a9b4bf', caution: C.amber, warning: C.red };
 const vc = (k, p) => STEP_C[vitalStep(k, p)];
 const vring = (x, g, n, k) => (gp(g) == null ? T(x, 180, 14, FT.notSentCaps({ what: n }), { c: C.dim, ls: 2 }) : G.ring(x, 180, 112, gp(g), { title: n, c: vc(k, gp(g)), glow: true, marks: VITAL_STEPS[k] }));
 const vbar = (y, g, n, k) => G.hbar(40, y, 772, 44, gp(g), { title: n, c: vc(k, gp(g)), n: 34, marks: VITAL_STEPS[k] });
+// How long each lasts at the rate it falls now. Oxygen follows how hard you breathe; hunger and thirst are slow.
+const needs = { oxygen: left.drain({ window: 120e3, quiet: 15e3 }), hunger: left.drain({ window: 900e3, quiet: 180e3 }), thirst: left.drain({ window: 900e3, quiet: 180e3 }) };
+/** Whole minutes, seconds in the last one: more would only flicker. */
+const span = s => { const m = Math.floor(s / 60); return m >= 60 ? FT.clockH({ h: Math.floor(m / 60), m: m % 60 }) : m ? FT.minutes({ m }) : FT.clockS({ s: Math.floor(s) }); };
+const lowIn = (y, k) => { const s = left.until(needs[k], VITAL_STEPS[k][0] / 100); return s == null ? '' : T(808, y - 16, 13, FT.lowIn({ time: span(s) }).toUpperCase(), { c: C.muted, ls: 2, a: 'end' }); };
 const VITALS = {
   health: vt => vring(150, vt.health, S.g.health, 'health'),
-  oxygen: vt => vring(426, vt.oxygen, S.g.oxygen, 'oxygen'),
+  oxygen: vt => {
+    const s = left.until(needs.oxygen);
+    return vring(426, vt.oxygen, S.g.oxygen, 'oxygen') + (s == null ? '' : T(426, 326, 13, S.g.lasts, { c: C.muted, ls: 3 }) + mono(426, 360, 32, span(s), { c: vc('oxygen', gp(vt.oxygen)) }));
+  },
   heart: vt => (vt.heart_rate > 0 ? G.dial(702, 180, 112, vt.heart_rate, { min: 40, max: 200, step: 40, c: '#e4ebf1', unit: S.g.beats, title: S.g.heart, fmt: x => Math.round(x) }) : T(702, 180, 14, S.g.heartNotSent, { c: C.dim, ls: 2 })),
-  needs: vt => vbar(440, vt.hunger, S.g.hunger, 'hunger') + vbar(548, vt.thirst, S.g.thirst, 'thirst'),
+  needs: vt => vbar(440, vt.hunger, S.g.hunger, 'hunger') + lowIn(440, 'hunger') + vbar(548, vt.thirst, S.g.thirst, 'thirst') + lowIn(548, 'thirst'),
 };
 /** Each vital on its own part of the glass; the glass says so once when the game sends none. */
 function vitals(live, p) {
@@ -594,6 +603,14 @@ function wallet(live) {
   return G.svg(612, 260, T(306, 60, 13, S.g.balance, { c: C.muted, ls: 4 }) + (b == null ? T(306, 140, 16, S.g.notSent, { c: C.dim, ls: 3 })
     : mono(306, 140, String(b).length > 10 ? 54 : 72, Number(b).toLocaleString(NUMS), { c: C.amber }) + T(306, 205, 16, 'aUEC', { c: C.amber, ls: 4 })));
 }
+/** What this session brought in and cost: the numbers of History, Money, from the start of this Game.log. */
+function earned(live) {
+  const m = live?.actor?.state?.uec_balance == null ? null : K.sessionMoney?.();
+  const val = (x, y, size, name, v) => T(x, y, 12, name, { c: C.muted, ls: 3, a: 'start' }) + mono(x, y + size, size, v, { c: C.ink, a: 'start' });
+  const n = v => v.toLocaleString(NUMS), net = m && m.earned - m.spent;
+  return G.svg(612, 198, !m ? T(306, 99, 14, S.g.sessionNone, { c: C.dim, ls: 2.4 })
+    : val(30, 38, 40, S.g.thisSession, `${net > 0 ? '+' : net < 0 ? '−' : ''}${n(Math.abs(net))}`) + val(30, 132, 28, S.g.earned, n(m.earned)) + val(320, 132, 28, S.g.spent, n(m.spent)));
+}
 function where(live) {
   const loc = live?.actor?.state?.locomotion;
   const m = (n, on) => lamp(on ? 'on' : '', n);
@@ -604,6 +621,7 @@ function where(live) {
 // ---------- quantum and fuel ----------
 // How far the jump was when it began (metres), for how much of it is behind you.
 let trip = null;
+const jumped = left.jumps();
 // Hydrogen over the last two minutes, per ship, for the burn rate.
 let fuel = { ship: '', samples: [] };
 const FUEL_WINDOW = 120e3, FUEL_MIN = 20e3;
@@ -632,6 +650,9 @@ export function observe(live, now = performance.now()) {
   const q = d.v?.quantum_travel;
   if (q?.state !== 4) trip = null;
   else if (finite(q.remaining_distance_m)) trip = Math.max(trip || 0, q.remaining_distance_m);
+  left.jump(jumped, { ship, travelling: q?.state === 4, left: finite(q?.remaining_distance_m) ? q.remaining_distance_m : null, fuel: d.qt }, now);
+  const vt = live?.actor?.vitals;
+  for (const k in needs) { const g = vt?.[k]; left.drop(needs[k], g && g.max > 0 && finite(g.current) ? g.current / g.max : null, now); }
   if (ship !== fuel.ship) fuel = { ship, samples: [] };
   if (d.h2 == null) { fuel.samples = []; return; }
   const prev = fuel.samples.at(-1);
@@ -696,6 +717,9 @@ function fuelPlate(d) {
   s += G.hbar(30, 190, 492, 46, d.qt == null ? null : pct(d.qt), { title: S.g.quantumFuel, c: C.cyan, n: 26 });
   // Left out with the engines off, and on ships with no quantum drive.
   if (d.qt == null && d.v) s += T(276, 270, 12, S.g.noQuantumFuel, { c: C.dim, ls: 2.4 });
+  const far = left.range(jumped, d.v?.class_name, d.qt);
+  if (far) s += T(30, 264, 13, S.g.range, { c: C.muted, ls: 3, a: 'start' }) + mono(522, 264, 28, FT.about({ n: left.rough(far.m / 1e9).toLocaleString(NUMS) }), { a: 'end' })
+    + T(30, 290, 11, trn('tp.fromJumps', far.jumps), { c: C.muted, ls: 1.6, a: 'start' });
   s += `<rect x="30" y="310" width="492" height="300" rx="10" fill="#02080c" stroke="#ffffff16"/>` + T(276, 350, 13, S.g.hydrogenLasts, { c: C.muted, ls: 4 });
   if (d.h2 == null) s += T(276, 460, 18, d.v ? S.g.notSentShip : S.g.notInShip, { c: C.dim, ls: 3 });
   else {
@@ -809,7 +833,7 @@ const PAINT = {
   deck: (d, l) => deck(d, l),
   seat: (d, l) => seatCard(l), gunsmini: (d, l) => gunsMini(l), tlamp: (d, l) => turretLamp(l),
   ...Object.fromEntries(Object.keys(VITALS).map(p => [`vitals-${p}`, (d, l) => vitals(l, p)])),
-  env: (d, l) => env(l), breath: (d, l) => breath(l), wallet: (d, l) => wallet(l), where: (d, l) => where(l),
+  env: (d, l) => env(l), breath: (d, l) => breath(l), wallet: (d, l) => wallet(l), earned: (d, l) => earned(l), where: (d, l) => where(l),
 };
 /** A game-link value for a status screen on a page of yours, as text; null when not sent. */
 export function fieldValue(f, live) {

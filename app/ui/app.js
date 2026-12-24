@@ -1078,6 +1078,7 @@ const K = {
   go: id => { tick('page'); show(id); },
   tele: () => link.live,
   /** The landing callouts, for the key on Approach: null on a phone, which never speaks. */
+  sessionMoney,
   callouts: onPhone ? null : { on: () => opts.callouts.includes('landing'), quiet: () => opts.mute, voice: voice.hasVoice, next: voice.next, flip: () => setCallout('landing') },
   repaint: () => paintGauges(),
   /** A live value for a status screen on a page of yours: only what Game.log gave. */
@@ -2233,6 +2234,15 @@ function flushHistory() {
 }
 // Balance changes while the game link is live: the first balance of each link is where counting starts.
 let lastBalance = null, pendingMoney = [], pendingFlights = [];
+/** Earned and spent since this Game.log began, or null while the history is read or without a log. */
+let sessionSum = null, sessionSumKey = '';
+function sessionMoney() {
+  if (!hist) { loadHistory(); return null; }
+  if (!session.start) return null;
+  const key = `${histVer}|${session.start}|${session.trades.length}`;
+  if (key !== sessionSumKey) { sessionSumKey = key; sessionSum = history.since(hist, Date.parse(session.start), [session]); }
+  return sessionSum;
+}
 function noteBalance() {
   const b = balance();
   if (b == null) { if (lastBalance != null) { lastBalance = null; if (current === 'log') paintLog(); } return; }

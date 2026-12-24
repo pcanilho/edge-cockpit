@@ -14,6 +14,9 @@
 - **Sink rate turns red** with the gear out and less than 4 seconds to the ground.
 - **Flights**, a new tab in History: when each flight took off, the ship, the route, how long, top speed without quantum travel, peak G and the sink rate at touchdown. Recorded while telemetry is on.
 - **The last minute.** Tap a flight that ended in a loss, or Last downed, to see its last 60 seconds: each shield face, hull, speed and G load, with missile warnings, hits and mode changes marked. On foot it shows health and heart rate. The last ten are kept, on your PC only.
+- **Time left on the Suit page.** How long the oxygen lasts, and when hunger and thirst get low, from how fast the game's readings fall. Shown only while they fall.
+- **What the session earned.** The Wallet plate shows earned, spent and the difference since Game.log began, the same numbers as History › Money.
+- **Quantum range.** The Quantum page tells about how far the fuel goes, from your last jumps in that ship since the app started. No range until those jumps used enough fuel to measure.
 - **Approach takes half the processor time it did.**
 - **Less work and memory.** A ship that sits still sends one update a second instead of ten, and the 3D Ship page gives its graphics memory back a minute after you leave it.
 

@@ -24,8 +24,9 @@ const fixture = f => JSON.parse(readFileSync(join(FX, f), 'utf8'));
 const FRAMES = fixture('telemetry-5.0.json');
 const WORLD = { chart: fixture('world-chart.json'), prices: fixture('world-market.json'), status: null };
 
-// The pages a pilot looks at while the link is live, the 3D ones included, and one phone.
-const PAGES = ['tl-ship', 'tl-instruments', 'tl-approach', 'tl-systems', 'tl-combat', 'tl-suit', 'tl-quantum', 'tl-deck', 'tl-turret', 'flight', 'heavy-fighter', 'mining', 'chart', 'onfoot']
+// The pages a pilot looks at while the link is live, the 3D ones included. alert is Flight with an
+// alert flashing across it; the other pages are measured once every alert is over.
+const PAGES = ['tl-ship', 'tl-instruments', 'tl-approach', 'tl-systems', 'tl-combat', 'tl-suit', 'tl-quantum', 'tl-deck', 'tl-turret', 'flight', 'heavy-fighter', 'mining', 'chart', 'onfoot', 'alert']
   .filter(id => !arg('--pages') || arg('--pages').split(',').includes(id));
 
 /** A stand-in ship for the 3D page, so nothing is downloaded: 24 smooth hull parts, 74,000 triangles. */
@@ -106,11 +107,13 @@ async function start(dir, name) {
   const metrics = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map(m => [m.name, m.value]));
 
   /** Plays the flight on a page: what each update cost. */
-  async function run(id) {
+  async function run(what) {
+    const alert = what === 'alert', id = alert ? 'flight' : what;
     const live = structuredClone(id === 'onfoot' ? FRAMES.onfoot : FRAMES.cruise);
     if (id === 'tl-turret') Object.assign(live.actor.state, { crew_role: 2 });
     // The flight: every reading a page shows moves the way it does in a fight near the ground.
-    const play = ([live, updates, every, hold]) => new Promise(done => {
+    const play = ([live, updates, every, hold, alert]) => new Promise(done => {
+      if (alert) window.xfd.raise({ text: 'Bench', tone: 'warn' });
       let i = 0;
       const step = () => {
         const l = structuredClone(live), v = l.vehicle, k = hold ? 0 : i;
@@ -134,10 +137,14 @@ async function start(dir, name) {
     if (id === 'chart') await page.waitForSelector('#sc-host canvas');
     // Once through unmeasured, so both builds are compiled and drawn before the clock starts.
     await page.evaluate(play, [live, 12, EVERY_MS, false]);
-    await page.waitForTimeout(400);
+    // Whose law applies counts once it has held for a second, and leaving armistice raises an alert that
+    // flashes the whole console: let it come, then end. Lamps that flash for good stay.
+    await page.waitForTimeout(700);
+    await page.evaluate(play, [live, 1, EVERY_MS, false]);
+    await page.waitForFunction(() => !document.querySelector('.banner.show') && document.getAnimations().every(a => a.effect.getComputedTiming().endTime === Infinity), null, { timeout: 15_000 });
     const take = async () => ({ m: await metrics(), c: await cpu(root), n: await page.evaluate(() => ({ ...window.__n })) });
     const a = await take();
-    await page.evaluate(play, [live, UPDATES, EVERY_MS, false]);
+    await page.evaluate(play, [live, UPDATES, EVERY_MS, false, alert]);
     const b = await take();
     const at = await page.evaluate(() => window.xfd.current());
     if (at !== id) throw new Error(`${name}: ${id} turned into ${at} during the flight`);
