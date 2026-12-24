@@ -125,7 +125,8 @@ pub fn install_profile_binds(channel: &Path, xml: &str, name: &str) -> std::io::
 pub struct Tail {
     pub path: PathBuf,
     offset: u64,
-    rest: String,
+    /// Bytes read but not handed out yet: a line, or a notice over several, still being written.
+    rest: Vec<u8>,
     born: Option<SystemTime>,
     /// Set when the game started a new Game.log since the last poll.
     pub restarted: bool,
@@ -133,7 +134,7 @@ pub struct Tail {
 
 impl Tail {
     pub fn new(path: PathBuf) -> Self {
-        Self { path, offset: 0, rest: String::new(), born: None, restarted: false }
+        Self { path, offset: 0, rest: vec![], born: None, restarted: false }
     }
 
     /// New complete lines since the last call. A new Game.log (the game restarted: the file
@@ -153,32 +154,50 @@ impl Tail {
         if size == self.offset || f.seek(SeekFrom::Start(self.offset)).is_err() {
             return vec![];
         }
-        let mut buf = Vec::with_capacity((size - self.offset) as usize);
-        let Ok(n) = f.take(size - self.offset).read_to_end(&mut buf) else { return vec![] };
-        self.offset += n as u64;
-        self.rest.push_str(&String::from_utf8_lossy(&buf));
-        let rest = std::mem::take(&mut self.rest);
-        let mut parts = rest.split('\n').map(|l| l.trim_end_matches('\r')).collect::<Vec<_>>();
-        let tail = parts.pop().unwrap_or_default();
-        let (lines, open) = join_notices(&parts);
-        // A notice still waiting for its last line is read again with the next poll.
-        let kept = lines.into_iter().filter(|l| relevant(l)).map(Cow::into_owned).collect();
-        self.rest = parts[open..].iter().map(|l| format!("{l}\n")).collect::<String>() + tail;
+        // A piece at a time, so a log of a hundred megabytes never sits in memory whole.
+        let mut kept = vec![];
+        let mut from = f.take(size - self.offset);
+        while let Ok(n @ 1..) = from.by_ref().take(PIECE).read_to_end(&mut self.rest) {
+            self.offset += n as u64;
+            let done = take_lines(&self.rest, &mut kept);
+            self.rest.drain(..done);
+        }
         kept
     }
+}
+
+/// How much of a log is read at once.
+const PIECE: u64 = 1 << 20;
+
+/// Adds the lines the panel reads among the complete ones in `bytes` to `kept`. Returns how many
+/// bytes are done with; the rest (an unfinished line or notice) is read again with what follows.
+fn take_lines(bytes: &[u8], kept: &mut Vec<String>) -> usize {
+    let Some(end) = bytes.iter().rposition(|b| *b == b'\n') else { return 0 };
+    let text = String::from_utf8_lossy(&bytes[..end]);
+    let parts: Vec<&str> = text.split('\n').map(|l| l.trim_end_matches('\r')).collect();
+    let (lines, open) = join_notices(&parts);
+    kept.extend(lines.into_iter().filter(|l| relevant(l)).map(Cow::into_owned));
+    // Where the first open line starts, counted in the bytes themselves.
+    bytes[..=end].split_inclusive(|b| *b == b'\n').take(open).map(<[u8]>::len).sum()
 }
 
 const NOTICE: &str = "Added notification \"";
 /// A HUD notice can run over several lines: "Added notification \"Party", then
 /// "<time> Name connected.: \" [3] to queue ...". Joins each into one line, the
-/// continuations' text without their timestamps. Returns the lines and the index of
-/// a notice not finished yet (parts.len() when none). Lines left as they are are borrowed.
+/// continuations' text without their timestamps, and drops lines with nothing to read. Returns
+/// the lines and the index of a notice not finished yet (parts.len() when none). Lines left as
+/// they are are borrowed.
 fn join_notices<'a>(parts: &[&'a str]) -> (Vec<Cow<'a, str>>, usize) {
     let closed = |l: &str| l.contains("\" [");
     let mut out = vec![];
     let mut i = 0;
     while i < parts.len() {
         let l = parts[i];
+        // Nearly every line: nothing the panel reads, and no notice starts here.
+        if !worth_a_look(l) {
+            i += 1;
+            continue;
+        }
         if !l.find(NOTICE).is_some_and(|at| !closed(&l[at..])) {
             out.push(Cow::Borrowed(l));
             i += 1;
@@ -251,6 +270,12 @@ pub fn relevant(line: &str) -> bool {
     FIND.get_or_init(|| aho_corasick::AhoCorasick::new(MARKERS).expect("markers build")).is_match(line)
 }
 
+/// Whether a line is relevant or has a notice in it, which may go on over the next lines.
+fn worth_a_look(line: &str) -> bool {
+    static FIND: OnceLock<aho_corasick::AhoCorasick> = OnceLock::new();
+    FIND.get_or_init(|| aho_corasick::AhoCorasick::new(MARKERS.iter().chain([&NOTICE])).expect("markers build")).is_match(line)
+}
+
 /// The game's earlier logs (…\LIVE\logbackups\*.log), newest first: at most `max`, none older
 /// than `days`.
 pub fn backups(channel: &Path, max: usize, days: u64) -> Vec<PathBuf> {
@@ -269,13 +294,11 @@ pub fn backups(channel: &Path, max: usize, days: u64) -> Vec<PathBuf> {
 /// The lines of a whole log the console reads (see `relevant`), notices over several lines
 /// joined as the live log reads them.
 pub fn relevant_lines(path: &Path) -> Vec<String> {
-    let Ok(bytes) = fs::read(path) else { return vec![] };
-    let text = String::from_utf8_lossy(&bytes);
-    let parts: Vec<&str> = text.lines().collect();
-    let (mut lines, open) = join_notices(&parts);
-    // A notice the log never finished: its lines as they are.
-    lines.extend(parts[open..].iter().map(|l| Cow::Borrowed(*l)));
-    lines.into_iter().filter(|l| relevant(l)).map(Cow::into_owned).collect()
+    let mut log = Tail::new(path.to_path_buf());
+    let mut lines = log.poll();
+    // The last line without its line break, or a notice the log never finished: as they are.
+    lines.extend(String::from_utf8_lossy(&log.rest).lines().filter(|l| relevant(l)).map(str::to_string));
+    lines
 }
 
 #[cfg(test)]
@@ -322,6 +345,13 @@ mod tests {
         fs::write(&p, "<Join PU>\n").unwrap();
         assert_eq!(t.poll(), vec!["<Join PU>"]);
         assert!(t.restarted, "a shorter log is a new one");
+        // Longer than one piece, with a name in two-byte letters across the pieces' edge.
+        let line = format!("{}\nEntering Armistice Zone é\n", "é".repeat(PIECE as usize / 2 - 9));
+        fs::write(&p, line.repeat(3)).unwrap();
+        let mut t = Tail::new(p.clone());
+        assert_eq!(t.poll(), vec!["Entering Armistice Zone é"; 3]);
+        assert!(t.rest.is_empty() && t.poll().is_empty());
+        assert_eq!(relevant_lines(&p).len(), 3);
         fs::remove_dir_all(dir).ok();
     }
 

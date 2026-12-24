@@ -1965,6 +1965,23 @@ export default {
     },
   },
   hist: {
+    /** The last minute before a loss, from the flight recorder. */
+    last: {
+      open: "Letzte Minute",
+      title: "{ship} · {how} · {at}",
+      onFoot: "Zu Fuß · am Boden · {at}",
+      how: { disabled: "lahmgelegt", destroyed: "zerstört", down: "am Boden" },
+      back: "Zurück zur Zeitleiste",
+      sh: "Schilde",
+      hu: "Rumpf",
+      v: "Tempo",
+      g: "G-Last",
+      he: "Gesundheit",
+      hr: "Puls",
+      mark: { missile: "Rakete", hit: "Treffer", nav: "NAV-Modus", scm: "SCM-Modus" },
+      face: { front: "Schild vorne", back: "Schild hinten", left: "Schild links", right: "Schild rechts" },
+      navNote: "Der Wechsel zu NAV senkt die Schilde absichtlich.",
+    },
     range: {
       week: "Letzte 7 Tage",
       month: "Letzte 30 Tage",
@@ -1976,6 +1993,12 @@ export default {
       destroyed: "Schiff zerstört",
     },
     col: {
+      took: "Abgehoben",
+      route: "Strecke",
+      time: "Dauer",
+      top: "Höchsttempo",
+      peakG: "G-Spitze",
+      touchdown: "Aufsetzen",
       when: "Wann",
       what: "Was",
       by: "Durch",
@@ -2004,6 +2027,8 @@ export default {
       whatWhere: "Was und wo",
     },
     foot: {
+      flights: "{when}: {flights} · verlorenes Schiff antippen für die letzte Minute",
+      softest: ", sanftestes Aufsetzen {n} m/s",
       combat: "{when}: {downed} am Boden, {ships} zerstört{kills} · das Spiel protokolliert seit 2026 keine Abschüsse mehr",
       kills: ", {kills}",
       contracts: "{when}: {taken} angenommen, {done} erfüllt · unter dem Namen, den das Spiel jedem gibt",
@@ -2013,6 +2038,8 @@ export default {
       contractsBy: "{when}: {taken} angenommen, {done} erfüllt · Art und Organisation aus der ersten Markierung des Auftrags",
     },
     empty: {
+      flights: "Kein Flug in dieser Zeit. Flüge werden ab jetzt aufgezeichnet, solange die Spielverbindung aktiv ist.",
+      flightsOff: "Kein Flug in dieser Zeit. Schalte die Telemetrie unter Einstellungen › Spielverbindung ein, um sie aufzuzeichnen.",
       combat: "Nichts hat Sie oder Ihr Schiff in diesem Zeitraum niedergestreckt.",
       contracts: "Keine Aufträge in diesem Zeitraum.",
       noLink: "Keine Käufe oder Verkäufe in diesem Zeitraum. Schalten Sie die Spielverbindung in den Optionen ein, um jede Guthabenänderung zu sehen.",
@@ -2021,6 +2048,7 @@ export default {
       sessions: "Keine Sitzungen in diesem Zeitraum. Das Spiel behält das Protokoll jeder beendeten Sitzung, und Edge Cockpit liest es.",
     },
     n: {
+      flights: { one: "{n} Flug", other: "{n} Flüge" },
       times: {
         one: "{n}-mal",
         other: "{n}-mal",
@@ -2048,6 +2076,7 @@ export default {
       contracts: "Aufträge",
       money: "Geld",
       ships: "Schiffe",
+      flights: "Flüge",
     },
     span: {
       week: "Woche",

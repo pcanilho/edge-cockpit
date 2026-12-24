@@ -1966,6 +1966,23 @@ export default {
     },
   },
   hist: {
+    /** The last minute before a loss, from the flight recorder. */
+    last: {
+      open: "Último minuto",
+      title: "{ship} · {how} · {at}",
+      onFoot: "A pé · caído · {at}",
+      how: { disabled: "desativada", destroyed: "destruída", down: "caído" },
+      back: "Voltar à cronologia",
+      sh: "Escudos",
+      hu: "Casco",
+      v: "Velocidade",
+      g: "Carga G",
+      he: "Saúde",
+      hr: "Pulsação",
+      mark: { missile: "Míssil", hit: "Impacto", nav: "Modo NAV", scm: "Modo SCM" },
+      face: { front: "Escudo da frente", back: "Escudo de trás", left: "Escudo esquerdo", right: "Escudo direito" },
+      navNote: "Passar a NAV baixa os escudos de propósito.",
+    },
     range: {
       week: "Últimos 7 dias",
       month: "Últimos 30 dias",
@@ -1977,6 +1994,12 @@ export default {
       destroyed: "Nave destruída",
     },
     col: {
+      took: "Descolagem",
+      route: "Rota",
+      time: "Tempo",
+      top: "Velocidade máxima",
+      peakG: "G máximo",
+      touchdown: "Contacto",
       when: "Quando",
       what: "O quê",
       by: "Por",
@@ -2005,6 +2028,8 @@ export default {
       whatWhere: "O quê e onde",
     },
     foot: {
+      flights: "{when}: {flights} · toque numa nave perdida para ver o último minuto",
+      softest: ", contacto mais suave {n} m/s",
       combat: "{when}: {downed} caído, {ships} destruídas{kills} · o jogo deixou de registar abates em 2026",
       kills: ", {kills}",
       contracts: "{when}: {taken} aceites, {done} concluídos · pelo nome que o jogo dá a cada um",
@@ -2014,6 +2039,8 @@ export default {
       contractsBy: "{when}: {taken} aceites, {done} concluídos · tipo e organização do primeiro marcador do contrato",
     },
     empty: {
+      flights: "Nenhum voo neste período. Os voos são registados com a ligação ao jogo ativa, a partir de agora.",
+      flightsOff: "Nenhum voo neste período. Ligue a telemetria em Definições › Ligação ao jogo para os registar.",
       combat: "Nada o derrubou a si nem à sua nave neste período.",
       contracts: "Nenhum contrato neste período.",
       noLink: "Nenhuma compra ou venda neste período. Ative a ligação ao jogo nas Definições para ver cada mudança no saldo.",
@@ -2022,6 +2049,7 @@ export default {
       sessions: "Nenhuma sessão neste período. O jogo guarda o registo de cada sessão terminada, e o Edge Cockpit lê-o.",
     },
     n: {
+      flights: { one: "{n} voo", other: "{n} voos" },
       times: {
         one: "{n} vez",
         other: "{n} vezes",
@@ -2049,6 +2077,7 @@ export default {
       contracts: "Contratos",
       money: "Dinheiro",
       ships: "Naves",
+      flights: "Voos",
     },
     span: {
       week: "Semana",

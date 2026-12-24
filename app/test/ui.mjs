@@ -400,6 +400,14 @@ for (const id of ['mining', 'cargo', 'salvage']) {
   }
   if (!(await txt('#wd-cm')).includes(T('wd.cm.cheapestToBuy'))) problems.push('world: Find > Gold shows no places');
   if (shots) await page.screenshot({ path: join(shots, 'world-find-gold.png') });
+  // A log line that changes nothing here leaves the page's plates as they are.
+  const kept = await page.evaluate(() => {
+    const parts = () => ['wd-xh', 'wd-tm', 'wd-sv', 'wd-cmhead', 'wd-cm'].map(id => document.getElementById(id).firstElementChild);
+    const was = parts();
+    window.xfd.feed(['<2026-11-17T18:05:00.000Z> [Notice] <CreateMissionObjectiveMarker> nothing for this page']);
+    return parts().every((e, i) => e && e === was[i]);
+  });
+  if (!kept) problems.push('world: a log line that changes nothing redrew the page');
   await page.click('#wd-xh .wsync');
   await checkLabels('world sync dialog');
   await page.click('.wdlg [data-s=o3]');
@@ -1702,6 +1710,47 @@ for (const has of [true, false]) {
     await pg.click('.opt[data-opt=mute]'); await fly(64, 44, { misl: 1 }); await fly(64, 44, { misl: 5 });
     if ((await said()).length) problems.push('callouts: spoke with Mute all on');
   }
+  await ctx.close();
+}
+
+// The flight recorder: a flight lost by what Game.log says shows in History, a tap opens its last minute
+// (drawn, nothing cut off, back to the timeline), and it is saved. Without telemetry the tab says why it is empty.
+{
+  const L = linkUpdate('landed');
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push('flights: ' + e.message));
+  await pg.route(/fleetyards|fltyrd/, r => r.abort());
+  await pg.goto(base + '?demo=ship');
+  await pg.waitForSelector('body[data-ready]');
+  await pg.evaluate(() => window.xfd.show('log'));
+  await pg.waitForSelector('#lg-hbar [data-ht="flights"]');
+  await pg.click('#lg-hbar [data-ht="flights"]');
+  if (!(await pg.textContent('#lg-past')).includes(T('hist.empty.flightsOff'))) problems.push('flights: does not say that telemetry is off');
+  await pg.evaluate(async L => {
+    window.xfd.feed(["CVehicleMovementBase::SetDriver: Local client node [1] granted control token for 'AEGS_Gladius_123' [123]"]);
+    const at = (landed, k) => { const u = structuredClone(L), v = u.live.vehicle; v.class_name = 'AEGS_Gladius'; v.power.engines = true; v.flight.state.is_landed = landed; v.health = 1 - k / 40; v.shields.faces = [Math.max(0, 1 - k / 12), 1]; v.annunciators.misl = k > 5 ? 5 : 1; v.annunciators.hit = k > 9 ? 5 : 1; Object.assign(v.flight.instruments, { speed: 200 + k }); window.xfd.telemetry(u); };
+    at(true, 0);
+    for (let k = 0; k < 14; k++) { at(false, k); await new Promise(r => setTimeout(r, 230)); }
+    window.xfd.feed(["<Vehicle Destruction> CVehicle::OnAdvanceDestroyLevel: Vehicle 'AEGS_Gladius_123' [123] in zone 'space' driven by 'pilot' [2001] advanced from destroy level 0 to 2 caused by 'PU_Pilot_Enemy_78' [78] with 'Combat'"]);
+    // Follow game went elsewhere for the takeoff.
+    window.xfd.show('log');
+  }, L);
+  const row = await pg.evaluate(() => document.querySelector('#lg-past tr[data-last]')?.textContent || document.getElementById('lg-past').textContent);
+  if (!row.includes('Gladius') || !row.includes(T('hist.col.destroyed')) || !row.includes('212 m/s')) problems.push(`flights: the lost flight shows as "${row}"`);
+  // Every weekday fits the first column.
+  const cut = await pg.evaluate(lang => { const td = document.querySelector('#lg-past tr:nth-child(2) td'), was = td.textContent, out = []; for (let i = 0; i < 7; i++) { td.textContent = `${new Date(2026, 0, 5 + i).toLocaleDateString(lang, { weekday: 'long' })} 20:08`; if (td.scrollWidth > td.clientWidth) out.push(td.textContent); } td.textContent = was; return out; }, LANG === 'en' ? 'en-US' : LANG);
+  for (const d of cut) problems.push(`flights: "${d}" is clipped`);
+  await pg.click('#lg-past tr[data-last] td:last-child');
+  const last = await pg.evaluate(() => { const box = document.getElementById('lg-last'), svg = box.querySelector('svg'), r = svg?.getBoundingClientRect(), p = box.closest('.screen').getBoundingClientRect();
+    return { shown: !box.hidden, list: document.getElementById('lg-list').hidden, text: svg?.textContent || '', fits: !!r && r.bottom <= p.bottom && [...svg.querySelectorAll('text')].every(t => { const b = t.getBoundingClientRect(); return b.left >= p.left && b.right <= p.right; }) }; });
+  if (!last.shown || !last.list || !last.fits || !last.text.includes(T('hist.last.mark.missile')) || !last.text.includes(T('hist.last.mark.hit')) || !last.text.includes(T('hist.last.face.front'))) problems.push(`flights: last minute ${JSON.stringify(last)}`);
+  await checkLabels('last minute', false, pg);
+  await pg.click('#lg-last .back');
+  if (await pg.evaluate(() => !document.getElementById('lg-last').hidden || document.getElementById('lg-list').hidden)) problems.push('flights: Back to timeline did not go back');
+  await pg.waitForTimeout(3200);
+  const saved = await pg.evaluate(() => { const h = JSON.parse(window.xfdTestHistory || '{}'); return [h.flights?.length, h.last?.length]; });
+  if (saved.join() !== '1,1') problems.push(`flights: saved ${saved}`);
   await ctx.close();
 }
 

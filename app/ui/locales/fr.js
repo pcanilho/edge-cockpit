@@ -1966,6 +1966,23 @@ export default {
     },
   },
   hist: {
+    /** The last minute before a loss, from the flight recorder. */
+    last: {
+      open: "Dernière minute",
+      title: "{ship} · {how} · {at}",
+      onFoot: "À pied · à terre · {at}",
+      how: { disabled: "neutralisé", destroyed: "détruit", down: "à terre" },
+      back: "Retour à la chronologie",
+      sh: "Boucliers",
+      hu: "Coque",
+      v: "Vitesse",
+      g: "Charge G",
+      he: "Santé",
+      hr: "Pouls",
+      mark: { missile: "Missile", hit: "Impact", nav: "Mode NAV", scm: "Mode SCM" },
+      face: { front: "Bouclier avant", back: "Bouclier arrière", left: "Bouclier gauche", right: "Bouclier droit" },
+      navNote: "Passer en NAV abaisse les boucliers volontairement.",
+    },
     range: {
       week: "7 derniers jours",
       month: "30 derniers jours",
@@ -1977,6 +1994,12 @@ export default {
       destroyed: "Vaisseau détruit",
     },
     col: {
+      took: "Décollage",
+      route: "Trajet",
+      time: "Durée",
+      top: "Vitesse maximale",
+      peakG: "G maximal",
+      touchdown: "Contact",
       when: "Quand",
       what: "Quoi",
       by: "Par",
@@ -2005,6 +2028,8 @@ export default {
       whatWhere: "Quoi et où",
     },
     foot: {
+      flights: "{when} : {flights} · touchez un vaisseau perdu pour voir sa dernière minute",
+      softest: ", contact le plus doux {n} m/s",
       combat: "{when} : {downed} à terre, {ships} détruits{kills} · le jeu ne journalise plus les éliminations depuis 2026",
       kills: ", {kills}",
       contracts: "{when} : {taken} acceptés, {done} réussis · sous le nom que le jeu donne à chacun",
@@ -2014,6 +2039,8 @@ export default {
       contractsBy: "{when} : {taken} acceptés, {done} réussis · type et organisation du premier repère du contrat",
     },
     empty: {
+      flights: "Aucun vol sur cette période. Les vols sont enregistrés quand le lien avec le jeu est actif, à partir de maintenant.",
+      flightsOff: "Aucun vol sur cette période. Activez la télémétrie dans Réglages › Lien avec le jeu pour les enregistrer.",
       combat: "Rien ne vous a mis à terre, vous ou votre vaisseau, sur cette période.",
       contracts: "Aucun contrat sur cette période.",
       noLink: "Aucun achat ni vente sur cette période. Activez le lien avec le jeu dans Réglages pour voir chaque changement de solde.",
@@ -2022,6 +2049,7 @@ export default {
       sessions: "Aucune session sur cette période. Le jeu garde le journal de chaque session terminée, et Edge Cockpit le lit.",
     },
     n: {
+      flights: { one: "{n} vol", other: "{n} vols" },
       times: {
         one: "{n} fois",
         other: "{n} fois",
@@ -2049,6 +2077,7 @@ export default {
       contracts: "Contrats",
       money: "Argent",
       ships: "Vaisseaux",
+      flights: "Vols",
     },
     span: {
       week: "Semaine",

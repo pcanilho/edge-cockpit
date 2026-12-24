@@ -12,6 +12,15 @@ export const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;',
 export const icon = (n, s = 24) => `<svg class="i" viewBox="0 0 24 24" style="width:${s}px;height:${s}px">${GLYPHS[n] || ''}</svg>`;
 const box = (x, y, w, h) => `left:${x}px;top:${y}px;width:${w}px;height:${h}px`;
 export function h(html) { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; }
+const filled = new WeakMap();
+/** Sets an element's markup, unless that is what it was filled with last: the same again would only
+    redraw it. For elements nothing else writes into. Returns whether it changed. */
+export function fill(el, html) {
+  if (filled.get(el) === html) return false;
+  filled.set(el, html);
+  el.innerHTML = html;
+  return true;
+}
 const rad = a => a * Math.PI / 180;
 export const polar = (cx, cy, r, a) => [cx + r * Math.sin(rad(a)), cy - r * Math.cos(rad(a))];
 export function arc(cx, cy, r0, r1, a0, a1) {

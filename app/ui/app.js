@@ -23,6 +23,8 @@ import * as tele from './lib/telemetry.js';
 import { Keys } from './lib/renamed.js';
 import * as tp from './telepages.js';
 import * as voice from './voice.js';
+import * as flights from './lib/flights.js';
+import { lastMinuteChart } from './lastminute.js';
 import { GROUPS as CALLOUTS } from './lib/callouts.js';
 import * as approach from './lib/approach.js';
 import * as steady from './lib/steady.js';
@@ -186,13 +188,18 @@ function bindOf(k) {
   }
   return k.defaultKey || consoleBinds[k.action] || null;
 }
+let drawnBinds; // the actionmaps.xml the pages were built with
 async function reloadBinds() {
   const text = await bridge.readBinds().catch(() => null);
   mine = text ? parseActionmaps(text) : { kb: {}, stick: {}, mouse: {} };
   const n = Object.keys(mine.kb).length;
   $('binds-note').textContent = text ? trn('binds.fromFile', n) : tr('binds.noFile');
-  cache.clear();
-  render();
+  // The same binds again (the game started, or saved them unchanged): the pages stand.
+  if (text !== drawnBinds) {
+    drawnBinds = text;
+    cache.clear();
+    render();
+  }
   paintBindHealth();
   paintSetup();
   paintBackups();
@@ -735,6 +742,7 @@ function paintGauges() {
   if (on) {
     tp.observe(link.live);
     voice.hear(tp.calls(link.live));
+    recordFlight();
     // Into a gunner's seat: the Turret page; out of it: back to the ship.
     const st = link.live?.actor?.state, seat = st ? `${st.crew_role}:${st.seat_name || ''}` : '';
     if (seat !== seatSeen) {
@@ -2186,6 +2194,7 @@ async function loadHistory() {
     // Balance changes that came while the history was not loaded yet.
     hist = pendingMoney.length ? { ...saved, money: [...saved.money, ...pendingMoney] } : saved;
     if (pendingMoney.length) { pendingMoney = []; saveHistory(); }
+    if (pendingFlights.length) { for (const [f, l] of pendingFlights) hist = history.addFlight(hist, f, l); pendingFlights = []; saveHistory(); }
     histVer++;
     paintLog();
     // Backups not read yet, newest first, a few at a time so the console stays responsive.
@@ -2223,7 +2232,7 @@ function flushHistory() {
   bridge.historySave(JSON.stringify(hist)).catch(() => {});
 }
 // Balance changes while the game link is live: the first balance of each link is where counting starts.
-let lastBalance = null, pendingMoney = [];
+let lastBalance = null, pendingMoney = [], pendingFlights = [];
 function noteBalance() {
   const b = balance();
   if (b == null) { if (lastBalance != null) { lastBalance = null; if (current === 'log') paintLog(); } return; }
@@ -2235,6 +2244,43 @@ function noteBalance() {
   } else if (lastBalance != null) pendingMoney = history.addBalance({ money: pendingMoney }, lastBalance, b, at, where).money;
   lastBalance = b;
   if (current === 'log') paintLog();
+}
+
+// The flight recorder (lib/flights.js): fed by the game link, told of a loss by Game.log, kept in the history.
+let recorder = flights.fresh();
+function recordFlight() {
+  const place = tele.whereabouts(link.live)?.name || (game.location ? placeName(game.location) : null);
+  keepFlight(flights.feed(recorder, tp.recorded(link.live, place), performance.now(), new Date().toISOString()));
+}
+function keepFlight(flight, last = null) {
+  if (!flight && !last) return;
+  // The history may still be loading: a flight waits for it, as balance changes do.
+  if (!hist) { pendingFlights.push([flight, last]); return; }
+  hist = history.addFlight(hist, flight, last);
+  histVer++; saveHistory();
+  if (current === 'log') paintLog();
+}
+function noteLoss(how) {
+  if (onPhone || link.link !== 'live') return;
+  const r = flights.lost(recorder, how, performance.now(), new Date().toISOString());
+  if (r.same && hist) { const next = history.worse(hist, how); if (next !== hist) { hist = next; histVer++; saveHistory(); } }
+  keepFlight(r.flight, r.last);
+}
+// The last minute shown in place of the timeline: when it was, or null.
+let lastShown = null;
+function showLast(at) { lastShown = at; logTab = 'timeline'; tick('page'); paintLog(); if (at && onPhone) { phone.reveal($('lg-last')); paintLast(); } }
+function paintLast() {
+  const l = lastShown && hist && history.lastMinute(hist, lastShown), box = $('lg-last');
+  if (!l) lastShown = null;
+  box.hidden = !l;
+  document.querySelectorAll('#lg-past tr[data-last]').forEach(r => r.classList.toggle('cur', r.dataset.last === lastShown));
+  const narrow = box.clientWidth < 600, key = l && `${l.at} ${l.how} ${narrow}`;
+  if (!l || box.dataset.key === key) return !!l;
+  box.dataset.key = key;
+  const at = dayTime(l.at), title = l.ship ? tr('hist.last.title', { ship: shipLabel(l.ship), how: tr(`hist.last.how.${l.how}`), at }) : tr('hist.last.onFoot', { at });
+  box.innerHTML = `<button class="back">${tr('hist.last.back')}</button><b>${controls.esc(title)}</b>${lastMinuteChart(l, narrow)}${l.marks.some(m => m.k === 'nav') ? `<p>${tr('hist.last.navNote')}</p>` : ''}`;
+  controls.pressable(box.querySelector('.back'), { up: () => showLast(null), cancel: () => {} });
+  return true;
 }
 
 const span = played;
@@ -2295,6 +2341,16 @@ function historyTable(v, now) {
         foot: tr('hist.foot.ships', { when }),
         empty: tr('hist.empty.ships') };
     }
+    case 'flights': {
+      const fl = history.flights(hist, v.range, now), sinks = fl.filter(f => f.sink != null).map(f => f.sink), ms = n => (n ? `${aUEC(n)} m/s` : '–');
+      const route = f => (f.from && f.to && f.from !== f.to ? `${f.from} → ${f.to}` : f.to || f.from || '–');
+      const end = f => (f.end === 'disabled' || f.end === 'destroyed' ? H[f.end] : f.sink == null ? '–' : `${f.sink.toFixed(1)} m/s`);
+      return { cls: 'flights', head: [[H.took, '', '17%'], [H.ship, 'wrap', '18%'], [H.route, 'wrap', ''], [H.time, 'r', '9%'], [H.top, 'r', '14%'], [H.peakG, 'r', '9%'], [H.touchdown, 'r', '11%']],
+        rows: fl.map(f => Object.assign([dayTime(f.at), shipLabel(f.ship), route(f), span(Math.max(1, Math.round(f.s / 60))), ms(f.top), f.g ? `${f.g.toFixed(1)} G` : '–', end(f)].map(esc),
+          { cls: f.end === 'disabled' || f.end === 'destroyed' ? 'lost' : '', last: f.last && history.lastMinute(hist, f.last) ? f.last : null })),
+        foot: tr('hist.foot.flights', { when, flights: trn('hist.n.flights', fl.length) + (sinks.length ? tr('hist.foot.softest', { n: Math.min(...sinks).toFixed(1) }) : '') }),
+        empty: tr(onPhone || teleOn() ? 'hist.empty.flights' : 'hist.empty.flightsOff') };
+    }
     default: {
       // Injuries, as the game stopped logging kills in 2026, unless a session shown logs one.
       const kills = list.some(t => t.kills);
@@ -2310,25 +2366,28 @@ let histKey = '';
 function paintPast() {
   if (!$('lg-past')) return;
   if (!hist) { loadHistory(); return; }
-  const v = histView, now = Date.now();
-  const key = `${histVer}|${v.tab}|${v.range}|${v.group}|${v.page}|${session.start}|${session.end}|${balance() == null}`;
+  const v = histView, now = Date.now(), esc = controls.esc;
+  const key = `${histVer}|${v.tab}|${v.range}|${v.group}|${v.page}|${session.start}|${session.end}|${balance() == null}|${teleOn()}`;
   if (key === histKey && $('lg-hbar').childElementCount) return;
   histKey = key;
   const t = historyTable(v, now);
   const pages = Math.max(1, Math.ceil(t.rows.length / HIST_ROWS));
   v.page = Math.min(v.page, pages - 1);
-  $('lg-hbar').innerHTML = histSeg(['sessions', 'combat', 'contracts', 'money', 'ships'].map(k => [k, tr(`hist.tab.${k}`)]), v.tab, 'ht')
+  $('lg-hbar').innerHTML = histSeg(['sessions', 'combat', 'contracts', 'money', 'ships', 'flights'].map(k => [k, tr(`hist.tab.${k}`)]), v.tab, 'ht')
     + (v.tab === 'contracts' ? histSeg(['title', 'kind', 'org'].map(k => [k, tr(`hist.by.${k}`)]), v.group, 'hg') : '')
     + '<span class="sp"></span>' + histSeg(['week', 'month', 'year'].map(k => [k, tr(`hist.span.${k}`)]), v.range, 'hr');
   const rows = t.rows.slice(v.page * HIST_ROWS, (v.page + 1) * HIST_ROWS);
+  $('lg-past').className = t.cls || '';
   $('lg-past').innerHTML = `<tr>${t.head.map(([h, c, w]) => `<th class="${c}"${w ? ` style="width:${w}"` : ''}>${h}</th>`).join('')}</tr>`
-    + (rows.length ? rows.map(r => `<tr>${r.map((x, i) => `<td class="${t.head[i][1]}${typeof x === 'string' && /^[+−]/.test(x) ? (x[0] === '+' ? ' plus' : ' minus') : ''}">${x}</td>`).join('')}</tr>`).join('')
+    + (rows.length ? rows.map(r => `<tr${r.cls ? ` class="${r.cls}${r.last && r.last === lastShown ? ' cur' : ''}"` : ''}${r.last ? ` data-last="${esc(r.last)}"` : ''}>${r.map((x, i) => `<td class="${t.head[i][1]}${typeof x === 'string' && /^[+−]/.test(x) ? (x[0] === '+' ? ' plus' : ' minus') : ''}">${x}</td>`).join('')}</tr>`).join('')
       : `<tr><td class="empty" colspan="${t.head.length}">${histLoading && v.tab !== 'money' ? tr('hist.reading') : t.empty}</td></tr>`);
   $('lg-past-note').innerHTML = `<span>${t.foot}</span>${pages > 1 ? `<span class="pager hpg"><button class="pg" data-hp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-hp="1" aria-label="${tr('wd.next')}">›</button></span>` : ''}`;
   if (onPhone) phone.repainted([$('lg-past').closest('.past')]);
 }
 document.addEventListener('pointerup', historyTap);
 function historyTap(e) {
+  const row = e.target.closest('.past tr[data-last]');
+  if (row) { showLast(lastShown === row.dataset.last ? null : row.dataset.last); return; }
   const b = e.target.closest('button');
   if (!b || !b.closest('.past')) return;
   const d = b.dataset;
@@ -2355,12 +2414,12 @@ document.addEventListener('pointerup', e => {
 function paintFinds() {
   const esc = controls.esc, range = peopleView.range;
   const all = tallyFinds(sig.finds(), range, Date.now());
-  $('lg-prange').innerHTML = ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join('');
-  $('lg-people-note').innerHTML = `<span>${tr('finds.note')}</span>`;
+  controls.fill($('lg-prange'), ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join(''));
+  controls.fill($('lg-people-note'), `<span>${tr('finds.note')}</span>`);
   const day = t => { const d = new Date(t); return `${d.toLocaleDateString(DATES, { day: 'numeric', month: 'short' })} ${hhmm(t)}`; };
   const rows = all.slice(0, PEOPLE_ROWS).map(f => `<tr><td><b>${esc(f.name)}</b><small>${tr(`sig.kind.${f.kind}`)}</small></td><td>${f.place ? esc(f.place) : `<i>${tr('finds.noPlace')}</i>`}</td><td class="n">${f.scans}</td><td class="n">${f.rocks}</td><td>${day(f.last)}</td></tr>`).join('');
-  $('lg-finds').innerHTML = `<tr><th>${tr('finds.col.rock')}</th><th>${tr('finds.col.where')}</th><th class="n">${tr('finds.col.scans')}</th><th class="n">${tr('finds.col.rocks')}</th><th>${tr('finds.col.last')}</th></tr>`
-    + (rows || `<tr><td class="empty" colspan="5">${tr('finds.empty')}</td></tr>`);
+  controls.fill($('lg-finds'), `<tr><th>${tr('finds.col.rock')}</th><th>${tr('finds.col.where')}</th><th class="n">${tr('finds.col.scans')}</th><th class="n">${tr('finds.col.rocks')}</th><th>${tr('finds.col.last')}</th></tr>`
+    + (rows || `<tr><td class="empty" colspan="5">${tr('finds.empty')}</td></tr>`));
 }
 /** The People tab: who the log named, how you met, when, in how many sessions, and your mark. */
 function paintPeople() {
@@ -2368,21 +2427,21 @@ function paintPeople() {
   const v = peopleView, all = peopleList(merge(hist ? history.people(hist, v.range, Date.now()) : {}, people));
   const pages = Math.max(1, Math.ceil(all.length / PEOPLE_ROWS));
   v.page = Math.min(v.page, pages - 1);
-  $('lg-prange').innerHTML = ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === v.range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join('');
+  controls.fill($('lg-prange'), ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === v.range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join(''));
   const day = iso => {
     if (!iso) return '';
     const d = new Date(iso), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
     return tr('people.when', { day: days === 0 ? tr('people.today') : days === 1 ? tr('people.yesterday') : d.toLocaleDateString(DATES, { day: 'numeric', month: 'short' }), time: hhmm(iso) });
   };
-  $('lg-people-note').innerHTML = (all.length ? `<span>${trn(`people.note.${v.range}`, all.length)}</span>` : '')
-    + (pages > 1 ? `<span class="pager hpg"><button class="pg" data-pp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-pp="1" aria-label="${tr('wd.next')}">›</button></span>` : '');
+  controls.fill($('lg-people-note'), (all.length ? `<span>${trn(`people.note.${v.range}`, all.length)}</span>` : '')
+    + (pages > 1 ? `<span class="pager hpg"><button class="pg" data-pp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-pp="1" aria-label="${tr('wd.next')}">›</button></span>` : ''));
   const rows = all.slice(v.page * PEOPLE_ROWS, (v.page + 1) * PEOPLE_ROWS).map(p => {
     const m = mk[p.name] || null;
     return `<tr><td>${esc(p.name)}</td><td>${esc(howText(p))}<small>${esc(lastText(p.last, shipLabel))}</small></td><td>${esc(day(p.last?.ts))}<small class="pp-n">${esc(trn('people.sessions', p.sessions.length || 1))}</small></td><td>${p.sessions.length || 1}</td>`
       + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? tr('people.mark.hostile') : m === 'friendly' ? tr('people.mark.friendly') : tr('people.mark.none')}</button></td></tr>`;
   }).join('');
-  $('lg-people').innerHTML = `<tr><th>${tr('people.col.player')}</th><th>${tr('people.col.how')}</th><th>${tr('people.col.last')}</th><th>${tr('people.col.sessions')}</th><th>${tr('people.col.mark')}</th></tr>`
-    + (rows || `<tr><td class="empty" colspan="5">${tr('people.empty')}</td></tr>`);
+  if (!controls.fill($('lg-people'), `<tr><th>${tr('people.col.player')}</th><th>${tr('people.col.how')}</th><th>${tr('people.col.last')}</th><th>${tr('people.col.sessions')}</th><th>${tr('people.col.mark')}</th></tr>`
+    + (rows || `<tr><td class="empty" colspan="5">${tr('people.empty')}</td></tr>`))) return;
   $('lg-people').querySelectorAll('.mk').forEach(b => controls.pressable(b, { up: () => {
     const all = marks(), m = nextMark(all[b.dataset.who] || null);
     if (m) all[b.dataset.who] = m; else delete all[b.dataset.who];
@@ -2397,21 +2456,25 @@ function paintLog() {
   const tabs = $('lg-tabs');
   if (!tabs.dataset.wired) {
     tabs.dataset.wired = '1';
-    tabs.querySelectorAll('button').forEach(b => controls.pressable(b, { up: () => { if (logTab !== b.dataset.lgtab) { logTab = b.dataset.lgtab; tick('page'); paintLog(); } }, cancel: () => {} }));
+    controls.pressable($('lg-down-min'), { up: () => showLast($('lg-down-min').dataset.at), cancel: () => {} });
+    tabs.querySelectorAll('button').forEach(b => controls.pressable(b, { up: () => { if (logTab !== b.dataset.lgtab || lastShown) { logTab = b.dataset.lgtab; lastShown = null; tick('page'); paintLog(); } }, cancel: () => {} }));
   }
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.lgtab === logTab));
   const onPeople = logTab === 'people', onFinds = logTab === 'finds', side = onPeople || onFinds;
-  $('lg-list').hidden = side; $('lg-people').hidden = !onPeople; $('lg-finds').hidden = !onFinds; $('lg-people-note').hidden = !side; $('lg-prange').hidden = !side;
+  $('lg-list').hidden = paintLast() || side; $('lg-people').hidden = !onPeople; $('lg-finds').hidden = !onFinds; $('lg-people-note').hidden = !side; $('lg-prange').hidden = !side;
   if (onPeople) paintPeople();
   if (onFinds) paintFinds();
   const esc = controls.esc, set = (id, t = '', p = '', q = '', b = '') => {
-    $(id + '-t').textContent = t; $(id + '-b').textContent = b; $(id + '-p').innerHTML = p; $(id + '-q').innerHTML = q;
+    controls.fill($(id + '-t'), esc(t)); controls.fill($(id + '-b'), esc(b)); controls.fill($(id + '-p'), p); controls.fill($(id + '-q'), q);
     $(id + '-b').closest('.card').classList.toggle('none', !b);
   };
   const d = game.downedBy;
   const by = d && culprit(d.by, game.me);
   set('lg-down', hhmm(lastRow('down')?.ts), d ? [d.weapon && esc(weaponName(d.weapon)), d.damage && tr('log.hit', { damage: esc(d.damage.toLowerCase()) })].filter(Boolean).join(' · ') : tr('log.nothing'),
     d?.hospital ? tr('log.respawnAt', { place: `<em>${esc(placeName(d.hospital) || d.hospital)}</em>` }) : '', d ? (by ? tr('log.by', { who: by }) : tr('log.downedBy')) : '');
+  // The recorder's last minute, when it kept one for that.
+  const downAt = Date.parse(lastRow('down')?.ts || ''), min = hist?.last.findLast(l => Math.abs(Date.parse(l.at) - downAt) < 60_000);
+  $('lg-down-min').hidden = !min; $('lg-down-min').dataset.at = min?.at || '';
   const s = shardName(game.shard), at = game.location ? placeName(game.location) : null;
   set('lg-where', '', s ? tr('log.shard', { region: `<em>${esc(s.region || '?')}</em>`, n: `<em>${esc(s.n)}</em>` }) : tr('log.noShard'),
     game.jump ? tr(lastRow('jump') ? 'log.lastJumpAt' : 'log.lastJump', { route: `<em>${esc(game.jump.from || '?')} → ${esc(game.jump.to)}</em>`, at: lastRow('jump') && hhmm(lastRow('jump').ts) }) : '',
@@ -2423,22 +2486,22 @@ function paintLog() {
     ej ? tr('log.thrownClear', { ship: `<em>${esc(shipLabel(ej.replace(/_\d+$/, '')))}</em>` }) : '', st ? shipLabel(st.ship) : last ? shipLabel(last.ship) : '');
   // This session's totals, as the recap counts them.
   const mins = minutes(session);
-  $('lg-time').textContent = played(mins);
+  controls.fill($('lg-time'), played(mins));
   // The game stopped logging kills in 2026, so injuries show unless a session does log one.
-  $('lg-kills').textContent = session.kills || session.injuries;
+  controls.fill($('lg-kills'), String(session.kills || session.injuries));
   $('lg-kills').nextElementSibling.textContent = session.kills ? tr('recap.kills') : trn('recap.injuries', session.injuries);
-  $('lg-deaths').textContent = session.deaths;
-  $('lg-missions').textContent = session.missions;
-  $('lg-ships-n').textContent = session.ships.length;
+  controls.fill($('lg-deaths'), String(session.deaths));
+  controls.fill($('lg-missions'), String(session.missions));
+  controls.fill($('lg-ships-n'), String(session.ships.length));
   // Your balance, while the game link is live and sends it.
   const bal = balance();
-  $('lg-bal').textContent = bal == null ? '' : aUEC(bal);
+  controls.fill($('lg-bal'), bal == null ? '' : aUEC(bal));
   $('lg-bal').parentElement.hidden = bal == null;
   $('lg-bal').closest('.stats').classList.toggle('six', bal != null);
-  $('lg-list').innerHTML = logRows.length
+  controls.fill($('lg-list'), logRows.length
     // Newest first, as many rows as the list holds whole.
     ? logRows.slice(0, 9).map(e => `<li><time>${hhmm(e.ts)}</time><i class="${e.tone}"></i><span>${esc(e.text)}</span></li>`).join('')
-    : `<li class="empty"><span>${tr('log.empty')}</span></li>`;
+    : `<li class="empty"><span>${tr('log.empty')}</span></li>`);
 }
 // ---------- the system you are in, as a line of its planets from the star out ----------
 // Drawn here, not fetched: planets in order, belts as dotted marks, where you are ringed.
@@ -2544,7 +2607,8 @@ function onLog({ lines, live, reset }) {
     session = tally(session, was, game, stamp(line));
     if (ev) for (const e of logFor(was, game)) logRows.unshift({ ...e, ts: stamp(line) });
     if (live && !was.menu && game.menu) showRecap();
-    if (live && ev) for (const a of alertsFor(was, game)) raise(a);
+    if (live && ev) for (const a of alertsFor(was, game)) { raise(a); if (a.kind === 'wreck') noteLoss(game.wrecked >= 2 ? 'destroyed' : 'disabled'); }
+    if (live && ev && game.down && !was.down) noteLoss('down');
     // After the alerts, so that a hostile's banner is the one left showing.
     if (ev) {
       // A session is named by its Join PU time, as peopleOf() names those in the backups.
@@ -2569,7 +2633,7 @@ function onLog({ lines, live, reset }) {
   world.onLog();
   chart.onLog();
 }
-bridge.onGameLog(onLog);
+const listening = bridge.onGameLog(onLog);
 
 /** The system chart's marker: the last place Game.log named in this system, how, when, and the route there. */
 function fixFor(fix, ev, was, now, line) {
@@ -2746,6 +2810,7 @@ function fit() {
     if (!whole) {
       if (stacked) { stacked = false; stage.classList.remove('stacked'); stage.style.width = stage.style.height = ''; stack(); }
       phone.layout();
+      if (lastShown && current === 'log') paintLast();
       return;
     }
     phone.clear();
@@ -2931,7 +2996,7 @@ if (!onPhone) { bridge.onTelemetry?.(applyTelemetry); bridge.telemetryNow().then
 // The PC holds the pages of yours: every Device gets them, and no stale edit from a closed one.
 if (!onPhone) bridge.share({ pages: Object.fromEntries(storedPages().filter(p => p?.id).map(p => [p.id, p])), preview: null, sp: opts.shipPages });
 if (onPhone) startPhone(); else startPhones();
-render();
+// Reads the binds, then builds the first page with them.
 await reloadBinds();
 poll(); setInterval(poll, 2000);
 paintStatus();
@@ -2961,4 +3026,6 @@ window.xfd = {
   /** Presses a key by label, as a touch would (UI tests). */
   press: l => fire(K.key(l)),
   show, current: () => current, raise, setup: showSetup, legend: showLegend, welcome: openWelcome, feed: (lines, live = true) => onLog({ lines, live }), recap: t => { session = { ...NEW_TALLY, ...t }; showRecap(); }, perf: perf.toggle, showSection, bindHealth, reloadBinds, bindsProfile, reportProblem, backupProfile, paintBackups, pages: () => layout.decks.find(d => d.id === 'main').pages.map(p => p.id), chart: chart.state, chartGoods: name => { chart.show(name); show('chart'); }, scan: sig.testReceive, phonePlate: plate => phone.configure({ plate }) };
+// A preview is ready once its demo has played, however fast the page was.
+if (!bridge.inApp) await listening;
 document.body.dataset.ready = '1';

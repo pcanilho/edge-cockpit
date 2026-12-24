@@ -488,6 +488,8 @@ body.is-dark #stage { visibility: hidden; }
 .banner.show.bad { animation: banner-blink .5s steps(2) 3; }
 @keyframes banner-blink { 50% { box-shadow: 0 0 0 2px var(--tone), 0 0 70px var(--tone), 0 12px 40px #000; } }
 @keyframes frame-flash { 0%, 50% { box-shadow: inset 0 0 0 6px var(--tone), inset 0 0 120px color-mix(in oklab, var(--tone) 40%, transparent); } }
+/* On a layer of its own while it flashes, so the console under it isn't drawn again each frame. */
+#stage:is(.flash-bad, .flash-warn, .flash-good)::before { will-change: transform; }
 #stage.flash-bad::before { --tone: var(--danger); animation: frame-flash .6s ease-out 3; }
 #stage.flash-warn::before { --tone: var(--hold); animation: frame-flash .8s ease-out 1; }
 #stage.flash-good::before { --tone: var(--ok); animation: frame-flash .8s ease-out 1; }
@@ -528,7 +530,10 @@ body.is-dark #stage { visibility: hidden; }
   font: 700 8px/1 var(--hud); letter-spacing: .08em; white-space: nowrap; color: var(--ok); background: #0c1a14; box-shadow: 0 0 0 1px #5fe0a066; pointer-events: none; }
 #stage.armistice .well.pair.weapon::after { bottom: auto; top: 30px; }
 #stage.standby #console { opacity: .45; }
-#stage.night { filter: brightness(.6); }
+/* A black sheet over the console gives the picture brightness(.6) gives, without the graphics card
+   filtering the whole console again each time a number moves. A phone's plates reach past the stage. */
+body:not(.phone) #stage.night::after { content: ""; position: absolute; inset: 0; z-index: 101; pointer-events: none; background: rgb(0 0 0 / .4); will-change: transform; }
+body.phone #stage.night { filter: brightness(.6); }
 #stage.booting { opacity: 0; }
 
 /* ---------- arranging plates ---------- */
@@ -623,11 +628,20 @@ body.is-dark #stage { visibility: hidden; }
 .logp .past .seg button { height: 40px; min-width: 0; padding: 0 15px; font-size: 12px; }
 /* Contracts adds a third row of choices: tighter, so all three fit. */
 .logp .past .hbar:has([data-hg]) { gap: 8px; }
-.logp .past .hbar:has([data-hg]) .seg button { padding: 0 11px; }
+.logp .past .hbar:has([data-hg]) .seg button { padding: 0 9px; letter-spacing: .07em; }
 .logp .past table { width: 100%; margin-top: 8px; border-collapse: collapse; font: 500 15px/1 var(--body); color: var(--ink); table-layout: fixed; }
 .logp .past th { padding: 8px 8px 8px 0; text-align: left; font: 700 10px/1 var(--hud); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); white-space: nowrap; }
 .logp .past td { padding: 11px 8px 11px 0; border-top: 1px solid #ffffff10; white-space: nowrap; overflow: hidden; }
 .logp .past td:first-child { color: var(--paint); }
+.logp .past .flights td { padding-right: 6px; } .logp .past .flights th { letter-spacing: .1em; }
+.logp .past .flights td.wrap { white-space: normal; font-size: 13px; line-height: 1.15; padding: 4px 12px 4px 0; }
+.logp .past .lost td:last-child { color: var(--danger); } .logp .past tr[data-last] { cursor: pointer; } .logp .past tr.cur { background: #5cc8e622; } .logp .past tr[data-last] td:last-child { text-decoration: underline; text-underline-offset: 4px; }
+.logp .lastmin { position: absolute; right: 18px; bottom: 16px; height: 44px; padding: 0 16px; border-radius: 8px; background: #232a32; box-shadow: inset 0 1px 0 #ffffff14, 0 3px 0 #0d1013; font: 700 12px/1 var(--hud); letter-spacing: .1em; text-transform: uppercase; color: var(--paint); }
+.logp .lastmin.pressed, #lg-last .back.pressed { transform: translateY(2px); } .logp .lastmin[hidden] { display: none; }
+#lg-last { position: static; } #lg-last[hidden] { display: none; }
+#lg-last b { display: block; margin-top: 4px; font: 600 20px/1.3 var(--body); color: var(--paint); }
+#lg-last .back { position: absolute; right: 28px; top: 22px; height: 44px; padding: 0 16px; border-radius: 8px; background: #0a0e12; box-shadow: inset 0 0 0 1px #ffffff14; font: 700 12px/1 var(--hud); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+#lg-last svg { display: block; width: 100%; height: auto; margin-top: 6px; } #lg-last p { margin: 4px 0 0; font: 500 12px/1.3 var(--body); color: var(--muted); }
 .logp .past th.r, .logp .past td.r { text-align: right; padding-right: 14px; }
 .logp .past td.minus { color: var(--muted); }
 .logp .past td.empty { border: 0; color: var(--muted); white-space: normal; line-height: 1.4; }
@@ -638,6 +652,7 @@ body.is-dark #stage { visibility: hidden; }
 .logp .stats.six { grid-template-columns: repeat(6, 1fr); }
 /* A phone's narrow view: the tabs and range on two lines, the first and last columns. */
 .logp .past { container-type: inline-size; }
+@container (max-width: 960px) { .logp .past .seg button { padding: 0 11px; } }
 @container (max-width: 760px) {
   .logp .past .hbar { flex-wrap: wrap; row-gap: 8px; }
   .logp .past .hbar .sp { display: none; }
@@ -646,6 +661,9 @@ body.is-dark #stage { visibility: hidden; }
   .logp .past th { width: auto !important; }
   .logp .past td { white-space: normal; }
 }
+@container (max-width: 520px) { #lg-hbar .seg:first-child { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; } }
+.logp .list { container-type: inline-size; }
+@container (max-width: 520px) { #lg-last .back { position: static; display: block; margin: 4px 0 12px; } }
 .logp .card small, .logp .list small { display: block; position: static; font: 700 11px/1.4 var(--hud); letter-spacing: .2em; text-transform: uppercase; color: var(--accent); margin-bottom: 8px; }
 .logp .list small { color: var(--muted); margin-bottom: 8px; }
 .logp .card b { display: block; position: static; font: 600 22px/1.25 var(--body); color: var(--paint); }
