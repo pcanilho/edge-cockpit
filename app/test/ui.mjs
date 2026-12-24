@@ -1622,6 +1622,41 @@ for (const [W, H] of [[1920, 1080], [1180, 820]]) {
   await ctx.close();
 }
 
+// Approach while parked: what is left before takeoff, with the keys for leaving on the side plates. The gauges come back
+// at lift-off, but a key that is held stays under the finger. The touchdown's sink rate is told first.
+{
+  const L = linkUpdate('landed');
+  const ctx = await browser.newContext({ viewport: { width: 2560, height: 720 } });
+  const pg = await ctx.newPage();
+  pg.on('pageerror', e => errors.push('takeoff check: ' + e.message));
+  await pg.route(/fleetyards|fltyrd/, r => r.abort());
+  await pg.goto(base + '?demo=ship');
+  await pg.waitForSelector('body[data-ready]');
+  const at = (landed, engines, ralt = 0, vsi = 0) => { const u = structuredClone(L), v = u.live.vehicle; v.flight.state.is_landed = landed; v.power.engines = engines; Object.assign(v.flight.instruments, { radar_altitude: ralt, vertical_speed_indicator: vsi, speed: Math.abs(vsi) * 4, hydrogen_fuel: engines ? 0.8 : 0 }); return u; };
+  const send = u => pg.evaluate(u => window.xfd.telemetry(u), u);
+  const look = () => pg.evaluate(() => ({ title: document.querySelector('.tl-take h3')?.textContent || '', am: [...document.querySelectorAll('.tl-take .am span')].map(e => e.textContent),
+    keys: [...document.querySelectorAll('.tl-leave')].map(e => !e.hidden), gauges: [...document.querySelectorAll('.tl-leave')].map(e => !e.parentElement.querySelector('.tl-slot').hidden),
+    big: document.querySelector('[data-tk="approach"]')?.textContent || '', cut: [...document.querySelectorAll('.tl-take .tl-check b')].filter(b => b.scrollWidth > b.clientWidth + 1).length }));
+  await send(at(true, false)); await pg.evaluate(() => window.xfd.show('tl-approach')); await send(at(true, false));
+  const parked = await look();
+  if (!parked.title || !parked.am.includes('Thrusters') || parked.cut || parked.keys.join() !== 'true,true' || parked.gauges.join() !== 'false,false') problems.push(`takeoff check: parked ${JSON.stringify(parked)}`);
+  await send(at(true, true));
+  if ((await look()).am.includes('Thrusters')) problems.push('takeoff check: Thrusters still to do once they are on');
+  await pg.evaluate(() => document.querySelector('.tl-leave .cap').classList.add('pressed'));
+  await send(at(false, true, 3, 2));
+  const held = await look();
+  await pg.evaluate(() => document.querySelector('.tl-leave .cap').classList.remove('pressed'));
+  await send(at(false, true, 4, 2));
+  const flying = await look();
+  if (held.keys.join() !== 'true,false' || flying.keys.join() !== 'false,false' || flying.gauges.join() !== 'true,true' || flying.title) problems.push(`takeoff check: lift-off, held ${held.keys}, then ${JSON.stringify(flying)}`);
+  await send(at(false, true, 2, -1.5)); await send(at(true, true));
+  const touch = await look();
+  if (!touch.big.includes('1.5') || touch.title) problems.push(`takeoff check: touchdown showed "${touch.big}"`);
+  await pg.waitForTimeout(5600); await send(at(true, true));
+  if (!(await look()).title) problems.push('takeoff check: not back after the touchdown');
+  await ctx.close();
+}
+
 // There is no radar altitude away from a planet, and often no log line when you sit back down: Follow game takes the pilot seat from the game link, and Approach closes after
 // takeoff once the gear is up, back to the ship's page.
 {

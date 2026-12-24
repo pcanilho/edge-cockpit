@@ -36,6 +36,8 @@ function items(plate) {
   const out = [];
   for (const el of plate.children) {
     if (SKIP.test(el.className) || el.classList.contains('ph-mini')) continue;
+    // Approach's keys for a parked ship: phones get no live readings, so they never show here.
+    if (el.hidden && el.classList.contains('tl-leave')) continue;
     // An empty text strip would make a view of its own.
     if (FLOWS.test(el.className) && !el.children.length && !el.textContent.trim()) { el.dataset.phempty = ''; continue; }
     delete el.dataset.phempty;
