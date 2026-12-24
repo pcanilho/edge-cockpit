@@ -49,7 +49,7 @@
   <div class="hero-text">
     <p class="eyebrow">Star Citizen · Touch cockpit</p>
     <h1>Your ship's console, <span>on a touchscreen.</span></h1>
-    <p class="lead">Presses your own keybinds without taking focus from the game. With the game's telemetry on, every switch and gauge shows what your ship is really doing.</p>
+    <p class="lead">Presses your own keybinds without taking focus from the game. With telemetry on, it shows what your ship is really doing.</p>
     <div class="cta">
       <a class="key primary" href="{{SETUP_URL}}" data-rel="setup">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -81,7 +81,7 @@
       <button class="key" type="button" data-scene="demo=log" aria-pressed="false">Log</button>
     </div>
   </div>
-  <figcaption data-caption-live="Telemetry scenes replay real recordings from the game. Tap and swipe as on the Edge. Sends no keys.">Built for the Corsair Xeneon Edge (2560 × 720). Phones, tablets and PCs join as extra screens.</figcaption>
+  <figcaption data-caption-live="Telemetry scenes replay real recordings. Sends no keys.">Built for the Corsair Xeneon Edge (2560 × 720). Phones, tablets and PCs join as extra screens.</figcaption>
 </figure>
 
 <section id="features" class="features">
@@ -90,37 +90,29 @@
   <article class="feat">
     <div class="feat-text">
       <h3>Live telemetry</h3>
-      <p>Works with Star Citizen 5.0. Turn on the game's telemetry with one tap in the welcome screen or Settings (or in the game's own Options), restart the game, and the console finds the passphrase the game asks for. The switches show the ship's real state: power, shields, gear, lights, flight assists, cruise control, SCM or NAV. The status display adds the ten warning lights, boost, speed, shields, hull and radar altitude, where you are, whose law applies and the contract you track. What the game doesn't send stays blank. Telemetry off, it runs from <code>Game.log</code>.</p>
+      <p>Switches and gauges show your ship's real state. One tap and a game restart turn it on. Without it, the console follows <code>Game.log</code>.</p>
     </div>
     <a class="shot" href="img/panel-telemetry.png"><img src="img/panel-telemetry.png" width="2560" height="720" loading="lazy" alt="Prospector with live telemetry: warning lights, shields, hull, real switch positions"></a>
   </article>
   <article class="feat">
     <div class="feat-text">
       <h3>Telemetry pages</h3>
-      <p>Nine instrument pages: Ship, Instruments, Approach, Systems, Combat, Suit, Quantum, Turret and a mode deck that follows the mode you are in. Quantum follows a jump from spool to arrival, and Combat shows each shield face. They show only what the game sends. The Ship page turns your ship's 3D model under your finger; guns the game names come with their rated stats.</p>
+      <p>Nine instrument pages, with your ship in 3D and a deck that follows your mode.</p>
     </div>
     <a class="shot" href="img/panel-gauges.png"><img src="img/panel-gauges.png" width="2560" height="720" loading="lazy" alt="Mode deck in Guns: shields, the gun group in use, speed, G load and hydrogen, with the keys for the mode beside them"></a>
   </article>
   <article class="feat">
     <div class="feat-text">
       <h3>Follows the game</h3>
-      <p>Board a ship and its page opens. Step out for On foot. Go down and a revive button is waiting.</p>
+      <p>Board a ship and its page opens. Go down and a revive button is waiting. The frame turns red for a CrimeStat.</p>
     </div>
-    <a class="shot" href="img/panel-armistice.png"><img src="img/panel-armistice.png" width="2560" height="720" loading="lazy" alt="A Drake Cutlass Black in an armistice zone, with Drake plates"></a>
-  </article>
-
-  <article class="feat">
-    <div class="feat-text">
-      <h3>Starts your way</h3>
-      <p>A short welcome on first start: the Edge, another monitor or only a phone, every ship page or just the ones you fly, or a blank page of your own. It turns telemetry on and shows the pairing code. Skip keeps everything.</p>
-    </div>
-    <a class="shot" href="img/panel-welcome.png"><img src="img/panel-welcome.png" width="2560" height="720" loading="lazy" alt="Welcome screen: pick the Xeneon Edge, another monitor or a phone"></a>
+    <a class="shot" href="img/panel-alert.png"><img src="img/panel-alert.png" width="2560" height="720" loading="lazy" alt="Red alert frame with a CrimeStat"></a>
   </article>
 
   <article class="feat">
     <div class="feat-text">
       <h3>Any screen</h3>
-      <p>Turn on Devices and scan the code with a phone, tablet or PC on your network. No app to install. A phone shows one plate at a time, sized for a thumb.</p>
+      <p>Scan a code with a phone, tablet or PC on your network. No app to install.</p>
     </div>
     <div class="shot handsets"><a class="handset" href="img/phone-power.png"><img src="img/phone-power.png" width="786" height="1704" loading="lazy" alt="Power plate on a phone"></a><a class="handset wide" href="img/phone-role.png"><img src="img/phone-role.png" width="1704" height="786" loading="lazy" alt="Target wheel on a phone held sideways"></a></div>
   </article>
@@ -128,7 +120,7 @@
   <article class="feat">
     <div class="feat-text">
       <h3>A page for each role</h3>
-      <p>Target dial for fighters, laser power for mining, beam dial for salvage, tractor slider for cargo. Every ship page has power, flight and gear plates and Flight Ready.</p>
+      <p>Target dial for fighters, laser power for mining, beam dial for salvage, tractor slider for cargo.</p>
     </div>
     <a class="shot" href="img/panel-mining.png"><img src="img/panel-mining.png" width="2560" height="720" loading="lazy" alt="Mining page with laser power knob and mining modules"></a>
   </article>
@@ -136,7 +128,7 @@
   <article class="feat">
     <div class="feat-text">
       <h3>Decode signature</h3>
-      <p>Scan and tap. The console reads the scan number once and tells you what it is: 9,510 is three Quantainium. Exact fits only, both when two fit, nothing when it can't read the number. Ship minerals, deposits on foot or in a ROC, salvage. Finds on the Log page keeps what you found and where. On the Mining and Salvage pages, or a phone of its own.</p>
+      <p>Scan, then tap to learn what it is: 9,510 is three Quantainium. Exact matches only.</p>
     </div>
     <a class="shot" href="img/panel-signature.png"><img src="img/panel-signature.png" width="2560" height="720" loading="lazy" alt="Mining page with Decode signature: 9,510 is 3 Quantainium"></a>
   </article>
@@ -144,23 +136,15 @@
   <article class="feat">
     <div class="feat-text">
       <h3>Your own pages</h3>
-      <p>Drag keys, switches, covers, displays and gauges onto a page. Link it to your ships, preview it on a phone, share it as a file.</p>
+      <p>Drag keys, switches and gauges onto a page. Link it to your ships, share it as a file.</p>
     </div>
     <a class="shot" href="img/panel-editor.png"><img src="img/panel-editor.png" width="2560" height="720" loading="lazy" alt="Page editor with the controls palette and a keycap's card"></a>
   </article>
 
   <article class="feat">
     <div class="feat-text">
-      <h3>Where you stand</h3>
-      <p>Location, mission, injuries and hangar queue on the status display. The frame turns red for a CrimeStat or a disabled ship. Nothing is guessed.</p>
-    </div>
-    <a class="shot" href="img/panel-alert.png"><img src="img/panel-alert.png" width="2560" height="720" loading="lazy" alt="Red alert frame with a CrimeStat"></a>
-  </article>
-
-  <article class="feat">
-    <div class="feat-text">
       <h3>Session log</h3>
-      <p>Time played, missions, ships flown, who downed you and with what, and a timeline. History keeps your sessions, combat, contracts, money and ships for a year, read from the game's log backups. People lists the players you met, and you can mark them hostile or friendly.</p>
+      <p>Time played, missions, ships flown and who downed you. History keeps a year.</p>
     </div>
     <a class="shot" href="img/panel-log.png"><img src="img/panel-log.png" width="2560" height="720" loading="lazy" alt="Log page with session stats and a timeline"></a>
   </article>
@@ -168,7 +152,7 @@
   <article class="feat">
     <div class="feat-text">
       <h3>System chart</h3>
-      <p>Tap Map again for a 3D chart of your system. The marker sits on the place <code>Game.log</code> last named; tap a planet or moon for its stations and best trades, or light where a commodity sells best.</p>
+      <p>Your system in 3D. Tap a planet or moon for its stations and best trades.</p>
     </div>
     <a class="shot" href="img/panel-chart.png"><img src="img/panel-chart.png" width="2560" height="720" loading="lazy" alt="System chart of Stanton with where gold sells best and the Starmap keys"></a>
   </article>
@@ -176,26 +160,18 @@
   <article class="feat">
     <div class="feat-text">
       <h3>The verse around you</h3>
-      <p>Executive hangar cycle, vault and printer timers, server status, and commodity prices from UEX where you are.</p>
+      <p>Executive hangar cycle, server status, and UEX commodity prices where you are.</p>
     </div>
     <a class="shot" href="img/panel-world.png"><img src="img/panel-world.png" width="2560" height="720" loading="lazy" alt="Verse page with the executive hangar lights, timers, server status and commodity prices at Area 18"></a>
   </article>
 
-  <article class="feat">
-    <div class="feat-text">
-      <h3>Your keys</h3>
-      <p>Reads your <code>actionmaps.xml</code>, so rebound keys just work. The game keeps focus while you tap.</p>
-    </div>
-    <a class="shot" href="img/panel-settings.png"><img src="img/panel-settings.png" width="2560" height="720" loading="lazy" alt="Screen settings with the maker theme"></a>
-  </article>
-
   <ul class="grid">
-    <li><b>Out of the way</b><span>Starts with Windows. Wakes with the game, dark when you quit.</span></li>
+    <li><b>Your keys</b><span>Reads your <code>actionmaps.xml</code>, so rebound keys just work.</span></li>
+    <li><b>Out of the way</b><span>Wakes with the game, dark when you quit.</span></li>
     <li><b>Your layout</b><span>Long-press a key to swap it, a plate's title to move it.</span></li>
-    <li><b>Night mode</b><span>On, off or auto at night. Dims the backlight too.</span></li>
-    <li><b>Updates</b><span>Offered between sessions, never while you play.</span></li>
+    <li><b>Night mode</b><span>Dims the backlight too.</span></li>
+    <li><b>Updates</b><span>Never while you play.</span></li>
     <li><b>No accidents</b><span>Eject is a slide. Self-destruct sits under a cover.</span></li>
-    <li><b>Key marks</b><span>The ? by the clock explains every mark on a key.</span></li>
   </ul>
 </section>
 
@@ -208,33 +184,29 @@
     </li>
     <li>
       <b>Pick the control profile</b>
-      <span>In game: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Pick <em>edge-cockpit</em>, tick <em>Keyboard</em>. It only binds actions the game and you left unbound. Pick it again after an update.</span>
+      <span>In game: <em>Options › Keybindings › Advanced Controls Customization › Control Profiles</em>. Pick <em>edge-cockpit</em>, tick <em>Keyboard</em>. It only fills unbound actions. Repeat after an update.</span>
     </li>
     <li>
       <b>Follow the welcome screen</b>
-      <span>Pick your screen and ship pages, turn telemetry on, pair a phone. <em>Skip</em> keeps every page.</span>
+      <span>Pick your screen and pages, turn telemetry on, pair a phone.</span>
     </li>
     <li>
       <b>Launch Star Citizen</b>
-      <span>The console wakes on the touchscreen and opens the right page.</span>
+      <span>The console wakes on the right page.</span>
     </li>
   </ol>
   <div class="cta center">
     <a class="key primary" href="{{SETUP_URL}}" data-rel="setup">Download <span data-rel="version">{{VERSION}}</span></a>
-    <a class="key" href="{{SUMS_URL}}" data-rel="sums">SHA-256 checksums</a>
     <!--store--><a class="store" href="{{STORE_URL}}"><img src="img/ms-store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44"></a><!--/store-->
   </div>
 </section>
 
 <section id="safety" class="safety">
   <h2 class="plate-title">Safe to run</h2>
-  <p class="sub">Built on GitHub Actions from the tagged source.</p>
   <ul class="trust">
     <li><b translate="no">VirusTotal</b><span>Each exe is scanned at release.</span><a href="{{RELEASE_URL}}" data-rel="notes">Latest scan</a></li>
-    <li><b>Build provenance</b><span>Check with <code>gh attestation verify</code>.</span><a href="https://github.com/pcanilho/edge-cockpit/blob/main/SECURITY.md#verifying-a-download">How to verify</a></li>
+    <li><b>Build provenance</b><span>Built on GitHub Actions from the tagged source.</span><a href="https://github.com/pcanilho/edge-cockpit/blob/main/SECURITY.md#verifying-a-download">How to verify</a></li>
     <li><b>Checksums</b><span>SHA-256 for each exe.</span><a href="{{SUMS_URL}}" data-rel="sums" translate="no">SHA256SUMS.txt</a></li>
-    <li><b translate="no">OpenSSF Best Practices</b><span>Passing badge and Scorecard.</span><a href="https://www.bestpractices.dev/projects/16854">Project 16854</a></li>
-    <li><b>Signed history</b><span>Every commit on main is signed.</span><a href="https://github.com/pcanilho/edge-cockpit/commits/main">Commits</a></li>
     <li><b>Open source</b><span>GPL-3.0 licensed.</span><a href="https://github.com/pcanilho/edge-cockpit">Source</a></li>
   </ul>
   <p class="badges" translate="no">
@@ -249,27 +221,15 @@
   <h2 class="plate-title">Questions</h2>
   <details>
     <summary>Do I need a Xeneon Edge?</summary>
-    <p>It's the screen the layout is built for. Other touchscreens work with Fit or Actual size in Settings › Screen; <a href="https://github.com/pcanilho/edge-cockpit/issues/new?template=device.yml">ask for your device</a>. Phones, tablets and PCs join from Settings › Devices.</p>
-  </details>
-  <details>
-    <summary>Can I change the pages?</summary>
-    <p>Yes. Swap keys, move plates or build your own pages. Back to stock undoes it, and Share saves a page as a file.</p>
+    <p>No. The layout is built for it, but other touchscreens, phones, tablets and PCs work too. <a href="https://github.com/pcanilho/edge-cockpit/issues/new?template=device.yml">Ask for your device</a>.</p>
   </details>
   <details>
     <summary>Is it safe to use with the game?</summary>
-    <p>It sends key presses like a second keyboard and reads the game's own log and telemetry. It doesn't read game memory, inject code or change game files, apart from adding its keybind profile and, if you turn telemetry on, two lines in <code>user.cfg</code>. Decode signature is the one thing that reads the screen: each tap copies the part of the game window around the crosshair, reads it on your PC with Windows' own text recognition and keeps nothing. Cloud Imperium hasn't said whether that is allowed, so it only runs when you tap it.</p>
-  </details>
-  <details>
-    <summary>Does it take focus from the game?</summary>
-    <p>No. Mouse and keyboard stay in the game.</p>
-  </details>
-  <details>
-    <summary>Does it cost anything?</summary>
-    <p>No. Free, GPL-3.0 licensed, no account, ads or tracking.</p>
+    <p>It presses keys like a second keyboard and reads the game's own log and telemetry. It doesn't read game memory or inject code. It adds its keybind profile and, for telemetry, two lines in <code>user.cfg</code>. Decode signature reads the screen around the crosshair, only when you tap it; Cloud Imperium hasn't said whether that is allowed.</p>
   </details>
   <details>
     <summary>What does it connect to?</summary>
-    <p>FleetYards.net for ship outlines, renders, 3D models and paints (kept on your PC). The Star Citizen Wiki for gun stats (every 12 h). GitHub for updates. On the Verse page, UEX for prices (every 30 min) and its list of places and ship holds (every 12 h) and RSI's status page (every 5 min); on the system chart, UEX's list of places (once a week). With Devices on, your home network on port 47823; only paired devices can press keys. Nothing else.</p>
+    <p>FleetYards.net for ship art, the Star Citizen Wiki for gun stats, UEX for prices and places, RSI for server status, GitHub for updates. Paired devices use your home network. No ads or tracking.</p>
   </details>
   <details>
     <summary>Which game version does it support?</summary>
