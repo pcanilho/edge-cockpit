@@ -46,7 +46,7 @@
  "Nine instrument pages, with your ship in 3D and a deck that follows your mode.": "Neuf pages d'instruments, avec votre vaisseau en 3D et une page qui suit votre mode.",
  "Mode deck in Guns: shields, the gun group in use, speed, G load and hydrogen, with the keys for the mode beside them": "Page Modes sur Armes : boucliers, groupe d'armes utilisé, vitesse, charge G et hydrogène, avec les touches du mode à côté",
  "Takeoff and landing": "Décollage et atterrissage",
- "Parked, it lists what is left before takeoff. On the way down, it draws the ground you flew over.": "Au sol, la console liste ce qu'il reste à faire avant le décollage. En descente, elle dessine le terrain survolé.",
+ "Parked, it lists what is left before takeoff. On the way down, it draws the ground you flew over and can call your height aloud.": "Au sol, la console liste ce qu'il reste à faire avant le décollage. En descente, elle dessine le terrain survolé et peut annoncer la hauteur à voix haute.",
  "Approach page on the way down: height, the ground flown over, touchdown check and sink rate": "Page Approche en descente : hauteur, terrain survolé, vérification du toucher des roues et taux de descente",
  "Follows the game": "Suit le jeu",
  "Board a ship and its page opens. Go down and a revive button is waiting. The frame turns red for a CrimeStat.": "Montez dans un vaisseau et sa page s'ouvre. Tombez au sol et un bouton de réanimation vous attend. Le cadre devient rouge en cas de CrimeStat.",
