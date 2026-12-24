@@ -153,11 +153,10 @@ jobs:
           # What's new: this version's section of CHANGELOG.md.
           awk -v v="$VERSION" '$0 ~ "^## " { on = ($2 == v); next } on' CHANGELOG.md | sed '/./,$!d' > out/notes.md
           [ -s out/notes.md ] || echo "Edge Cockpit $VERSION." > out/notes.md
-          game=$(node -p "require('./layouts/ships.json').gameVersion.split('.').slice(0, 3).join('.')")
           {
             cat out/notes.md
             echo
-            echo "Tested on Star Citizen $game. Run the setup, or the portable exe without installing."
+            echo "For Star Citizen 5.0. Run the setup, or the portable exe without installing."
             echo "Windows SmartScreen warns because the exe is not code signed: click **More info**, then **Run anyway**."
             echo
             echo "### Verify"
