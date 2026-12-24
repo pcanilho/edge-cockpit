@@ -950,7 +950,9 @@ dependencies = [
  "tauri-plugin-updater",
  "tokio",
  "tokio-tungstenite",
+ "webview2-com",
  "windows 0.101.0",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

@@ -2,7 +2,7 @@
 // commodity market where you are. Painted once a minute while it shows; prices and status
 // come from the Rust side, which fetches them at most every 30 and 5 minutes.
 import * as W from './lib/world.js';
-import { h, esc, pressable } from './controls.js';
+import { h, esc, pressable, fill } from './controls.js';
 import { shardName, placeName } from './lib/gamelog.js';
 import { tr, trn, NUMS } from './lib/i18n.js';
 
@@ -76,7 +76,7 @@ function paintHangar(el, now) {
       <div class="rows">${win(x.windows[0], [x.phase === 'charging' ? tr('wd.xh.opens') : tr('wd.xh.nextOpening'), tr('wd.xh.allGreen')])}${win(x.windows[1], [tr('wd.xh.afterThat'), tr('wd.xh.sameCycle')])}</div></div>
       <div class="foot"><span class="src"><i></i>${tr('wd.xh.syncedBy', { at: hhmm(s.at) })}</span><span class="note">${s.build ? tr('wd.xh.sameBuild', { build: esc(ver(s.build)) }) : tr('wd.xh.syncedClosed')}</span><span class="sp"></span></div>`;
   }
-  el.innerHTML = `<small class="h">${tr('wd.xh.title')}</small>${body}`;
+  if (!fill(el, `<small class="h">${tr('wd.xh.title')}</small>${body}`)) return;
   const key = h(`<div class="well key wsync"><div class="cap"><span class="led"></span><span class="lg">${tr('wd.xh.sync')}</span></div></div>`);
   pressable(key, { up: () => { K.tick('tap'); syncDialog(); } });
   el.querySelector('.foot').appendChild(key);
@@ -95,19 +95,18 @@ function syncDialog() {
 // ---------- your timers ----------
 function paintTimers(el, now) {
   const runs = timers();
-  el.innerHTML = `<small class="h">${tr('wd.tm.title')}</small><div class="tm"></div>`;
-  const grid = el.querySelector('.tm');
+  const keys = [];
   for (const def of W.TIMERS) {
     const run = runs[def.id], st = W.timerAt(def, run, now);
     let v, s;
     if (!st.running) { v = def.id === 'own' ? tr('wd.tm.tapSet') : tr('wd.tm.tapStart'); s = def.note; }
     else if (def.cycle) { v = st.open ? tr('wd.tm.openNow') : tr('wd.tm.opensIn', { in: W.inMinutes(st.left) }); s = st.open ? tr('wd.tm.closesAt', { at: K.hhmm(st.next) }) : tr('wd.tm.opensAt', { at: K.hhmm(st.next) }); }
     else { v = tr('wd.tm.left', { in: W.inMinutes(st.left) }); s = tr('wd.tm.readyAt', { at: K.hhmm(st.next), mins: run.mins }); }
-    const key = h(`<div class="well tmr ${st.running ? 'run' : ''} ${st.open ? 'open' : ''}"><div class="cap"><span class="led"></span><span class="lg">${esc(def.name)}</span>
+    keys.push(`<div class="well tmr ${st.running ? 'run' : ''} ${st.open ? 'open' : ''}"><div class="cap"><span class="led"></span><span class="lg">${esc(def.name)}</span>
       <span class="v ${st.running ? '' : 'idle'}">${esc(v)}</span><span class="s">${esc(s)}</span>${st.running ? `<span class="prog"><i style="width:${Math.round(st.progress * 100)}%"></i></span>` : ''}</div></div>`);
-    pressable(key, { up: () => { K.tick('tap'); timerTap(def, st.running); } });
-    grid.appendChild(key);
   }
+  if (!fill(el, `<small class="h">${tr('wd.tm.title')}</small><div class="tm">${keys.join('')}</div>`)) return;
+  el.querySelectorAll('.tmr').forEach((key, i) => pressable(key, { up: () => { K.tick('tap'); timerTap(W.TIMERS[i], key.classList.contains('run')); } }));
 }
 function setTimer(id, run) {
   const all = timers();
@@ -157,8 +156,8 @@ function paintServers(el) {
     .map(s => `<li>${esc(s.name)}<span class="${fresh ? esc(s.status) : 'unk'}"><i></i>${fresh ? esc(STATUS[s.status] || s.status) : tr('wd.sv.notChecked')}</span></li>`).join('');
   const g = K.game(), sh = shardName(g.shard);
   const me = sh ? `<b>${esc([sh.region, sh.n && tr('wd.sv.shard', { n: sh.n })].filter(Boolean).join(' · '))}</b><p>${g.lag ? tr('wd.sv.lag', { s: Math.round(g.lag.len || 0) }) : tr('wd.sv.noLag')}</p>` : `<b class="none">${tr('wd.sv.notJoined')}</b><p>${tr('wd.sv.whenJoin')}</p>`;
-  el.innerHTML = `<small class="h">${tr('wd.sv.title')}</small><ul>${rows}</ul><div class="me"><small>${tr('wd.sv.yours')}</small>${me}</div>
-    <div class="chk">${fresh ? tr('wd.sv.checked', { at: K.hhmm(statusAt) }) : statusAt ? tr('wd.sv.offline', { at: K.hhmm(statusAt) }) : statusErr ? tr('wd.sv.unreachable') : tr('wd.sv.checking')}</div>`;
+  fill(el, `<small class="h">${tr('wd.sv.title')}</small><ul>${rows}</ul><div class="me"><small>${tr('wd.sv.yours')}</small>${me}</div>
+    <div class="chk">${fresh ? tr('wd.sv.checked', { at: K.hhmm(statusAt) }) : statusAt ? tr('wd.sv.offline', { at: K.hhmm(statusAt) }) : statusErr ? tr('wd.sv.unreachable') : tr('wd.sv.checking')}</div>`);
 }
 
 // ---------- commodities ----------
@@ -169,6 +168,7 @@ function where() {
 }
 const seg = (items, cur, attr) => `<span class="seg">${items.map(([v, l]) => `<button data-${attr}="${v}" class="${v === cur ? 'cur' : ''}">${l}</button>`).join('')}</span>`;
 
+/** Writes the market's markup into head, body and foot ({ innerHTML } each); paint() shows it. */
 function paintMarket(head, body, foot, now) {
   const w = where();
   const sys = cm.mode === 'find' || cm.mode === 'ship' ? (cm.sys || w.sys || 'Stanton') : w.sys;
@@ -324,7 +324,9 @@ export function paint() {
   paintHangar($('wd-xh'), now);
   paintTimers($('wd-tm'), now);
   paintServers($('wd-sv'));
-  paintMarket($('wd-cmhead'), $('wd-cm'), $('wd-cmfoot'), now);
+  const parts = ['wd-cmhead', 'wd-cm', 'wd-cmfoot'], html = parts.map(() => ({ innerHTML: '' }));
+  paintMarket(...html, now);
+  parts.forEach((id, i) => fill($(id), html[i].innerHTML));
   K.painted?.([$('wd-xh'), $('wd-cm'), $('wd-cmhead'), $('wd-cmfoot')]);
 }
 /** After new Game.log lines: a new server ends the vault timer, a new place changes Here. */

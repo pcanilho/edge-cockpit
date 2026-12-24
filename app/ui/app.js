@@ -186,13 +186,18 @@ function bindOf(k) {
   }
   return k.defaultKey || consoleBinds[k.action] || null;
 }
+let drawnBinds; // the actionmaps.xml the pages were built with
 async function reloadBinds() {
   const text = await bridge.readBinds().catch(() => null);
   mine = text ? parseActionmaps(text) : { kb: {}, stick: {}, mouse: {} };
   const n = Object.keys(mine.kb).length;
   $('binds-note').textContent = text ? trn('binds.fromFile', n) : tr('binds.noFile');
-  cache.clear();
-  render();
+  // The same binds again (the game started, or saved them unchanged): the pages stand.
+  if (text !== drawnBinds) {
+    drawnBinds = text;
+    cache.clear();
+    render();
+  }
   paintBindHealth();
   paintSetup();
   paintBackups();
@@ -2355,12 +2360,12 @@ document.addEventListener('pointerup', e => {
 function paintFinds() {
   const esc = controls.esc, range = peopleView.range;
   const all = tallyFinds(sig.finds(), range, Date.now());
-  $('lg-prange').innerHTML = ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join('');
-  $('lg-people-note').innerHTML = `<span>${tr('finds.note')}</span>`;
+  controls.fill($('lg-prange'), ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join(''));
+  controls.fill($('lg-people-note'), `<span>${tr('finds.note')}</span>`);
   const day = t => { const d = new Date(t); return `${d.toLocaleDateString(DATES, { day: 'numeric', month: 'short' })} ${hhmm(t)}`; };
   const rows = all.slice(0, PEOPLE_ROWS).map(f => `<tr><td><b>${esc(f.name)}</b><small>${tr(`sig.kind.${f.kind}`)}</small></td><td>${f.place ? esc(f.place) : `<i>${tr('finds.noPlace')}</i>`}</td><td class="n">${f.scans}</td><td class="n">${f.rocks}</td><td>${day(f.last)}</td></tr>`).join('');
-  $('lg-finds').innerHTML = `<tr><th>${tr('finds.col.rock')}</th><th>${tr('finds.col.where')}</th><th class="n">${tr('finds.col.scans')}</th><th class="n">${tr('finds.col.rocks')}</th><th>${tr('finds.col.last')}</th></tr>`
-    + (rows || `<tr><td class="empty" colspan="5">${tr('finds.empty')}</td></tr>`);
+  controls.fill($('lg-finds'), `<tr><th>${tr('finds.col.rock')}</th><th>${tr('finds.col.where')}</th><th class="n">${tr('finds.col.scans')}</th><th class="n">${tr('finds.col.rocks')}</th><th>${tr('finds.col.last')}</th></tr>`
+    + (rows || `<tr><td class="empty" colspan="5">${tr('finds.empty')}</td></tr>`));
 }
 /** The People tab: who the log named, how you met, when, in how many sessions, and your mark. */
 function paintPeople() {
@@ -2368,21 +2373,21 @@ function paintPeople() {
   const v = peopleView, all = peopleList(merge(hist ? history.people(hist, v.range, Date.now()) : {}, people));
   const pages = Math.max(1, Math.ceil(all.length / PEOPLE_ROWS));
   v.page = Math.min(v.page, pages - 1);
-  $('lg-prange').innerHTML = ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === v.range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join('');
+  controls.fill($('lg-prange'), ['week', 'month', 'year'].map(k => `<button data-pr="${k}" class="${k === v.range ? 'cur' : ''}">${tr(`hist.span.${k}`)}</button>`).join(''));
   const day = iso => {
     if (!iso) return '';
     const d = new Date(iso), days = Math.round((new Date(new Date().toDateString()) - new Date(d.toDateString())) / 86_400_000);
     return tr('people.when', { day: days === 0 ? tr('people.today') : days === 1 ? tr('people.yesterday') : d.toLocaleDateString(DATES, { day: 'numeric', month: 'short' }), time: hhmm(iso) });
   };
-  $('lg-people-note').innerHTML = (all.length ? `<span>${trn(`people.note.${v.range}`, all.length)}</span>` : '')
-    + (pages > 1 ? `<span class="pager hpg"><button class="pg" data-pp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-pp="1" aria-label="${tr('wd.next')}">›</button></span>` : '');
+  controls.fill($('lg-people-note'), (all.length ? `<span>${trn(`people.note.${v.range}`, all.length)}</span>` : '')
+    + (pages > 1 ? `<span class="pager hpg"><button class="pg" data-pp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-pp="1" aria-label="${tr('wd.next')}">›</button></span>` : ''));
   const rows = all.slice(v.page * PEOPLE_ROWS, (v.page + 1) * PEOPLE_ROWS).map(p => {
     const m = mk[p.name] || null;
     return `<tr><td>${esc(p.name)}</td><td>${esc(howText(p))}<small>${esc(lastText(p.last, shipLabel))}</small></td><td>${esc(day(p.last?.ts))}<small class="pp-n">${esc(trn('people.sessions', p.sessions.length || 1))}</small></td><td>${p.sessions.length || 1}</td>`
       + `<td><button class="mk${m ? ' ' + m : ''}" data-who="${esc(p.name)}">${m === 'hostile' ? tr('people.mark.hostile') : m === 'friendly' ? tr('people.mark.friendly') : tr('people.mark.none')}</button></td></tr>`;
   }).join('');
-  $('lg-people').innerHTML = `<tr><th>${tr('people.col.player')}</th><th>${tr('people.col.how')}</th><th>${tr('people.col.last')}</th><th>${tr('people.col.sessions')}</th><th>${tr('people.col.mark')}</th></tr>`
-    + (rows || `<tr><td class="empty" colspan="5">${tr('people.empty')}</td></tr>`);
+  if (!controls.fill($('lg-people'), `<tr><th>${tr('people.col.player')}</th><th>${tr('people.col.how')}</th><th>${tr('people.col.last')}</th><th>${tr('people.col.sessions')}</th><th>${tr('people.col.mark')}</th></tr>`
+    + (rows || `<tr><td class="empty" colspan="5">${tr('people.empty')}</td></tr>`))) return;
   $('lg-people').querySelectorAll('.mk').forEach(b => controls.pressable(b, { up: () => {
     const all = marks(), m = nextMark(all[b.dataset.who] || null);
     if (m) all[b.dataset.who] = m; else delete all[b.dataset.who];
@@ -2405,7 +2410,7 @@ function paintLog() {
   if (onPeople) paintPeople();
   if (onFinds) paintFinds();
   const esc = controls.esc, set = (id, t = '', p = '', q = '', b = '') => {
-    $(id + '-t').textContent = t; $(id + '-b').textContent = b; $(id + '-p').innerHTML = p; $(id + '-q').innerHTML = q;
+    controls.fill($(id + '-t'), esc(t)); controls.fill($(id + '-b'), esc(b)); controls.fill($(id + '-p'), p); controls.fill($(id + '-q'), q);
     $(id + '-b').closest('.card').classList.toggle('none', !b);
   };
   const d = game.downedBy;
@@ -2423,22 +2428,22 @@ function paintLog() {
     ej ? tr('log.thrownClear', { ship: `<em>${esc(shipLabel(ej.replace(/_\d+$/, '')))}</em>` }) : '', st ? shipLabel(st.ship) : last ? shipLabel(last.ship) : '');
   // This session's totals, as the recap counts them.
   const mins = minutes(session);
-  $('lg-time').textContent = played(mins);
+  controls.fill($('lg-time'), played(mins));
   // The game stopped logging kills in 2026, so injuries show unless a session does log one.
-  $('lg-kills').textContent = session.kills || session.injuries;
+  controls.fill($('lg-kills'), String(session.kills || session.injuries));
   $('lg-kills').nextElementSibling.textContent = session.kills ? tr('recap.kills') : trn('recap.injuries', session.injuries);
-  $('lg-deaths').textContent = session.deaths;
-  $('lg-missions').textContent = session.missions;
-  $('lg-ships-n').textContent = session.ships.length;
+  controls.fill($('lg-deaths'), String(session.deaths));
+  controls.fill($('lg-missions'), String(session.missions));
+  controls.fill($('lg-ships-n'), String(session.ships.length));
   // Your balance, while the game link is live and sends it.
   const bal = balance();
-  $('lg-bal').textContent = bal == null ? '' : aUEC(bal);
+  controls.fill($('lg-bal'), bal == null ? '' : aUEC(bal));
   $('lg-bal').parentElement.hidden = bal == null;
   $('lg-bal').closest('.stats').classList.toggle('six', bal != null);
-  $('lg-list').innerHTML = logRows.length
+  controls.fill($('lg-list'), logRows.length
     // Newest first, as many rows as the list holds whole.
     ? logRows.slice(0, 9).map(e => `<li><time>${hhmm(e.ts)}</time><i class="${e.tone}"></i><span>${esc(e.text)}</span></li>`).join('')
-    : `<li class="empty"><span>${tr('log.empty')}</span></li>`;
+    : `<li class="empty"><span>${tr('log.empty')}</span></li>`);
 }
 // ---------- the system you are in, as a line of its planets from the star out ----------
 // Drawn here, not fetched: planets in order, belts as dotted marks, where you are ringed.
@@ -2569,7 +2574,7 @@ function onLog({ lines, live, reset }) {
   world.onLog();
   chart.onLog();
 }
-bridge.onGameLog(onLog);
+const listening = bridge.onGameLog(onLog);
 
 /** The system chart's marker: the last place Game.log named in this system, how, when, and the route there. */
 function fixFor(fix, ev, was, now, line) {
@@ -2931,7 +2936,7 @@ if (!onPhone) { bridge.onTelemetry?.(applyTelemetry); bridge.telemetryNow().then
 // The PC holds the pages of yours: every Device gets them, and no stale edit from a closed one.
 if (!onPhone) bridge.share({ pages: Object.fromEntries(storedPages().filter(p => p?.id).map(p => [p.id, p])), preview: null, sp: opts.shipPages });
 if (onPhone) startPhone(); else startPhones();
-render();
+// Reads the binds, then builds the first page with them.
 await reloadBinds();
 poll(); setInterval(poll, 2000);
 paintStatus();
@@ -2961,4 +2966,6 @@ window.xfd = {
   /** Presses a key by label, as a touch would (UI tests). */
   press: l => fire(K.key(l)),
   show, current: () => current, raise, setup: showSetup, legend: showLegend, welcome: openWelcome, feed: (lines, live = true) => onLog({ lines, live }), recap: t => { session = { ...NEW_TALLY, ...t }; showRecap(); }, perf: perf.toggle, showSection, bindHealth, reloadBinds, bindsProfile, reportProblem, backupProfile, paintBackups, pages: () => layout.decks.find(d => d.id === 'main').pages.map(p => p.id), chart: chart.state, chartGoods: name => { chart.show(name); show('chart'); }, scan: sig.testReceive, phonePlate: plate => phone.configure({ plate }) };
+// A preview is ready once its demo has played, however fast the page was.
+if (!bridge.inApp) await listening;
 document.body.dataset.ready = '1';

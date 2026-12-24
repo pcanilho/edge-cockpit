@@ -857,12 +857,23 @@ fn idle(handle: &AppHandle) {
     }
 }
 
+/// Tells the browser engine whether the console shows, so a hidden one draws nothing, and to give
+/// back what memory it can (`low`) while the console is hidden or its screen is off. Asked of the
+/// engine itself: the window library's own show would also activate a window.
+fn rest_webview(w: &WebviewWindow, shows: Option<bool>, low: bool) {
+    #[cfg(windows)]
+    let _ = w.with_webview(move |v| win::rest_webview(&v.controller(), shows, low));
+    #[cfg(not(windows))]
+    let _ = (w, shows, low);
+}
+
 fn show_panel(handle: &AppHandle, on: bool) {
     let Some(w) = handle.get_webview_window("main") else { return };
     if on == w.is_visible().unwrap_or(!on) {
         return;
     }
     release_all(&handle.state::<App>());
+    rest_webview(&w, Some(on), !on || handle.state::<App>().dark.load(Ordering::SeqCst));
     if on {
         #[cfg(windows)]
         win::show_no_activate();
@@ -906,6 +917,9 @@ fn set_dark(handle: &AppHandle, dark: bool) {
     // Asked to go dark again, the backlight gets another try too: a display that is still
     // starting with Windows may not answer the first one.
     release_all(&app);
+    if let Some(w) = handle.get_webview_window("main") {
+        rest_webview(&w, None, dark);
+    }
     app.phones.broadcast("screen", serde_json::Value::Bool(dark));
     // DDC/CI takes tens of milliseconds a call, so it runs off the UI thread.
     let h = handle.clone();
