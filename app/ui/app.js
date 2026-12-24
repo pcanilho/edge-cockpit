@@ -23,6 +23,8 @@ import * as tele from './lib/telemetry.js';
 import { Keys } from './lib/renamed.js';
 import * as tp from './telepages.js';
 import * as voice from './voice.js';
+import * as flights from './lib/flights.js';
+import { lastMinuteChart } from './lastminute.js';
 import { GROUPS as CALLOUTS } from './lib/callouts.js';
 import * as approach from './lib/approach.js';
 import * as steady from './lib/steady.js';
@@ -735,6 +737,7 @@ function paintGauges() {
   if (on) {
     tp.observe(link.live);
     voice.hear(tp.calls(link.live));
+    recordFlight();
     // Into a gunner's seat: the Turret page; out of it: back to the ship.
     const st = link.live?.actor?.state, seat = st ? `${st.crew_role}:${st.seat_name || ''}` : '';
     if (seat !== seatSeen) {
@@ -2186,6 +2189,7 @@ async function loadHistory() {
     // Balance changes that came while the history was not loaded yet.
     hist = pendingMoney.length ? { ...saved, money: [...saved.money, ...pendingMoney] } : saved;
     if (pendingMoney.length) { pendingMoney = []; saveHistory(); }
+    if (pendingFlights.length) { for (const [f, l] of pendingFlights) hist = history.addFlight(hist, f, l); pendingFlights = []; saveHistory(); }
     histVer++;
     paintLog();
     // Backups not read yet, newest first, a few at a time so the console stays responsive.
@@ -2223,7 +2227,7 @@ function flushHistory() {
   bridge.historySave(JSON.stringify(hist)).catch(() => {});
 }
 // Balance changes while the game link is live: the first balance of each link is where counting starts.
-let lastBalance = null, pendingMoney = [];
+let lastBalance = null, pendingMoney = [], pendingFlights = [];
 function noteBalance() {
   const b = balance();
   if (b == null) { if (lastBalance != null) { lastBalance = null; if (current === 'log') paintLog(); } return; }
@@ -2235,6 +2239,43 @@ function noteBalance() {
   } else if (lastBalance != null) pendingMoney = history.addBalance({ money: pendingMoney }, lastBalance, b, at, where).money;
   lastBalance = b;
   if (current === 'log') paintLog();
+}
+
+// The flight recorder (lib/flights.js): fed by the game link, told of a loss by Game.log, kept in the history.
+let recorder = flights.fresh();
+function recordFlight() {
+  const place = tele.whereabouts(link.live)?.name || (game.location ? placeName(game.location) : null);
+  keepFlight(flights.feed(recorder, tp.recorded(link.live, place), performance.now(), new Date().toISOString()));
+}
+function keepFlight(flight, last = null) {
+  if (!flight && !last) return;
+  // The history may still be loading: a flight waits for it, as balance changes do.
+  if (!hist) { pendingFlights.push([flight, last]); return; }
+  hist = history.addFlight(hist, flight, last);
+  histVer++; saveHistory();
+  if (current === 'log') paintLog();
+}
+function noteLoss(how) {
+  if (onPhone || link.link !== 'live') return;
+  const r = flights.lost(recorder, how, performance.now(), new Date().toISOString());
+  if (r.same && hist) { const next = history.worse(hist, how); if (next !== hist) { hist = next; histVer++; saveHistory(); } }
+  keepFlight(r.flight, r.last);
+}
+// The last minute shown in place of the timeline: when it was, or null.
+let lastShown = null;
+function showLast(at) { lastShown = at; logTab = 'timeline'; tick('page'); paintLog(); if (at && onPhone) { phone.reveal($('lg-last')); paintLast(); } }
+function paintLast() {
+  const l = lastShown && hist && history.lastMinute(hist, lastShown), box = $('lg-last');
+  if (!l) lastShown = null;
+  box.hidden = !l;
+  document.querySelectorAll('#lg-past tr[data-last]').forEach(r => r.classList.toggle('cur', r.dataset.last === lastShown));
+  const narrow = box.clientWidth < 600, key = l && `${l.at} ${l.how} ${narrow}`;
+  if (!l || box.dataset.key === key) return !!l;
+  box.dataset.key = key;
+  const at = dayTime(l.at), title = l.ship ? tr('hist.last.title', { ship: shipLabel(l.ship), how: tr(`hist.last.how.${l.how}`), at }) : tr('hist.last.onFoot', { at });
+  box.innerHTML = `<button class="back">${tr('hist.last.back')}</button><b>${controls.esc(title)}</b>${lastMinuteChart(l, narrow)}${l.marks.some(m => m.k === 'nav') ? `<p>${tr('hist.last.navNote')}</p>` : ''}`;
+  controls.pressable(box.querySelector('.back'), { up: () => showLast(null), cancel: () => {} });
+  return true;
 }
 
 const span = played;
@@ -2295,6 +2336,16 @@ function historyTable(v, now) {
         foot: tr('hist.foot.ships', { when }),
         empty: tr('hist.empty.ships') };
     }
+    case 'flights': {
+      const fl = history.flights(hist, v.range, now), sinks = fl.filter(f => f.sink != null).map(f => f.sink), ms = n => (n ? `${aUEC(n)} m/s` : '–');
+      const route = f => (f.from && f.to && f.from !== f.to ? `${f.from} → ${f.to}` : f.to || f.from || '–');
+      const end = f => (f.end === 'disabled' || f.end === 'destroyed' ? H[f.end] : f.sink == null ? '–' : `${f.sink.toFixed(1)} m/s`);
+      return { cls: 'flights', head: [[H.took, '', '17%'], [H.ship, 'wrap', '18%'], [H.route, 'wrap', ''], [H.time, 'r', '9%'], [H.top, 'r', '14%'], [H.peakG, 'r', '9%'], [H.touchdown, 'r', '11%']],
+        rows: fl.map(f => Object.assign([dayTime(f.at), shipLabel(f.ship), route(f), span(Math.max(1, Math.round(f.s / 60))), ms(f.top), f.g ? `${f.g.toFixed(1)} G` : '–', end(f)].map(esc),
+          { cls: f.end === 'disabled' || f.end === 'destroyed' ? 'lost' : '', last: f.last && history.lastMinute(hist, f.last) ? f.last : null })),
+        foot: tr('hist.foot.flights', { when, flights: trn('hist.n.flights', fl.length) + (sinks.length ? tr('hist.foot.softest', { n: Math.min(...sinks).toFixed(1) }) : '') }),
+        empty: tr(onPhone || teleOn() ? 'hist.empty.flights' : 'hist.empty.flightsOff') };
+    }
     default: {
       // Injuries, as the game stopped logging kills in 2026, unless a session shown logs one.
       const kills = list.some(t => t.kills);
@@ -2310,25 +2361,28 @@ let histKey = '';
 function paintPast() {
   if (!$('lg-past')) return;
   if (!hist) { loadHistory(); return; }
-  const v = histView, now = Date.now();
-  const key = `${histVer}|${v.tab}|${v.range}|${v.group}|${v.page}|${session.start}|${session.end}|${balance() == null}`;
+  const v = histView, now = Date.now(), esc = controls.esc;
+  const key = `${histVer}|${v.tab}|${v.range}|${v.group}|${v.page}|${session.start}|${session.end}|${balance() == null}|${teleOn()}`;
   if (key === histKey && $('lg-hbar').childElementCount) return;
   histKey = key;
   const t = historyTable(v, now);
   const pages = Math.max(1, Math.ceil(t.rows.length / HIST_ROWS));
   v.page = Math.min(v.page, pages - 1);
-  $('lg-hbar').innerHTML = histSeg(['sessions', 'combat', 'contracts', 'money', 'ships'].map(k => [k, tr(`hist.tab.${k}`)]), v.tab, 'ht')
+  $('lg-hbar').innerHTML = histSeg(['sessions', 'combat', 'contracts', 'money', 'ships', 'flights'].map(k => [k, tr(`hist.tab.${k}`)]), v.tab, 'ht')
     + (v.tab === 'contracts' ? histSeg(['title', 'kind', 'org'].map(k => [k, tr(`hist.by.${k}`)]), v.group, 'hg') : '')
     + '<span class="sp"></span>' + histSeg(['week', 'month', 'year'].map(k => [k, tr(`hist.span.${k}`)]), v.range, 'hr');
   const rows = t.rows.slice(v.page * HIST_ROWS, (v.page + 1) * HIST_ROWS);
+  $('lg-past').className = t.cls || '';
   $('lg-past').innerHTML = `<tr>${t.head.map(([h, c, w]) => `<th class="${c}"${w ? ` style="width:${w}"` : ''}>${h}</th>`).join('')}</tr>`
-    + (rows.length ? rows.map(r => `<tr>${r.map((x, i) => `<td class="${t.head[i][1]}${typeof x === 'string' && /^[+−]/.test(x) ? (x[0] === '+' ? ' plus' : ' minus') : ''}">${x}</td>`).join('')}</tr>`).join('')
+    + (rows.length ? rows.map(r => `<tr${r.cls ? ` class="${r.cls}${r.last && r.last === lastShown ? ' cur' : ''}"` : ''}${r.last ? ` data-last="${esc(r.last)}"` : ''}>${r.map((x, i) => `<td class="${t.head[i][1]}${typeof x === 'string' && /^[+−]/.test(x) ? (x[0] === '+' ? ' plus' : ' minus') : ''}">${x}</td>`).join('')}</tr>`).join('')
       : `<tr><td class="empty" colspan="${t.head.length}">${histLoading && v.tab !== 'money' ? tr('hist.reading') : t.empty}</td></tr>`);
   $('lg-past-note').innerHTML = `<span>${t.foot}</span>${pages > 1 ? `<span class="pager hpg"><button class="pg" data-hp="-1" aria-label="${tr('wd.prev')}">‹</button><span><b>${v.page + 1}</b> / ${pages}</span><button class="pg" data-hp="1" aria-label="${tr('wd.next')}">›</button></span>` : ''}`;
   if (onPhone) phone.repainted([$('lg-past').closest('.past')]);
 }
 document.addEventListener('pointerup', historyTap);
 function historyTap(e) {
+  const row = e.target.closest('.past tr[data-last]');
+  if (row) { showLast(lastShown === row.dataset.last ? null : row.dataset.last); return; }
   const b = e.target.closest('button');
   if (!b || !b.closest('.past')) return;
   const d = b.dataset;
@@ -2397,11 +2451,12 @@ function paintLog() {
   const tabs = $('lg-tabs');
   if (!tabs.dataset.wired) {
     tabs.dataset.wired = '1';
-    tabs.querySelectorAll('button').forEach(b => controls.pressable(b, { up: () => { if (logTab !== b.dataset.lgtab) { logTab = b.dataset.lgtab; tick('page'); paintLog(); } }, cancel: () => {} }));
+    controls.pressable($('lg-down-min'), { up: () => showLast($('lg-down-min').dataset.at), cancel: () => {} });
+    tabs.querySelectorAll('button').forEach(b => controls.pressable(b, { up: () => { if (logTab !== b.dataset.lgtab || lastShown) { logTab = b.dataset.lgtab; lastShown = null; tick('page'); paintLog(); } }, cancel: () => {} }));
   }
   tabs.querySelectorAll('button').forEach(b => b.classList.toggle('cur', b.dataset.lgtab === logTab));
   const onPeople = logTab === 'people', onFinds = logTab === 'finds', side = onPeople || onFinds;
-  $('lg-list').hidden = side; $('lg-people').hidden = !onPeople; $('lg-finds').hidden = !onFinds; $('lg-people-note').hidden = !side; $('lg-prange').hidden = !side;
+  $('lg-list').hidden = paintLast() || side; $('lg-people').hidden = !onPeople; $('lg-finds').hidden = !onFinds; $('lg-people-note').hidden = !side; $('lg-prange').hidden = !side;
   if (onPeople) paintPeople();
   if (onFinds) paintFinds();
   const esc = controls.esc, set = (id, t = '', p = '', q = '', b = '') => {
@@ -2412,6 +2467,9 @@ function paintLog() {
   const by = d && culprit(d.by, game.me);
   set('lg-down', hhmm(lastRow('down')?.ts), d ? [d.weapon && esc(weaponName(d.weapon)), d.damage && tr('log.hit', { damage: esc(d.damage.toLowerCase()) })].filter(Boolean).join(' · ') : tr('log.nothing'),
     d?.hospital ? tr('log.respawnAt', { place: `<em>${esc(placeName(d.hospital) || d.hospital)}</em>` }) : '', d ? (by ? tr('log.by', { who: by }) : tr('log.downedBy')) : '');
+  // The recorder's last minute, when it kept one for that.
+  const downAt = Date.parse(lastRow('down')?.ts || ''), min = hist?.last.findLast(l => Math.abs(Date.parse(l.at) - downAt) < 60_000);
+  $('lg-down-min').hidden = !min; $('lg-down-min').dataset.at = min?.at || '';
   const s = shardName(game.shard), at = game.location ? placeName(game.location) : null;
   set('lg-where', '', s ? tr('log.shard', { region: `<em>${esc(s.region || '?')}</em>`, n: `<em>${esc(s.n)}</em>` }) : tr('log.noShard'),
     game.jump ? tr(lastRow('jump') ? 'log.lastJumpAt' : 'log.lastJump', { route: `<em>${esc(game.jump.from || '?')} → ${esc(game.jump.to)}</em>`, at: lastRow('jump') && hhmm(lastRow('jump').ts) }) : '',
@@ -2544,7 +2602,8 @@ function onLog({ lines, live, reset }) {
     session = tally(session, was, game, stamp(line));
     if (ev) for (const e of logFor(was, game)) logRows.unshift({ ...e, ts: stamp(line) });
     if (live && !was.menu && game.menu) showRecap();
-    if (live && ev) for (const a of alertsFor(was, game)) raise(a);
+    if (live && ev) for (const a of alertsFor(was, game)) { raise(a); if (a.kind === 'wreck') noteLoss(game.wrecked >= 2 ? 'destroyed' : 'disabled'); }
+    if (live && ev && game.down && !was.down) noteLoss('down');
     // After the alerts, so that a hostile's banner is the one left showing.
     if (ev) {
       // A session is named by its Join PU time, as peopleOf() names those in the backups.
@@ -2746,6 +2805,7 @@ function fit() {
     if (!whole) {
       if (stacked) { stacked = false; stage.classList.remove('stacked'); stage.style.width = stage.style.height = ''; stack(); }
       phone.layout();
+      if (lastShown && current === 'log') paintLast();
       return;
     }
     phone.clear();

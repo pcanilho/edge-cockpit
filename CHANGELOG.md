@@ -9,6 +9,8 @@
 - **Takeoff check.** Parked, Approach lists what is left before takeoff, with keys for Flight ready, Thrusters, Close doors, ATC and Docking on the same plates. The gauges are back at lift-off. After a landing it tells the sink rate you touched down at.
 - **Spoken callouts, off until you turn them on.** A Windows voice calls heights, sink rate and gear on the way down. Missile, weak shield and arrival have switches of their own in Settings › Feedback, and Approach has a Callouts key with the heights it calls. Only the PC speaks, and Mute all silences it. No voice in your language: Settings says how to add one.
 - **Sink rate turns red** with the gear out and less than 4 seconds to the ground.
+- **Flights**, a new tab in History: when each flight took off, the ship, the route, how long, top speed without quantum travel, peak G and the sink rate at touchdown. Recorded while telemetry is on.
+- **The last minute.** Tap a flight that ended in a loss, or Last downed, to see its last 60 seconds: each shield face, hull, speed and G load, with missile warnings, hits and mode changes marked. On foot it shows health and heart rate. The last ten are kept, on your PC only.
 - **Approach takes half the processor time it did.**
 - **Less work and memory.** A ship that sits still sends one update a second instead of ten, and the 3D Ship page gives its graphics memory back a minute after you leave it.
 
