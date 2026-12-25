@@ -1,6 +1,6 @@
 name: App
 
-# Builds the Windows app on every pull request and on main. Run it by hand from the
+# Builds the Windows app on every pull request and on main (Linux: linux.yml). Run it by hand from the
 # Actions tab with "release" ticked to publish v<version> (from app/src-tauri/tauri.conf.json),
 # with notes from CHANGELOG.md, SHA-256 checksums, build provenance, the self-update
 # manifest and, when a VirusTotal key is set, a scan of each exe.
@@ -118,9 +118,21 @@ jobs:
           path: out-msix/
           if-no-files-found: error
 
+  # The Linux packages of a release or preview (linux.yml), tested before they are published.
+  linux:
+    name: linux
+    if: github.event_name == 'workflow_dispatch' && (inputs.release || inputs.preview)
+    permissions:
+      contents: read
+    uses: $/.github/workflows/linux.yml
+    with:
+      release: true
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+
   release:
     name: release
-    needs: build
+    needs: [build, linux]
     if: github.event_name == 'workflow_dispatch' && inputs.release && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -136,11 +148,19 @@ jobs:
         with:
           name: edge-cockpit
           path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: edge-cockpit-linux
+          path: out
       - name: Build provenance
         id: provenance
         uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
-          subject-path: out/*.exe
+          subject-path: |
+            out/*.exe
+            out/*.AppImage
+            out/*.deb
+            out/*.rpm
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
@@ -150,14 +170,17 @@ jobs:
         run: |
           tag="v$VERSION"
           setup="Edge-Cockpit-$VERSION-setup.exe"
+          (cd out && sha256sum *.exe *.AppImage *.deb *.rpm > SHA256SUMS.txt)
           # What's new: this version's section of CHANGELOG.md.
           awk -v v="$VERSION" '$0 ~ "^## " { on = ($2 == v); next } on' CHANGELOG.md | sed '/./,$!d' > out/notes.md
           [ -s out/notes.md ] || echo "Edge Cockpit $VERSION." > out/notes.md
           {
             cat out/notes.md
             echo
-            echo "For Star Citizen 5.0. Run the setup, or the portable exe without installing."
-            echo "Windows SmartScreen warns because the exe is not code signed: click **More info**, then **Run anyway**."
+            echo "For Star Citizen 5.0."
+            echo
+            echo "- **Windows**: run the setup, or the portable exe without installing. SmartScreen warns because the exe is not code signed: click **More info**, then **Run anyway**."
+            echo "- **Linux (beta)**: the .deb, the .rpm or the AppImage. [How to install](https://github.com/$GITHUB_REPOSITORY/blob/main/docs/linux.md)."
             echo
             echo "### Verify"
             echo "SHA-256 checksums:"
@@ -173,15 +196,19 @@ jobs:
           fi
           # The provenance bundle and the update signature ship with the release, so anyone can check them.
           cp "$BUNDLE" "out/edge-cockpit-$VERSION.sigstore.json"
-          assets=(out/*.exe out/SHA256SUMS.txt "out/edge-cockpit-$VERSION.sigstore.json")
+          assets=(out/*.exe out/*.AppImage out/*.deb out/*.rpm out/SHA256SUMS.txt "out/edge-cockpit-$VERSION.sigstore.json")
           if [ -f "out/$setup.sig" ]; then
-            assets+=("out/$setup.sig")
+            assets+=(out/*.sig)
             node -e '
               const fs = require("fs"), [v, setup, repo] = process.argv.slice(1);
+              const signed = file => ({ signature: fs.readFileSync(`out/${file}.sig`, "utf8").trim(),
+                url: `https://github.com/${repo}/releases/download/v${v}/${file}` });
               fs.writeFileSync("out/latest.json", JSON.stringify({
                 version: v, notes: fs.readFileSync("out/notes.md", "utf8").trim(), pub_date: new Date().toISOString(),
-                platforms: { "windows-x86_64": { signature: fs.readFileSync(`out/${setup}.sig`, "utf8").trim(),
-                  url: `https://github.com/${repo}/releases/download/v${v}/${setup}` } },
+                platforms: { "windows-x86_64": signed(setup),
+                  "linux-x86_64-appimage": signed(`Edge-Cockpit-${v}-x86_64.AppImage`),
+                  "linux-x86_64-deb": signed(`Edge-Cockpit-${v}-amd64.deb`),
+                  "linux-x86_64-rpm": signed(`Edge-Cockpit-${v}-x86_64.rpm`) },
               }, null, 2));' "$VERSION" "$setup" "$GITHUB_REPOSITORY"
             assets+=(out/latest.json)
           else
@@ -192,7 +219,7 @@ jobs:
 
   preview:
     name: preview
-    needs: build
+    needs: [build, linux]
     if: github.event_name == 'workflow_dispatch' && inputs.preview && !inputs.release
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -202,6 +229,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: edge-cockpit
+          path: out
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: edge-cockpit-linux
           path: out
       - name: Publish
         env:
@@ -213,6 +244,7 @@ jobs:
           # The next minor version, as a numbered preview: 0.10.2 -> v0.11.0-preview.<run>.
           next=$(echo "$VERSION" | awk -F. '{ print $1 "." $2 + 1 ".0" }')
           tag="v$next-preview.$RUN"
+          (cd out && sha256sum *.exe *.AppImage *.deb *.rpm > SHA256SUMS.txt)
           {
             echo "Preview build from \`$BRANCH\` ($GITHUB_SHA), for testing. Not offered as an update; the app inside reports $VERSION."
             echo
@@ -225,7 +257,7 @@ jobs:
           } > out/release.md
           rm -f out/*.sig
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Edge Cockpit $next preview $RUN" \
-            --prerelease --latest=false --notes-file out/release.md out/*.exe out/SHA256SUMS.txt
+            --prerelease --latest=false --notes-file out/release.md out/*.exe out/*.AppImage out/*.deb out/*.rpm out/SHA256SUMS.txt
 
   # Sends the release's MSIX to the Microsoft Store (store.yml).
   store:

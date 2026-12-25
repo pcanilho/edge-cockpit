@@ -129,6 +129,9 @@ struct GameInfo {
     running: bool,
     /// Whether the game runs as administrator, known only while it is in front.
     game_elevated: Option<bool>,
+    /// Keys go through a virtual keyboard, not X11.
+    #[cfg(target_os = "linux")]
+    keyboard: bool,
     /// The channel's Game.log exists, so the panel can follow the game.
     log: bool,
 }
@@ -470,6 +473,8 @@ fn game_info(app: State<'_, App>) -> GameInfo {
         focused,
         running: running || focused || app.game.load(Ordering::SeqCst) != 0,
         game_elevated,
+        #[cfg(target_os = "linux")]
+        keyboard: linux_input::device().is_some(),
         log,
     }
 }
@@ -1627,7 +1632,7 @@ fn tray(handle: &AppHandle) -> tauri::Result<()> {
     let settings = MenuItem::with_id(handle, "settings", "Settings", true, None::<&str>)?;
     let setup = MenuItem::with_id(handle, "setup", "Setup check", true, None::<&str>)?;
     let on = handle.state::<App>().prefs.lock().unwrap().autostart;
-    let autostart = CheckMenuItem::with_id(handle, "autostart", "Start with Windows", true, on, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(handle, "autostart", if cfg!(windows) { "Start with Windows" } else { "Start when I sign in" }, true, on, None::<&str>)?;
     let update = MenuItem::with_id(handle, "update", "Check for updates", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(handle);

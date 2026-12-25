@@ -1,21 +1,31 @@
 name: Linux
 
+# Builds the AppImage, .deb and .rpm and runs the AppImage and the .deb on virtual desktops, with
+# CIG's mock game and a Windows program in Wine (app/test/linux.py). A release or preview run of
+# the App workflow calls it for the files it publishes.
 on:
   pull_request:
   push:
     branches: [main]
+  workflow_call:
+    inputs:
+      release:
+        type: boolean
+        default: false
+    secrets:
+      TAURI_SIGNING_PRIVATE_KEY:
 
 permissions: {}
 
 concurrency:
-  group: linux-${{ github.ref }}
+  group: linux-${{ github.ref }}-${{ github.event_name }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   linux:
     name: linux
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
     steps:
@@ -25,9 +35,11 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
-          cache: npm
+          cache: ${{ !inputs.release && 'npm' || '' }}
           cache-dependency-path: app/package-lock.json
+      # Release builds start from a clean slate, so no cache can end up in a published file.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        if: ${{ !inputs.release }}
         with:
           workspaces: |
             app/src-tauri
@@ -39,7 +51,7 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends \
             libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell-dev protobuf-compiler \
             webkit2gtk-driver dbus-daemon xwayland xterm sway grim wayvnc mutter xdotool imagemagick python3-gi \
-            wine wine64 gcc-mingw-w64-x86-64
+            wine wine64 gcc-mingw-w64-x86-64 patchelf rpm gstreamer1.0-plugins-base gstreamer1.0-plugins-good
       - name: Page files
         working-directory: app
         run: |
@@ -48,9 +60,26 @@ jobs:
       - name: No warnings on Linux
         working-directory: app/src-tauri
         run: cargo clippy --locked --all-targets -- -D warnings
-      - name: App
-        working-directory: app/src-tauri
-        run: cargo build --locked --features tauri/custom-protocol
+      - name: AppImage, .deb and .rpm
+        working-directory: app
+        env:
+          # Signs the self-update files, only for builds from main.
+          TAURI_SIGNING_PRIVATE_KEY: ${{ github.event_name != 'pull_request' && secrets.TAURI_SIGNING_PRIVATE_KEY || '' }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ''
+        run: |
+          if [ -n "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            npx tauri build --config '{"bundle":{"createUpdaterArtifacts":true}}'
+          else
+            npx tauri build
+          fi
+          version=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          mkdir -p ../out
+          for kind in x86_64.AppImage amd64.deb x86_64.rpm; do
+            file=$(ls src-tauri/target/release/bundle/*/*."${kind##*.}")
+            cp "$file" "../out/Edge-Cockpit-$version-$kind"
+            if [ -f "$file.sig" ]; then cp "$file.sig" "../out/Edge-Cockpit-$version-$kind.sig"; fi
+          done
+          ls -l ../out
       - name: CIG's mock game
         working-directory: app/src-tauri/contract
         run: cargo build --locked --example mock-game
@@ -59,9 +88,17 @@ jobs:
           x86_64-w64-mingw32-gcc -municode -mwindows -Wall -o "$RUNNER_TEMP/StarCitizen.exe" app/test/wine-game.c
           for desktop in sway gnome; do
             echo "== $desktop"
-            /usr/bin/python3 app/test/linux.py app/src-tauri/target/debug/edge-cockpit app/src-tauri/contract/target/debug/examples/mock-game --game "$RUNNER_TEMP/StarCitizen.exe" --desktop "$desktop" --shots shots || failed=1
+            /usr/bin/python3 app/test/linux.py out/*.AppImage app/src-tauri/contract/target/debug/examples/mock-game --game "$RUNNER_TEMP/StarCitizen.exe" --desktop "$desktop" --shots shots/appimage || failed=1
           done
           exit "${failed:-0}"
+      - name: The .deb installs and runs
+        run: |
+          sudo apt-get install -y -q ./out/*.deb
+          /usr/bin/python3 app/test/linux.py /usr/bin/edge-cockpit app/src-tauri/contract/target/debug/examples/mock-game --shots shots/deb
+      - name: The .rpm finds everything it needs on Fedora
+        run: |
+          docker run --rm -v "$PWD/out:/out:ro" fedora:latest sh -c \
+            'dnf install -y -q /out/*.rpm > /dev/null && ! ldd /usr/bin/edge-cockpit | grep "not found" && ls /usr/lib/udev/rules.d/60-edge-cockpit.rules'
       - name: The virtual keyboard types what it is told
         working-directory: app/src-tauri
         env:
@@ -74,6 +111,12 @@ jobs:
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: linux
+          name: linux-test
           path: shots
           if-no-files-found: ignore
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: edge-cockpit-linux
+          path: out/
+          if-no-files-found: error
+          retention-days: 14

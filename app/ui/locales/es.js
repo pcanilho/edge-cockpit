@@ -349,6 +349,10 @@ export default {
     sameRights: "Mismos permisos que el juego",
     bothAdmin: "Ambos se ejecutan como administrador.",
     neitherAdmin: "Ninguno se ejecuta como administrador.",
+    touchUntold: "No se comprueba en Linux. Si los toques caen en otra pantalla, asocia la pantalla táctil a {name} en los ajustes del escritorio.",
+    keys: "Envío de teclas",
+    keysVirtual: "Llegan al juego por un teclado virtual.",
+    keysX11: "Van por X11. Si el escritorio pide permitir el control remoto, acepta.",
     count: "Instalación · {ready} de {total} listos",
     testSent: "{bind} enviada. mobiGlas debería abrirse en el juego; prueba otra vez para cerrarlo.",
     testNotSent: "No enviada. El mensaje de abajo explica por qué.",
@@ -2223,5 +2227,22 @@ export default {
     skip: "Saltar",
     next: "Siguiente",
     back: "Atrás",
+  },
+  /** On Linux these take the place of the texts with the same name. */
+  linux: {
+    settings: {
+      language: { auto: "Como el sistema" },
+      general: { autostart: "Iniciar al abrir la sesión", setupNote: "Pantalla táctil, juego, perfil de control y envío de teclas" },
+      feedback: {
+        calloutsNote: "Una voz en este PC dice estos avisos. Aterrizaje es altura, tasa de descenso y tren",
+        calloutsNoVoice: "Este PC no tiene una voz que la consola pueda usar, así que no se dice nada",
+      },
+    },
+    send: {
+      blocked: "Linux rechazó la tecla. La comprobación muestra cómo se envían las teclas.",
+      restartAdmin: "Comprobación",
+    },
+    fit: { mixed: "El escritorio no le dio toda la pantalla.", notWhole: "El escritorio no le dio toda la pantalla." },
+    sig: { nogame: "Aún no en Linux", nogameNote: "Esta versión no puede leer la ventana del juego." },
   },
 };

@@ -553,6 +553,12 @@ mod tests {
       {"id":5,"star_system_name":"Castra","displayname":"Elsewhere","is_available_live":1,"is_visible":1}]}"#;
     const NOW: u64 = 1_800_000_000;
 
+    #[test]
+    fn https_is_ready() {
+        // Building the client is where a TLS library that is missing or not set up stops the app.
+        let _ = client();
+    }
+
     fn rows() -> Vec<PriceRow> {
         let d = |h: u64| NOW - h * 3600;
         parse_uex(format!(r#"{{"status":"ok","data":[

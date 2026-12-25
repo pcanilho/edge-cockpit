@@ -25,7 +25,7 @@ test('every key the UI asks for has English text', () => {
 });
 
 test('every English text is used', () => {
-  const used = k => src.includes(`'${k}'`) || html.includes(`"${k}"`) || (k.startsWith('css.') && css.includes(`var(--t-${k.slice(4)})`));
+  const used = k => (k.startsWith('linux.') && all.has(k.slice(6))) || src.includes(`'${k}'`) || html.includes(`"${k}"`) || (k.startsWith('css.') && css.includes(`var(--t-${k.slice(4)})`));
   const prefixes = [...src.matchAll(/`([\w.]+)\.\$\{/g), ...src.matchAll(/\bgroup\('([\w.]+)'\)/g), ...src.matchAll(/\btextsOf\([^;]*?, '([\w.]+)'\)/g)].map(m => m[1] + '.');
   const unused = [...all].filter(k => !used(k) && !prefixes.some(p => k.startsWith(p)));
   assert.deepEqual(unused, []);
@@ -39,4 +39,12 @@ test('lookups fill names, counts and places in order', () => {
   assert.match(tro('hangar.place', 23), /23rd/);
   assert.equal(trf('ed.saved')({ name: 'Hauler' }), 'Hauler saved');
   assert.equal(group('tp.ann').pwr, 'Power');
+});
+
+test('on Linux no text speaks of Windows or its paths', async () => {
+  globalThis.location = { search: '?linux' };
+  const linux = await import('../ui/lib/i18n.js?linux');
+  assert.equal(linux.tr('settings.general.autostart'), 'Start when I sign in');
+  assert.match(linux.tr('settings.about.reportNote'), /Documents\/Edge Cockpit\/report\.txt/);
+  assert.deepEqual(linux.keys().filter(k => /Windows|\\/.test(linux.tr(k))), []);
 });

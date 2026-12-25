@@ -1,11 +1,13 @@
 # cargo-deny: known vulnerabilities, licences, and where crates come from.
 [graph]
-targets = ["x86_64-pc-windows-msvc"]
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
 
 [advisories]
 # Unmaintained crates deep in Tauri's tree are reported but don't fail the build.
 unmaintained = "workspace"
-ignore = []
+ignore = [
+  { id = "RUSTSEC-2024-0422", reason = "gtk-layer-shell: finished rather than broken, a thin binding to the system library. Its successor needs GTK 4, and Tauri is on GTK 3." },
+]
 
 [licenses]
 allow = [

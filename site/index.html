@@ -22,7 +22,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preload" href="fonts/chakra-petch-700.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css?v={{STAMP}}">
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Edge Cockpit","operatingSystem":"Windows 10, Windows 11","applicationCategory":"GameApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"softwareVersion":"{{VERSION}}","downloadUrl":"{{SETUP_URL}}","license":"https://www.gnu.org/licenses/gpl-3.0.html"}</script>
+<!--linux--><script>if (/Linux/.test(navigator.userAgent) && !/Android/.test(navigator.userAgent)) document.documentElement.dataset.os = 'linux';</script><!--/linux-->
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Edge Cockpit","operatingSystem":"{{SYSTEMS}}","applicationCategory":"GameApplication","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"softwareVersion":"{{VERSION}}","downloadUrl":"{{SETUP_URL}}","license":"https://www.gnu.org/licenses/gpl-3.0.html"}</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -51,14 +52,20 @@
     <h1>Your ship's console, <span>on a touchscreen.</span></h1>
     <p class="lead">Presses your own keybinds without taking focus from the game. With telemetry on, it shows what your ship is really doing.</p>
     <div class="cta">
-      <a class="key primary" href="{{SETUP_URL}}" data-rel="setup">
+      <!--linux--><a class="key primary for-linux" href="{{APPIMAGE_URL}}" data-rel="appimage">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Download for Linux (beta)
+      </a><!--/linux-->
+      <a class="key primary for-windows" href="{{SETUP_URL}}" data-rel="setup">
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Download for Windows
       </a>
+      <!--linux--><a class="key for-windows" href="#linux">Linux (beta)</a><span class="pair for-linux" translate="no"><a class="key" href="{{DEB_URL}}" data-rel="deb">.deb</a><a class="key" href="{{RPM_URL}}" data-rel="rpm">.rpm</a></span><!--/linux-->
       <a class="key" href="#install">How to install</a>
       <!--store--><a class="store" href="{{STORE_URL}}"><img src="img/ms-store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44"></a><!--/store-->
     </div>
-    <p class="meta" data-rel="meta"><span data-rel="version">{{VERSION}}</span>{{DATE_SEP}}<span data-rel="date">{{DATE}}</span> · Windows 10 and 11 · <a href="{{PORTABLE_URL}}" data-rel="portable">Portable exe</a> · <a href="{{RELEASE_URL}}" data-rel="notes">Release notes</a></p>
+    <p class="meta for-windows" data-rel="meta"><span data-rel="version">{{VERSION}}</span>{{DATE_SEP}}<span data-rel="date">{{DATE}}</span> · Windows 10 and 11 · <a href="{{PORTABLE_URL}}" data-rel="portable">Portable exe</a> · <a href="{{RELEASE_URL}}" data-rel="notes">Release notes</a></p>
+    <!--linux--><p class="meta for-linux"><span data-rel="version">{{VERSION}}</span>{{DATE_SEP}}<span data-rel="date">{{DATE}}</span> · AppImage · <a href="{{SETUP_URL}}" data-rel="setup">Windows</a> · <a href="{{RELEASE_URL}}" data-rel="notes">Release notes</a></p><!--/linux-->
     <ul class="pills" aria-label="At a glance">
       <li>Free</li><li>Open source</li><li>No account</li><li>Star Citizen 5.0 telemetry</li><li>5 languages</li>
     </ul>
@@ -177,7 +184,11 @@
 <section id="install" class="install">
   <h2 class="plate-title">Install</h2>
   <ol class="steps">
-    <li>
+    <!--linux--><li class="for-linux">
+      <b>Download and start it</b>
+      <span>Make the AppImage executable, or install the .deb or .rpm. <a href="https://github.com/pcanilho/edge-cockpit/blob/main/docs/linux.md">How to install</a></span>
+    </li><!--/linux-->
+    <li class="for-windows">
       <b>Download and run the installer</b>
       <span>SmartScreen warns, as the app isn't code signed: <em>More info</em>, <em>Run anyway</em>.</span>
     </li>
@@ -195,9 +206,23 @@
     </li>
   </ol>
   <div class="cta center">
-    <a class="key primary" href="{{SETUP_URL}}" data-rel="setup">Download <span data-rel="version">{{VERSION}}</span></a>
+    <!--linux--><a class="key primary for-linux" href="{{APPIMAGE_URL}}" data-rel="appimage">Download <span data-rel="version">{{VERSION}}</span></a><!--/linux-->
+    <a class="key primary for-windows" href="{{SETUP_URL}}" data-rel="setup">Download <span data-rel="version">{{VERSION}}</span></a>
     <!--store--><a class="store" href="{{STORE_URL}}"><img src="img/ms-store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44"></a><!--/store-->
   </div>
+  <!--linux-->
+  <div class="linux" id="linux">
+    <div>
+      <b>Linux (beta)</b>
+      <p>The same console on KDE Plasma, GNOME, Hyprland and Sway. It finds the game in its Wine or Proton prefix. Tested on virtual GNOME and Sway desktops, not yet with the real game. <a href="https://github.com/pcanilho/edge-cockpit/blob/main/docs/linux.md">How to install</a></p>
+    </div>
+    <div class="cta" translate="no">
+      <a class="key" href="{{APPIMAGE_URL}}" data-rel="appimage">AppImage</a>
+      <a class="key" href="{{DEB_URL}}" data-rel="deb">.deb</a>
+      <a class="key" href="{{RPM_URL}}" data-rel="rpm">.rpm</a>
+    </div>
+  </div>
+  <!--/linux-->
 </section>
 
 <section id="safety" class="safety">

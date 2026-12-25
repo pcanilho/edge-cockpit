@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "bundle": {
+    "targets": ["appimage", "deb", "rpm"],
+    "category": "Utility",
+    "license": "GPL-3.0-or-later",
+    "homepage": "https://edge-cockpit.com",
+    "linux": {
+      "appimage": { "bundleMediaFramework": true },
+      "deb": {
+        "depends": ["libgtk-layer-shell0", "gstreamer1.0-plugins-base", "gstreamer1.0-plugins-good"],
+        "files": {
+          "/usr/lib/udev/rules.d/60-edge-cockpit.rules": "installer/60-edge-cockpit.rules",
+          "/usr/lib/modules-load.d/edge-cockpit.conf": "installer/linux-modules.conf"
+        },
+        "postInstallScript": "installer/linux-install.sh"
+      },
+      "rpm": {
+        "depends": ["gtk-layer-shell", "gstreamer1-plugins-base", "gstreamer1-plugins-good"],
+        "files": {
+          "/usr/lib/udev/rules.d/60-edge-cockpit.rules": "installer/60-edge-cockpit.rules",
+          "/usr/lib/modules-load.d/edge-cockpit.conf": "installer/linux-modules.conf"
+        },
+        "postInstallScript": "installer/linux-install.sh"
+      }
+    }
+  }
+}

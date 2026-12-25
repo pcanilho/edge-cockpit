@@ -656,6 +656,30 @@ if (shots) await page.screenshot({ path: join(shots, 'setup.png') });
 await page.click('#su-done');
 if (!(await page.evaluate(() => document.getElementById('setup').hidden))) problems.push('Done does not close the setup check');
 
+// On Linux the settings and the setup check have words of their own, which must fit too.
+{
+  const pg = await browser.newPage({ viewport: { width: 2560, height: 720 } });
+  await pg.goto(base + '?demo=ship&linux');
+  await pg.waitForFunction(() => document.body.dataset.ready);
+  for (const sec of ['general', 'feedback', 'binds', 'profile', 'about']) {
+    await pg.evaluate(sec => { document.getElementById('sheet').hidden = false; window.xfd.showSection(sec); }, sec);
+    await checkLabels(`Linux settings: ${sec}`, true, pg);
+    if (shots) await pg.screenshot({ path: join(shots, `linux-${sec}.png`) });
+  }
+  if (await pg.isVisible('#act-admin')) problems.push('Linux: Run as administrator shows');
+  await pg.evaluate(() => {
+    document.getElementById('sheet').hidden = true;
+    window.xfdTestDisplays = { picked: null, current: 'XENEON EDGE', touch_ok: true, list: [{ id: 'XENEON EDGE', name: 'XENEON EDGE', width: 2560, height: 720, primary: false, touch: false }] };
+    window.xfd.setup();
+  });
+  await pg.waitForTimeout(150);
+  const rows = await pg.evaluate(() => [...document.querySelectorAll('#su-rows .su-row')].map(r => r.querySelector('b').textContent));
+  if (rows.length !== 5 || rows[4] !== T('setup.keys')) problems.push(`Linux: setup check is wrong: ${JSON.stringify(rows)}`);
+  await checkLabels('Linux setup check', false, pg);
+  if (shots) await pg.screenshot({ path: join(shots, 'linux-setup.png') });
+  await pg.close();
+}
+
 // The controls legend follows the first setup check: ten samples, nothing cut off, Got it closes it for good.
 const legend = await page.evaluate(() => ({ shown: !document.getElementById('legend').hidden, rows: document.querySelectorAll('#lgd-rows .lgd-row').length }));
 if (!legend.shown || legend.rows !== 10) problems.push(`controls legend after the setup check is wrong: ${JSON.stringify(legend)}`);

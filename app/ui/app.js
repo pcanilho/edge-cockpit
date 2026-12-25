@@ -32,7 +32,7 @@ import { reportText, issueBody } from './lib/report.js';
 import * as history from './lib/history.js';
 import * as sig from './signature.js';
 import { tally as tallyFinds } from './lib/signature.js';
-import { tr, trn, trf, group, applyDom, DATES, NUMS } from './lib/i18n.js';
+import { tr, trn, trf, group, applyDom, DATES, LINUX, NUMS } from './lib/i18n.js';
 
 // The page's own text, from the strings table, before anything reads it.
 applyDom();
@@ -392,7 +392,7 @@ function failed(err, k, node) {
   flash(node, 'error');
   tick('error');
   if (msg === 'no-game') toast(tr('send.noGame'), { label: tr('send.testMode'), run: () => setOpt('anywhere', true) });
-  else if (msg === 'blocked') toast(tr('send.blocked'), { label: tr('send.restartAdmin'), run: bridge.runAsAdmin });
+  else if (msg === 'blocked') toast(tr('send.blocked'), { label: tr('send.restartAdmin'), run: LINUX ? showSetup : bridge.runAsAdmin });
   else if (msg === 'unbound') toast(tr('send.unbound', { key: k.label }), { label: tr('send.addBinds'), run: installBinds });
   else toast(msg);
 }
@@ -1827,6 +1827,7 @@ async function paintSetup() {
       : fitWrong(d) ? ['warn', tr('setup.wrongSize', { w: d.fit.got[0], h: d.fit.got[1], screen: cur.name }), tr('setup.shouldBe', { w: d.fit.want[0], h: d.fit.want[1] }), tr('settings.screen.refit'), refit]
       : ['ok', tr('setup.fills', { screen: cur.name }), (cur.scale ? tr('setup.sizeScale', { w: cur.width, h: cur.height, scale: cur.scale }) : tr('setup.size', { w: cur.width, h: cur.height })) + scales],
     !d ? ['unknown', tr('setup.touch'), tr('setup.inApp')]
+      : LINUX ? ['unknown', tr('setup.touch'), tr('setup.touchUntold', { name: cur?.name ?? '' })]
       : !touch ? ['warn', tr('setup.noTouch'), tr('setup.noTouchNote')]
       : !d.touch_ok ? ['warn', tr('settings.screen.touchElsewhere'), tr('setup.touchWrong', { name: touch.name }), tr('settings.screen.fixTouch'), () => bridge.fixTouch()]
       : ['ok', tr('setup.touchFound'), tr('setup.touchFoundNote', { name: touch.name, w: touch.width, h: touch.height })],
@@ -1836,7 +1837,8 @@ async function paintSetup() {
       : h.mouse.length ? ['warn', tr('setup.pickAgain'), tr('setup.givesBack', { keys: listOf(h.mouse) }), tr('send.addBinds'), installBinds]
       : h.held.length ? ['warn', tr('setup.pickAgain'), tr('setup.alsoFire', { keys: listOf(h.held, 2) }), tr('send.addBinds'), installBinds]
       : ['ok', tr('setup.allBound'), trn('setup.allBoundNote', h.total)],
-    info.game_elevated == null ? ['unknown', tr('setup.admin'), tr('setup.adminInFront')]
+    LINUX ? ['ok', tr('setup.keys'), tr(info.keyboard ? 'setup.keysVirtual' : 'setup.keysX11')]
+      : info.game_elevated == null ? ['unknown', tr('setup.admin'), tr('setup.adminInFront')]
       : info.game_elevated && !info.elevated ? ['warn', tr('setup.gameAdmin'), tr('setup.gameAdminNote'), tr('send.restartAdmin'), bridge.runAsAdmin]
       : ['ok', tr('setup.sameRights'), info.elevated ? tr('setup.bothAdmin') : tr('setup.neitherAdmin')],
   ];
@@ -2683,7 +2685,7 @@ async function poll() {
   paintChannel();
   // Turned on or off outside the console: read it again when the game starts.
   if (info.running && !JSON.parse(was).running && !onPhone) setupSeen = await bridge.telemetrySetup().catch(() => setupSeen);
-  $('act-admin').hidden = info.elevated;
+  $('act-admin').hidden = info.elevated || LINUX;
   if (!info.running && !game.menu) { game = { ...EMPTY, me: game.me, dropped: game.dropped }; follow(false); showRecap(); }
   paintPrompt();
   paintStatus();
@@ -2982,6 +2984,7 @@ bridge.onKeySent(perf.keySent);
 const prefs = await bridge.getPrefs().catch(() => ({ autostart: false, screen_off: false, backlight: null, version: '' }));
 opts.autostart = prefs.autostart; opts.screen_off = prefs.screen_off;
 $('version').textContent = prefs.version;
+$('act-admin').hidden = LINUX;
 if (prefs.backlight === false) $('screen-note').textContent = tr('settings.screen.noBacklight');
 const fresh = store.get('whats-new', null);
 if (fresh?.fresh && fresh.version === prefs.version) {

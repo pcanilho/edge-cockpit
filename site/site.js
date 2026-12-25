@@ -104,6 +104,10 @@
       if (setup) set('setup', a => { a.href = setup.browser_download_url; });
       if (portable) set('portable', a => { a.href = portable.browser_download_url; });
       if (sums) set('sums', a => { a.href = sums.browser_download_url; });
+      for (const kind of ['AppImage', 'deb', 'rpm']) {
+        const file = asset(new RegExp(`\\.${kind}$`));
+        if (file) set(kind.toLowerCase(), a => { a.href = file.browser_download_url; });
+      }
       set('notes', a => { a.href = rel.html_url; });
       set('version', s => { s.textContent = rel.tag_name; });
       const d = new Date(rel.published_at);

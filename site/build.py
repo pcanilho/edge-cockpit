@@ -45,7 +45,8 @@ OG_LOCALE = {"en": "en_GB", "pt-PT": "pt_PT", "fr": "fr_FR", "de": "de_DE", "es"
 def release_fields(path):
     latest = f"{REPO}/releases/latest"
     f = {"VERSION": "Latest release", "DATE": "", "DATE_SEP": "", "RELEASE_URL": latest,
-         "SETUP_URL": latest, "PORTABLE_URL": latest, "SUMS_URL": latest}
+         "SETUP_URL": latest, "PORTABLE_URL": latest, "SUMS_URL": latest,
+         "APPIMAGE_URL": "", "DEB_URL": "", "RPM_URL": "", "SYSTEMS": "Windows 10, Windows 11"}
     try:
         rel = json.loads(Path(path).read_text(encoding="utf-8")) if path else {}
     except (OSError, ValueError):
@@ -65,6 +66,11 @@ def release_fields(path):
             f["PORTABLE_URL"] = url
         elif name.startswith("SHA256SUMS"):
             f["SUMS_URL"] = url
+        for end in ("AppImage", "deb", "rpm"):
+            if name.endswith("." + end):
+                f[end.upper() + "_URL"] = url
+    if f["APPIMAGE_URL"]:
+        f["SYSTEMS"] += ", Linux"
     return f
 
 
@@ -115,6 +121,11 @@ def localize(name, lang, t, fields, tags):
         page = re.sub(r"<!--store-->|<!--/store-->", "", page)
     else:
         page = re.sub(r"<!--store-->.*?<!--/store-->", "", page, flags=re.S)
+    # Linux shows once the latest release has its files.
+    if fields["APPIMAGE_URL"]:
+        page = re.sub(r"<!--linux-->|<!--/linux-->", "", page)
+    else:
+        page = re.sub(r"<!--linux-->.*?<!--/linux-->", "", page, flags=re.S)
     root = "../" if i18n.LANGS[lang][1] else ""
     base = fields["BASE_URL"]
     f = dict(fields)

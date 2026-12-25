@@ -20,13 +20,13 @@ tauri-build = { version = "2.7", features = [] }
 [dependencies]
 tauri = { version = "2.12", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2.5"
-tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls", "system-proxy"] }
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["system-proxy"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # Game.log lines: every marker in one pass (already in the build through regex).
 aho-corasick = "1"
 # The Verse page's prices and server status; the same client the updater uses.
-reqwest = { version = "0.13", default-features = false, features = ["native-tls", "system-proxy"] }
+reqwest = { version = "0.13", default-features = false, features = ["system-proxy"] }
 # Phones as extra screens: the link on the home network, pairing and its QR code.
 tokio = { version = "1", features = ["net", "io-util", "time", "sync"] }
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
@@ -43,6 +43,11 @@ prost = { version = "0.14", default-features = false, features = ["derive", "std
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+# HTTPS through the system's own TLS.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["native-tls"] }
+reqwest = { version = "0.13", default-features = false, features = ["native-tls"] }
 
 [target.'cfg(windows)'.dependencies]
 # The console's web page at rest: the same versions the window library uses.
@@ -82,6 +87,9 @@ windows = { version = "0.101", features = [
 # A window that never takes the focus on Wayland; the same GTK the window library uses.
 gtk = "0.18"
 gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
+# HTTPS without the system's OpenSSL, whose version differs between distributions.
+tauri-plugin-updater = { version = "2.14", default-features = false, features = ["rustls-tls"] }
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
 # Key presses: the virtual keyboard, and which window is in front.
 libc = "0.2"
 x11rb = { version = "0.14", default-features = false, features = ["xtest"] }

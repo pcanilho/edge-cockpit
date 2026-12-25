@@ -349,6 +349,10 @@ export default {
     sameRights: "Mêmes droits que le jeu",
     bothAdmin: "Les deux tournent en administrateur.",
     neitherAdmin: "Aucun ne tourne en administrateur.",
+    touchUntold: "Non vérifié sous Linux. Si les touchers arrivent sur un autre écran, associez l'écran tactile à {name} dans les réglages du bureau.",
+    keys: "Envoi des touches",
+    keysVirtual: "Elles arrivent au jeu par un clavier virtuel.",
+    keysX11: "Elles passent par X11. Si le bureau demande d'autoriser le contrôle à distance, acceptez.",
     count: "Installation · {ready} sur {total} prêts",
     testSent: "{bind} envoyée. mobiGlas devrait s'ouvrir en jeu ; testez à nouveau pour le fermer.",
     testNotSent: "Pas envoyée. Le message en bas explique pourquoi.",
@@ -2224,5 +2228,22 @@ export default {
     skip: "Passer",
     next: "Suivant",
     back: "Retour",
+  },
+  /** On Linux these take the place of the texts with the same name. */
+  linux: {
+    settings: {
+      language: { auto: "Comme le système" },
+      general: { autostart: "Lancer à l'ouverture de session", setupNote: "Écran tactile, jeu, profil de contrôle et envoi des touches" },
+      feedback: {
+        calloutsNote: "Une voix de ce PC les annonce. Atterrissage : hauteur, taux de descente et train",
+        calloutsNoVoice: "Ce PC n'a pas de voix utilisable par la console, rien n'est donc annoncé",
+      },
+    },
+    send: {
+      blocked: "Linux a refusé la touche. La vérification montre comment les touches sont envoyées.",
+      restartAdmin: "Vérification",
+    },
+    fit: { mixed: "Le bureau ne lui a pas donné tout l'écran.", notWhole: "Le bureau ne lui a pas donné tout l'écran." },
+    sig: { nogame: "Pas encore sous Linux", nogameNote: "Cette version ne peut pas lire la fenêtre du jeu." },
   },
 };

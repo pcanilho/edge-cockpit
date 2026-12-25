@@ -1,0 +1,2 @@
+# Lets the player signed in at this PC make a virtual keyboard, which is how Edge Cockpit presses keys.
+KERNEL=="uinput", SUBSYSTEM=="misc", TAG+="uaccess", OPTIONS+="static_node=uinput"

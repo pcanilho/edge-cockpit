@@ -139,7 +139,7 @@ class Desktop:
         self.run.mkdir(mode=0o700)
         self.env = {k: v for k, v in os.environ.items() if k in ("PATH", "LANG")} | {
             "HOME": str(home), "XDG_RUNTIME_DIR": str(self.run), "XDG_CONFIG_HOME": str(home / ".config"), "XDG_SESSION_TYPE": "wayland",
-            "LIBGL_ALWAYS_SOFTWARE": "1", "NO_AT_BRIDGE": "1", "TAURI_WEBVIEW_AUTOMATION": "true",
+            "LIBGL_ALWAYS_SOFTWARE": "1", "NO_AT_BRIDGE": "1", "TAURI_WEBVIEW_AUTOMATION": "true", "APPIMAGE_EXTRACT_AND_RUN": "1",
         }
         bus = self.start("bus", "dbus-daemon", "--session", "--nofork", "--print-address=1", stdout=subprocess.PIPE)
         self.env["DBUS_SESSION_BUS_ADDRESS"] = bus.stdout.readline().decode().strip()
