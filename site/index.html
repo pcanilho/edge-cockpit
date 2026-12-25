@@ -60,12 +60,12 @@
         <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         Download for Windows
       </a>
-      <!--linux--><a class="key for-windows" href="#linux">Linux (beta)</a><a class="key for-linux" href="{{SETUP_URL}}" data-rel="setup" translate="no">Windows</a><!--/linux-->
+      <!--linux--><a class="key for-windows" href="#linux">Linux (beta)</a><span class="pair for-linux" translate="no"><a class="key" href="{{DEB_URL}}" data-rel="deb">.deb</a><a class="key" href="{{RPM_URL}}" data-rel="rpm">.rpm</a></span><!--/linux-->
       <a class="key" href="#install">How to install</a>
-      <!--store--><a class="store for-windows" href="{{STORE_URL}}"><img src="img/ms-store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44"></a><!--/store-->
+      <!--store--><a class="store" href="{{STORE_URL}}"><img src="img/ms-store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44"></a><!--/store-->
     </div>
     <p class="meta for-windows" data-rel="meta"><span data-rel="version">{{VERSION}}</span>{{DATE_SEP}}<span data-rel="date">{{DATE}}</span> · Windows 10 and 11 · <a href="{{PORTABLE_URL}}" data-rel="portable">Portable exe</a> · <a href="{{RELEASE_URL}}" data-rel="notes">Release notes</a></p>
-    <!--linux--><p class="meta for-linux"><span data-rel="version">{{VERSION}}</span>{{DATE_SEP}}<span data-rel="date">{{DATE}}</span> · AppImage, <a href="{{DEB_URL}}" data-rel="deb">.deb</a>, <a href="{{RPM_URL}}" data-rel="rpm">.rpm</a> · <a href="{{RELEASE_URL}}" data-rel="notes">Release notes</a></p><!--/linux-->
+    <!--linux--><p class="meta for-linux"><span data-rel="version">{{VERSION}}</span>{{DATE_SEP}}<span data-rel="date">{{DATE}}</span> · AppImage · <a href="{{SETUP_URL}}" data-rel="setup">Windows</a> · <a href="{{RELEASE_URL}}" data-rel="notes">Release notes</a></p><!--/linux-->
     <ul class="pills" aria-label="At a glance">
       <li>Free</li><li>Open source</li><li>No account</li><li>Star Citizen 5.0 telemetry</li><li>5 languages</li>
     </ul>
@@ -205,9 +205,10 @@
       <span>The console wakes on the right page.</span>
     </li>
   </ol>
-  <div class="cta center for-windows">
-    <a class="key primary" href="{{SETUP_URL}}" data-rel="setup">Download <span data-rel="version">{{VERSION}}</span></a>
-    <!--store--><a class="store for-windows" href="{{STORE_URL}}"><img src="img/ms-store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44"></a><!--/store-->
+  <div class="cta center">
+    <!--linux--><a class="key primary for-linux" href="{{APPIMAGE_URL}}" data-rel="appimage">Download <span data-rel="version">{{VERSION}}</span></a><!--/linux-->
+    <a class="key primary for-windows" href="{{SETUP_URL}}" data-rel="setup">Download <span data-rel="version">{{VERSION}}</span></a>
+    <!--store--><a class="store" href="{{STORE_URL}}"><img src="img/ms-store-badge.svg" alt="Download from the Microsoft Store" width="161" height="44"></a><!--/store-->
   </div>
   <!--linux-->
   <div class="linux" id="linux">
