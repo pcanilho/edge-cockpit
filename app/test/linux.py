@@ -27,10 +27,11 @@ import tempfile
 import time
 import urllib.request
 from pathlib import Path
+from xml.etree import ElementTree
 
 GAME = "drive_c/Program Files/Roberts Space Industries/StarCitizen/LIVE"
-PASSPHRASE = "test & passphrase"
 LOG = Path(__file__).parent / "fixtures/game-4.10.filtered.log"
+ATTRIBUTES = LOG.parent / "attributes.xml"
 SWAY = """
 output HEADLESS-1 mode --custom 1920x1080 position 0 0
 output HEADLESS-2 mode --custom 2560x720 position 0 1080
@@ -287,9 +288,7 @@ def player(home, port):
     profile = game / "user/client/0/Profiles/default"
     profile.mkdir(parents=True)
     (game / "user.cfg").write_text(f"grpc.client.server.port={port}\n")
-    (profile / "attributes.xml").write_text(
-        f'<Attributes>\n <Attr name="GameTelemetryPassphrase" value="{PASSPHRASE.replace("&", "&amp;")}"/>\n</Attributes>\n'
-    )
+    shutil.copy(ATTRIBUTES, profile)
     shutil.copy(LOG, game / "Game.log")
     return game
 
@@ -311,7 +310,7 @@ def main():
     desk = {"sway": Sway, "gnome": Gnome}[a.desktop](home)
     try:
         calls = open(home / "calls", "w+")
-        desk.start("mock", a.mock, PASSPHRASE, stdout=calls)
+        desk.start("mock", a.mock, ElementTree.parse(ATTRIBUTES).find("Attr").get("value"), stdout=calls)
         said = lambda: (home / "calls").read_text().split()
         game = player(home, until("the mock game", said)[0])
         driver = free_port()
