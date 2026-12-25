@@ -145,5 +145,7 @@
  "Back to Edge Cockpit": "Retour à Edge Cockpit",
  "Not found · Edge Cockpit": "Page introuvable · Edge Cockpit",
  "Off course": "Hors trajectoire",
- "No page here. <a href=\"{{HOME_URL}}\">Back to Edge Cockpit</a>": "Aucune page ici. <a href=\"{{HOME_URL}}\">Retour à Edge Cockpit</a>"
+ "No page here. <a href=\"{{HOME_URL}}\">Back to Edge Cockpit</a>": "Aucune page ici. <a href=\"{{HOME_URL}}\">Retour à Edge Cockpit</a>",
+ "Linux (beta)": "Linux (bêta)",
+ "The same console on KDE Plasma, GNOME, Hyprland and Sway. It finds the game in its Wine or Proton prefix. Tested on virtual GNOME and Sway desktops, not yet with the real game. <a href=\"https://github.com/pcanilho/edge-cockpit/blob/main/docs/linux.md\">How to install</a>": "La même console sous KDE Plasma, GNOME, Hyprland et Sway. Elle trouve le jeu dans son préfixe Wine ou Proton. Testée sur des bureaux virtuels GNOME et Sway, pas encore avec le vrai jeu. <a href=\"https://github.com/pcanilho/edge-cockpit/blob/main/docs/linux.md\">Comment installer</a>"
 }
