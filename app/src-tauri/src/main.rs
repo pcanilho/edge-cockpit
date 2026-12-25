@@ -17,8 +17,14 @@ mod telemetry;
 mod world;
 #[cfg(target_os = "linux")]
 mod linux;
+#[cfg(target_os = "linux")]
+mod linux_input;
 #[cfg(windows)]
 mod win;
+#[cfg(target_os = "linux")]
+use linux_input as input;
+#[cfg(windows)]
+use win as input;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -141,6 +147,22 @@ fn game_focused() -> bool {
     {
         win::foreground_exe().is_some_and(|e| e.to_ascii_lowercase().ends_with("\\starcitizen.exe"))
     }
+    #[cfg(target_os = "linux")]
+    {
+        linux_input::game_in_front()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        false
+    }
+}
+
+/// Whether the game runs as administrator and the console doesn't, so Windows drops its input.
+fn game_out_of_reach() -> bool {
+    #[cfg(windows)]
+    {
+        !win::is_elevated() && win::foreground_elevated()
+    }
     #[cfg(not(windows))]
     {
         false
@@ -161,9 +183,9 @@ async fn send_key(app: &App, spec: String, mode: String, ms: Option<u64>, anywhe
     if !anywhere && !game_focused() {
         return Err("no-game".into());
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
-        if mode != "up" && !win::is_elevated() && win::foreground_elevated() {
+        if mode != "up" && game_out_of_reach() {
             return Err("blocked".into());
         }
         match mode.as_str() {
@@ -184,7 +206,7 @@ async fn send_key(app: &App, spec: String, mode: String, ms: Option<u64>, anywhe
         }
         Ok(())
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (app, mode, ms, chord);
         Err("not-windows".into())
@@ -350,24 +372,24 @@ async fn wheel(clicks: i32, mods: Option<String>, anywhere: bool) -> Result<(), 
     if !anywhere && !game_focused() {
         return Err("no-game".into());
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
-        if !win::is_elevated() && win::foreground_elevated() {
+        if game_out_of_reach() {
             return Err("blocked".into());
         }
         if held.is_empty() {
-            return win::wheel(clicks);
+            return input::wheel(clicks);
         }
         // Like a chord: the modifier lands a frame before the wheel and leaves a frame after.
         const GAP_MS: u64 = 25;
-        win::send(&held, false)?;
+        input::send(&held, false)?;
         tokio_sleep(GAP_MS).await;
-        let r = win::wheel(clicks);
+        let r = input::wheel(clicks);
         tokio_sleep(GAP_MS).await;
-        let up = win::send(&held, true);
+        let up = input::send(&held, true);
         r.and(up)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (clicks, held);
         Err("not-windows".into())
@@ -377,25 +399,25 @@ async fn wheel(clicks: i32, mods: Option<String>, anywhere: bool) -> Result<(), 
 /// Presses or releases a chord. Modifiers go down a moment before the key and come up a
 /// moment after it: the game reads input once a frame, and a modifier landing in the
 /// same frame as its key is missed (RCtrl+F2 then reads as F2, the starmap).
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 async fn press(chord: &[keys::Key], up: bool) -> Result<(), String> {
     const GAP_MS: u64 = 25;
     let (mods, key) = chord.split_at(chord.len().saturating_sub(1));
     if mods.is_empty() {
-        return win::send(key, up);
+        return input::send(key, up);
     }
     if up {
-        win::send(key, true)?;
+        input::send(key, true)?;
         tokio_sleep(GAP_MS).await;
-        win::send(mods, true)
+        input::send(mods, true)
     } else {
-        win::send(mods, false)?;
+        input::send(mods, false)?;
         tokio_sleep(GAP_MS).await;
-        win::send(key, false)
+        input::send(key, false)
     }
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 async fn tokio_sleep(ms: u64) {
     tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_millis(ms))).await.ok();
 }
@@ -404,8 +426,8 @@ fn release_all(app: &App) {
     let held: Vec<String> = app.held.lock().unwrap().drain().collect();
     for spec in held {
         if let Ok(_c) = keys::chord(&spec) {
-            #[cfg(windows)]
-            let _ = win::send(&_c, true);
+            #[cfg(any(windows, target_os = "linux"))]
+            let _ = input::send(&_c, true);
         }
     }
 }
@@ -1592,8 +1614,8 @@ impl phone::Host for PhoneHost {
         for spec in held {
             if let Ok(_c) = keys::chord(&spec) {
                 self.0.state::<App>().held.lock().unwrap().remove(&spec);
-                #[cfg(windows)]
-                let _ = win::send(&_c, true);
+                #[cfg(any(windows, target_os = "linux"))]
+                let _ = input::send(&_c, true);
             }
         }
     }
@@ -1705,6 +1727,7 @@ fn main() {
             }
             #[cfg(target_os = "linux")]
             {
+                linux_input::device();
                 linux::setup_panel(&w)?;
                 place(&w);
                 linux::show(&w, true);

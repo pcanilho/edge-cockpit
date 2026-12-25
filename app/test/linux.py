@@ -1,17 +1,19 @@
 """Runs the built app on a virtual Linux desktop, linked to CIG's mock game, and presses its keys.
 
-    python3 app/test/linux.py <edge-cockpit> <mock-game> [--desktop sway|gnome] [--shots dir]
+    python3 app/test/linux.py <edge-cockpit> <mock-game> [--game StarCitizen.exe]
+        [--desktop sway|gnome] [--shots dir]
 
 The desktop has no screen: a main display with another X11 window in front, standing in for the
 game, and a 2560 x 720 one for the console. Sway stands for the desktops with layer surfaces (KDE
 Plasma, Hyprland, COSMIC); GNOME has none, and runs as its own window manager, Mutter. The
 player's home has a Wine prefix as the Linux Users Group's helper makes it. Fails when the console
 takes the focus, comes up on the wrong display or size, doesn't find the game or its telemetry, or
-a press doesn't reach the game.
+a press doesn't reach the game. With --game, a Windows program (wine-game.c) then takes the game's
+place in that prefix, and has to get the keys the console sends.
 
 Needs xterm, xwayland and WebKitWebDriver (webkit2gtk-driver); sway, grim and wayvnc, or mutter,
-xdotool, imagemagick and python3-gi. The app must be built with `--features tauri/custom-protocol`,
-or by `tauri build`.
+imagemagick and python3-gi; xdotool; and wine for --game. The app must be built with
+`--features tauri/custom-protocol`, or by `tauri build`.
 """
 
 import argparse
@@ -26,6 +28,7 @@ import sys
 import tempfile
 import time
 import urllib.request
+from itertools import groupby
 from pathlib import Path
 from xml.etree import ElementTree
 
@@ -155,6 +158,15 @@ class Desktop:
         self.start("game", "xterm", "-T", "GAME", "-e", "cat")
         until("the other window in front", lambda: self.focused() == "GAME")
 
+    def wine_game(self, exe):
+        """The stand-in game, running in the player's prefix; the file it writes its input to."""
+        prefix = next(p.parent for p in exe.parents if p.name == "drive_c")
+        self.env |= {"WINEPREFIX": str(prefix), "WINEDEBUG": "-all", "WINEDLLOVERRIDES": "mscoree,mshtml=", "WINEARCH": "win64"}
+        self.start("wineboot", "wine", "wineboot", "-i").wait(90)
+        self.start("wine", "wine", "C:" + str(exe).split("drive_c")[1].replace("/", "\\"), "C:\\input")
+        until("the game in front", lambda: self.focused() == "Star Citizen")
+        return prefix / "drive_c/input"
+
     def stop(self):
         for p in reversed(self.started):
             try:
@@ -218,6 +230,9 @@ class Sway(Desktop):
         until("the mouse", lambda: listens(port))
         return Mouse(port)
 
+    def point_at(self, x, y, _):
+        self.sway(f"seat - cursor set {x} {y}")
+
     def shot(self, file):
         self.ask("grim", "-o", "HEADLESS-2", file)
 
@@ -226,12 +241,12 @@ class Gnome(Desktop):
     def __init__(self, home):
         super().__init__(home)
         self.env["XDG_CURRENT_DESKTOP"] = "GNOME"
-        there = set(Path("/tmp/.X11-unix").glob("X*"))
-        self.start("desktop", "mutter", "--headless", "--wayland", "--virtual-monitor", "1920x1080", "--virtual-monitor", "2560x720")
+        # Mutter knows its own X11 display and key, and gives them to what it starts.
+        tell = f'printf "%s\\n" "$DISPLAY" "$XAUTHORITY" > {home}/tmp && mv {home}/tmp {home}/display; exec sleep infinity'
+        self.start("desktop", "mutter", "--headless", "--wayland", "--virtual-monitor", "1920x1080", "--virtual-monitor", "2560x720", "--", "sh", "-c", tell)
         self.env["WAYLAND_DISPLAY"] = until("a Wayland display", lambda: next((p.name for p in self.run.glob("wayland-?")), None))
-        x = until("X11", lambda: sorted(set(Path("/tmp/.X11-unix").glob("X*")) - there))
-        self.env["DISPLAY"] = ":" + x[0].name[1:]
-        self.env["XAUTHORITY"] = str(until("the X11 key", lambda: next(self.run.glob(".mutter-Xwaylandauth*"), None)))
+        until("X11", (home / "display").exists)
+        self.env["DISPLAY"], self.env["XAUTHORITY"] = (home / "display").read_text().splitlines()
         self.in_front()
 
     def focused(self):
@@ -246,6 +261,9 @@ class Gnome(Desktop):
 
     def mouse(self):
         return GnomeMouse(self.env["DBUS_SESSION_BUS_ADDRESS"], (1920, 0))
+
+    def point_at(self, x, y, mouse):
+        mouse.point(x, y)
 
     def shot(self, file):
         self.ask("import", "-window", self.window(), file)
@@ -272,10 +290,12 @@ class GnomeMouse:
         self.tell("NotifyPointerMotionRelative", "(dd)", (dx, dy))
         time.sleep(0.2)
 
+    def point(self, x, y):
+        self.move(x - self.at[0], y - self.at[1])
+        self.at = (x, y)
+
     def click(self, x, y):
-        to = (self.origin[0] + x, self.origin[1] + y)
-        self.move(to[0] - self.at[0], to[1] - self.at[1])
-        self.at = to
+        self.point(self.origin[0] + x, self.origin[1] + y)
         for down in (True, False):
             self.tell("NotifyPointerButton", "(ib)", (0x110, down))
             time.sleep(0.15)
@@ -297,6 +317,7 @@ def main():
     a = argparse.ArgumentParser()
     a.add_argument("app", type=lambda p: Path(p).resolve())
     a.add_argument("mock", type=lambda p: Path(p).resolve())
+    a.add_argument("--game", type=lambda p: Path(p).resolve(), help="wine-game.c, built")
     a.add_argument("--shots", type=Path)
     a.add_argument("--desktop", choices=["sway", "gnome"], default="sway")
     a = a.parse_args()
@@ -360,6 +381,34 @@ def main():
             desk.sway("output HEADLESS-2 enable")
             check("it goes back when the display does", wait(lambda: size() == [2560, 720]), size())
             check("both without the focus", desk.focused() == "GAME", desk.focused())
+        if a.game:
+            tap = lambda spec: page.ask("key", spec=spec, mode="tap", anywhere=False)
+            check("no key goes to another program", page.ask("key", spec="n", mode="tap", anywhere=False) == {"error": "no-game"})
+            exe = game / "Bin64/StarCitizen.exe"
+            exe.parent.mkdir()
+            shutil.copy(a.game, exe)
+            # A desktop may open it where the pointer is.
+            desk.point_at(800, 600, mouse)
+            typed = desk.wine_game(exe)
+            check("the game is seen in front", wait(lambda: page.ask("game_info")["focused"]))
+            for spec in ["n", "ralt+n", "rctrl+f1", "np_5", "end"]:
+                tap(spec)
+            page.ask("key", spec="b", mode="down", anywhere=False)
+            time.sleep(0.5)
+            page.ask("key", spec="b", mode="up", anywhere=False)
+            # The pointer is where the player left it: a touch on the console doesn't move it.
+            at = dict(l.split("=") for l in desk.ask("xdotool", "getactivewindow", "getwindowgeometry", "--shell").decode().split())
+            desk.point_at(int(at["X"]) + int(at["WIDTH"]) // 2, int(at["Y"]) + int(at["HEIGHT"]) // 2, mouse)
+            until("the pointer in the game", lambda: f"window:{at['WINDOW']}" in desk.ask("xdotool", "getmouselocation").decode().split())
+            page.ask("wheel", clicks=-2, mods="lalt", anywhere=False)
+            tap("mouse4")
+            want = """down:31 up:31 down:e038 down:31 up:31 up:e038 down:e01d down:3b up:3b up:e01d
+                down:4c up:4c down:e04f up:e04f down:30 up:30 down:38 up:38""".split()
+            # A held key repeats, like a real one.
+            keys = lambda: [k for k, _ in groupby(k.removeprefix("key") for k in typed.read_text().split() if k.startswith("key"))]
+            check("keys reach the game in Wine, as the keys they are", wait(lambda: keys() == want), keys())
+            turns = lambda: [k for k in typed.read_text().split() if k.startswith("mouse")]
+            check("and the wheel and a side button", wait(lambda: turns()[-4:] == ["mouse:0400:-120"] * 2 + ["mouse:0040:0", "mouse:0080:0"]), turns())
     finally:
         if a.shots:
             a.shots.mkdir(parents=True, exist_ok=True)
