@@ -27,7 +27,7 @@ fn last_part(p: &str) -> &str {
 }
 
 /// The path without its last part, or None at the top.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 fn parent_of(p: &str) -> Option<&str> {
     let t = p.trim_end_matches(['\\', '/']);
     t.rfind(['\\', '/']).map(|i| &t[..i])
@@ -43,7 +43,11 @@ pub fn candidates(game_dir: Option<&Path>) -> Vec<PathBuf> {
             CHANNELS.iter().map(|c| dir.join(c)).collect()
         };
     }
+    #[cfg(target_os = "linux")]
+    let out: Vec<PathBuf> = crate::linux::installs(ROOTS).iter().flat_map(|r| CHANNELS.iter().map(move |c| r.join(c))).collect();
+    #[cfg(not(target_os = "linux"))]
     let mut out = vec![];
+    #[cfg(not(target_os = "linux"))]
     for d in 'C'..='J' {
         for r in ROOTS {
             for c in CHANNELS {
@@ -68,7 +72,7 @@ pub fn find_channel(game_dir: Option<&Path>) -> Option<PathBuf> {
 }
 
 /// …\StarCitizen\PTU\Bin64\StarCitizen.exe -> …\StarCitizen\PTU
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 pub fn channel_from_exe(exe: &str) -> Option<PathBuf> {
     if !last_part(exe).eq_ignore_ascii_case("StarCitizen.exe") {
         return None;
@@ -81,11 +85,24 @@ pub fn channel_from_exe(exe: &str) -> Option<PathBuf> {
 }
 
 pub fn actionmaps(channel: &Path) -> PathBuf {
-    channel.join(r"user\client\0\Profiles\default\actionmaps.xml")
+    under(channel, &["user", "client", "0", "Profiles", "default", "actionmaps.xml"])
 }
 
 pub fn mappings_dir(channel: &Path) -> PathBuf {
-    channel.join(r"user\client\0\controls\mappings")
+    under(channel, &["user", "client", "0", "controls", "mappings"])
+}
+
+/// A path under `dir`. Where the disk tells `USER` from `user` (Linux; the game has written both),
+/// what is there already wins over the name as given.
+fn under(dir: &Path, parts: &[&str]) -> PathBuf {
+    parts.iter().fold(dir.to_path_buf(), |at, name| {
+        let plain = at.join(name);
+        if cfg!(windows) || plain.exists() {
+            return plain;
+        }
+        let there = fs::read_dir(&at).ok().and_then(|d| d.flatten().find(|e| e.file_name().eq_ignore_ascii_case(name)));
+        there.map_or(plain, |e| e.path())
+    })
 }
 
 /// Puts our keybind file where the game's Control Profiles list finds it, cut to the actions
@@ -313,6 +330,20 @@ mod tests {
             Some(PathBuf::from(r"C:\Games\StarCitizen\PTU"))
         );
         assert_eq!(channel_from_exe(r"C:\Windows\notepad.exe"), None);
+    }
+
+    #[test]
+    fn game_files_under_whatever_case_the_game_wrote() {
+        let ch = std::env::temp_dir().join(format!("ec-case-{}", std::process::id()));
+        let has = |p: &str| ch.join(p).exists();
+        fs::create_dir_all(ch.join("USER/Client/0/Profiles/default")).unwrap();
+        let maps = "<ActionMaps>\n</ActionMaps>\n";
+        fs::write(ch.join("USER/Client/0/Profiles/default/actionmaps.xml"), maps).unwrap();
+        assert_eq!(fs::read_to_string(actionmaps(&ch)).unwrap(), maps);
+        install_binds(&ch).unwrap();
+        assert!(has(&format!("USER/Client/0/controls/mappings/{BINDS_NAME}")));
+        assert_eq!(fs::read_dir(&ch).unwrap().count(), 1, "no second user folder");
+        fs::remove_dir_all(&ch).unwrap();
     }
 
     #[test]

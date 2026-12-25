@@ -21,7 +21,7 @@ By contributing you agree that your work is released under [GPL-3.0-or-later](LI
 
 ## Requirements for a change
 
-- **Tests.** New behaviour comes with tests, and a bug fix comes with a test that fails without it. Rust tests live next to the code in `app/src-tauri/src` (`cargo test`), the Game.log reader, role pages and ship lookup in `app/test/*.test.js` (`npm test`), and the rendered console in `app/test/ui.mjs` (`npm run test:ui`).
+- **Tests.** New behaviour comes with tests, and a bug fix comes with a test that fails without it. Rust tests live next to the code in `app/src-tauri/src` (`cargo test`), the Game.log reader, role pages and ship lookup in `app/test/*.test.js` (`npm test`), and the rendered console in `app/test/ui.mjs` (`npm run test:ui`). `app/test/linux.py` runs the built app on a virtual Linux desktop against CIG's mock game.
 - **No warnings.** `cargo clippy -- -D warnings` must be clean, and CI fails on any warning.
 - **Style.** Format Rust with `cargo fmt`. UI code is plain HTML, CSS and JS with no framework and no remote code. Every label must fit on every page; `npm run test:ui` checks it.
 - **Cost.** The `bench` check plays the same flight on your build and on the base, 20 updates a second, and fails when a page changes more of the DOM, redraws 3D more often, takes far more CPU time or leaks memory. If the cost is meant, a maintainer labels the pull request `perf-change`. The limits are in `app/test/bench-compare.mjs`.
@@ -40,7 +40,7 @@ npm run test:ui        # every page renders with full labels (needs Playwright)
 node test/bench.mjs ../../base/app/ui ui   # cost per page against another synced checkout
 cd src-tauri
 cargo test --locked
-cargo clippy --locked -- -D warnings   # Windows only, like the app
+cargo clippy --locked -- -D warnings
 ```
 
 CI also runs CodeQL, cargo-deny, zizmor, gitleaks, dependency review and OpenSSF Scorecard on every change.

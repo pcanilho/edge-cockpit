@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **Runs on Linux, from source for now.** The console finds the game in its Wine or Proton prefix (Linux Users Group helper, Lutris, Heroic, Faugus, Bottles, Steam), links to its telemetry, and never takes the focus from it. Tested on Sway and GNOME. Actions the game doesn't take through telemetry don't work yet.
+
 ## 0.16.0
 
 - **Approach shows the ground you flew over.** The height you measured draws the ground behind the ship, with the path down and where it meets the ground at this rate. Ahead of the ship nothing is measured, and the page says so.
