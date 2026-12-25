@@ -309,6 +309,7 @@ export default {
     ended: "Terminou",
   },
   setup: {
+    phonesOnly: "A consola não aparece neste PC. O ícone na área de notificação mostra-a",
     label: "Instalação",
     title: "Configurar o Edge Cockpit",
     testKey: "Testar uma tecla",
@@ -614,6 +615,9 @@ export default {
     lightOff: "Desligado: só a consola escurece",
   },
   displays: {
+    phones: "Só telemóveis e tablets",
+    phonesNote: "Sai deste PC ao fechar as definições. O ícone na área de notificação trá-la de volta",
+    phonesPair: "Emparelhe primeiro um em Dispositivos",
     auto: "Automático",
     now: "Agora {name}",
     finds: "Encontra o ecrã tátil",

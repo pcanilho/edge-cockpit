@@ -22,9 +22,12 @@ export async function open(c) {
   const v = await c.phonesView().catch(() => null);
   const edge = d?.list?.find(EDGE);
   const shown = c.shipPages();
+  c.store.set('phonesOnlyAsked', true);
+  // Settings may have changed it since the welcome screen last asked.
+  const kept = d?.phones_only ? 'phone' : c.store.get('screenKind', null);
   state = {
     step: 1, d, v,
-    kind: ['edge', 'monitor', 'phone'].includes(c.store.get('screenKind', null)) ? c.store.get('screenKind') : edge || !d?.list?.length ? 'edge' : 'monitor',
+    kind: kept === 'edge' || kept === 'monitor' || (kept === 'phone' && d?.phones_only !== false) ? kept : edge || !d?.list?.length ? 'edge' : 'monitor',
     edgeFound: !!edge,
     extra: !!v?.enabled,
     mode: shown.length === c.swipe.length ? 'every' : shown.length ? 'pick' : 'blank',
@@ -43,7 +46,7 @@ function close(done) {
   clearInterval(qrTimer); qrTimer = 0;
   root?.remove(); root = null;
   const s = state; state = null;
-  if (done) ctx.apply({ kind: s.kind, pages: s.mode === 'every' ? ctx.swipe : s.mode === 'pick' ? ctx.swipe.filter(p => s.picked.has(p)) : [] });
+  if (done) ctx.apply({ kind: s.kind, phonesOnly: s.d?.phones_only, pages: s.mode === 'every' ? ctx.swipe : s.mode === 'pick' ? ctx.swipe.filter(p => s.picked.has(p)) : [] });
   ctx.closed();
 }
 

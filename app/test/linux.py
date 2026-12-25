@@ -334,6 +334,10 @@ def main():
         desk.start("mock", a.mock, ElementTree.parse(ATTRIBUTES).find("Attr").get("value"), stdout=calls)
         said = lambda: (home / "calls").read_text().split()
         game = player(home, until("the mock game", said)[0])
+        # A tablet paired before; Devices start off.
+        config = home / ".config/com.pcanilho.edgecockpit"
+        config.mkdir(parents=True)
+        (config / "phones.json").write_text(json.dumps([{"id": "t", "name": "Tablet", "token": "00" * 32, "plate": "swipe", "mode": "copy", "seen": 0}]))
         driver = free_port()
         desk.start("driver", "WebKitWebDriver", f"--port={driver}")
         until("WebKitWebDriver", lambda: listens(driver))
@@ -381,6 +385,20 @@ def main():
             desk.sway("output HEADLESS-2 enable")
             check("it goes back when the display does", wait(lambda: size() == [2560, 720]), size())
             check("both without the focus", desk.focused() == "GAME", desk.focused())
+            # Phones and tablets only: gone from this PC until the player opens the app again.
+            shows = lambda: desk.drawn("100,1180 2300x500")
+            page.ask("set_phones_only", on=True)
+            check("with no device on, it stays for the pairing code", page.ask("settle") is False and shows())
+            page.ask("phones_enable", on=True)
+            check("phones and tablets only takes it off this PC", page.ask("settle") is True and wait(lambda: not shows()))
+            page.ask("wake_screen")
+            time.sleep(1)
+            check("pairing doesn't bring a hidden console back", not shows())
+            check("the page runs on for the devices", page.ask("telemetry_now")["link"] == "live")
+            desk.start("again", a.app)
+            check("opening the app again shows it", wait(shows, 10))
+            page.ask("set_phones_only", on=False)
+            check("without the focus", desk.focused() == "GAME", desk.focused())
         if a.game:
             tap = lambda spec: page.ask("key", spec=spec, mode="tap", anywhere=False)
             check("no key goes to another program", page.ask("key", spec="n", mode="tap", anywhere=False) == {"error": "no-game"})

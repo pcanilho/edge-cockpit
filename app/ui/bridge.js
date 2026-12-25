@@ -58,7 +58,11 @@ export const checkUpdate = () => tauri ? tauri.core.invoke('check_update') : Pro
 export const installUpdate = () => tauri.core.invoke('install_update');
 // Outside the app (UI tests, mocks) a page may supply its own displays.
 export const displays = () => tauri ? tauri.core.invoke('displays') : Promise.resolve(window.xfdTestDisplays ?? { list: [], picked: null, current: null, touch_ok: true });
-export const setDisplay = id => tauri ? tauri.core.invoke('set_display', { id }) : Promise.resolve(window.xfdTestDisplays && (window.xfdTestDisplays.picked = id));
+export const setDisplay = id => tauri ? tauri.core.invoke('set_display', { id }) : Promise.resolve(window.xfdTestDisplays && Object.assign(window.xfdTestDisplays, { picked: id, phones_only: false }));
+// Phones and tablets only: the console leaves this PC's screens once a device is paired.
+export const setPhonesOnly = on => tauri ? tauri.core.invoke('set_phones_only', { on }) : Promise.resolve(window.xfdTestDisplays && (window.xfdTestDisplays.phones_only = on));
+// Settings or the welcome screen closed; true when the console left this PC's screen.
+export const settle = () => tauri ? tauri.core.invoke('settle') : Promise.resolve(window.xfdTestDisplays ? (window.xfdTestDisplays.settled = !!(window.xfdTestDisplays.phones_only && window.xfdTestDisplays.phones_ready)) : false);
 // Moves the console onto its screen again; true when it now fills it.
 export const refit = () => tauri ? tauri.core.invoke('refit') : Promise.resolve(window.xfdTestDisplays ? (window.xfdTestDisplays.fit = null, true) : true);
 export const identifyScreens = () => tauri ? tauri.core.invoke('identify_screens') : onlyInApp();

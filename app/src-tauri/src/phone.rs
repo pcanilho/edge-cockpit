@@ -212,6 +212,12 @@ impl Phones {
         self.0.lock().unwrap().enabled
     }
 
+    /// Whether a paired phone can take the console: Devices are on and one is paired.
+    pub fn ready(&self) -> bool {
+        let g = self.0.lock().unwrap();
+        g.enabled && !g.list.is_empty()
+    }
+
     fn fresh_code(g: &mut Inner) {
         let mut b = [0u8; 4];
         getrandom::fill(&mut b).expect("system random");
