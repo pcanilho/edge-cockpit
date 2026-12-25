@@ -92,13 +92,16 @@ struct Prefs {
     display: Option<String>,
     /// Serve the console to phones on the home network.
     phones: bool,
+    /// The console shows on phones and tablets only and stays off this PC's screens. None until
+    /// chosen, in the welcome screen or Settings.
+    phones_only: Option<bool>,
     /// The day backlight level, while Night mode holds the backlight down.
     night_saved: Option<u32>,
 }
 
 impl Default for Prefs {
     fn default() -> Self {
-        Prefs { autostart: true, screen_off: true, saved_backlight: None, display: None, phones: false, night_saved: None }
+        Prefs { autostart: true, screen_off: true, saved_backlight: None, display: None, phones: false, phones_only: None, night_saved: None }
     }
 }
 
@@ -849,22 +852,55 @@ fn tray_autostart(handle: &AppHandle) {
 
 /// Settings, Setup check and Check for updates in the tray: light the console and let it open them.
 fn tray_open(handle: &AppHandle, what: &str) {
-    wake(handle);
+    wake(handle, true);
     let _ = handle.emit("tray", what);
 }
 
-/// A touch on the dark screen, or the tray: light it up, and let it sleep again in two
-/// minutes if the game still isn't running.
+/// A touch on the dark screen, or pairing in Settings: light it up, and let it sleep again in
+/// two minutes if the game still isn't running. A console hidden meanwhile stays hidden: its
+/// page runs on, and an open Devices section keeps asking.
 #[tauri::command]
 fn wake_screen(handle: AppHandle) {
-    wake(&handle);
+    if handle.get_webview_window("main").and_then(|w| w.is_visible().ok()).unwrap_or(true) {
+        wake(&handle, true);
+    }
+}
+
+/// Whether the console stays off this PC's screens: chosen, and a paired phone can take it.
+/// Until one is paired it shows here, or there would be no console and no pairing code.
+fn off_this_pc(handle: &AppHandle) -> bool {
+    let app = handle.state::<App>();
+    let chosen = app.prefs.lock().unwrap().phones_only == Some(true);
+    chosen && app.phones.ready()
+}
+
+/// Phones and tablets only, or this PC's screen too.
+#[tauri::command]
+fn set_phones_only(handle: AppHandle, app: State<'_, App>, on: bool) {
+    let p = {
+        let mut p = app.prefs.lock().unwrap();
+        p.phones_only = Some(on);
+        p.clone()
+    };
+    save_prefs(&handle, &p);
+}
+
+/// Settings or the welcome screen closed: with phones and tablets only, the console leaves
+/// this PC's screen again. Returns whether it did.
+#[tauri::command]
+fn settle(handle: AppHandle) -> bool {
+    let off = off_this_pc(&handle);
+    if off {
+        show_panel(&handle, false);
+    }
+    off
 }
 
 /// "Screen off now" in settings: dark until a touch, the tray or the game wakes it.
 #[tauri::command]
 fn sleep_screen(handle: AppHandle) {
     handle.state::<App>().wake_gen.fetch_add(1, Ordering::SeqCst);
-    show_panel(&handle, true);
+    show_panel(&handle, !off_this_pc(&handle));
     set_dark(&handle, true);
 }
 
@@ -875,11 +911,24 @@ fn screen_dark(app: State<'_, App>) -> bool {
     app.dark.load(Ordering::SeqCst)
 }
 
-fn wake(handle: &AppHandle) {
+/// The app or the game started: the console wakes, on this PC's screen unless it is for phones
+/// and tablets only.
+fn appear(handle: &AppHandle) {
+    let off = off_this_pc(handle);
+    if off {
+        show_panel(handle, false);
+    }
+    wake(handle, !off);
+}
+
+/// Lights the console, and brings it to this PC's screen with `show`.
+fn wake(handle: &AppHandle, show: bool) {
     let app = handle.state::<App>();
     let gen = app.wake_gen.fetch_add(1, Ordering::SeqCst) + 1;
     set_dark(handle, false);
-    show_panel(handle, true);
+    if show {
+        show_panel(handle, true);
+    }
     if app.game.load(Ordering::SeqCst) != 0 {
         return;
     }
@@ -896,7 +945,11 @@ fn wake(handle: &AppHandle) {
 /// Not playing: the screen goes off, or the panel hides, as the player chose.
 fn idle(handle: &AppHandle) {
     let off = handle.state::<App>().prefs.lock().unwrap().screen_off;
-    if off {
+    if off_this_pc(handle) {
+        // Phones go dark as chosen; this PC's screen is not the console's.
+        show_panel(handle, false);
+        set_dark(handle, off);
+    } else if off {
         show_panel(handle, true);
         set_dark(handle, true);
     } else {
@@ -954,7 +1007,7 @@ fn toggle_panel(handle: &AppHandle) {
         handle.state::<App>().wake_gen.fetch_add(1, Ordering::SeqCst);
         show_panel(handle, false);
     } else {
-        wake(handle);
+        wake(handle, true);
     }
 }
 
@@ -976,6 +1029,10 @@ fn set_dark(handle: &AppHandle, dark: bool) {
     // DDC/CI takes tens of milliseconds a call, so it runs off the UI thread.
     let h = handle.clone();
     std::thread::spawn(move || {
+        // A display the console isn't on keeps its backlight.
+        if dark && off_this_pc(&h) {
+            return;
+        }
         let Some(w) = h.get_webview_window("main") else { return };
         let Some((x, y, wd, ht)) = edge_rect(&w) else { return };
         let app = h.state::<App>();
@@ -1011,6 +1068,8 @@ async fn night_backlight(handle: AppHandle, level: Option<u32>) -> Result<Option
         let w = handle.get_webview_window("main")?;
         let (x, y, wd, ht) = edge_rect(&w)?;
         let app = handle.state::<App>();
+        // A display the console isn't on gets its day level back.
+        let level = level.filter(|_| !off_this_pc(&handle));
         let dark = app.dark.load(Ordering::SeqCst);
         #[cfg(windows)]
         let set = |l: Option<u32>| win::backlight(x, y, wd, ht, l);
@@ -1064,7 +1123,7 @@ fn game_started(handle: &AppHandle, pid: u32) {
         return;
     }
     app.rescan.store(true, Ordering::SeqCst);
-    wake(handle);
+    appear(handle);
     let h = handle.clone();
     std::thread::spawn(move || {
         #[cfg(windows)]
@@ -1242,13 +1301,21 @@ struct Displays {
     touch_ok: bool,
     /// The console's size after its last move, against its display's.
     fit: Option<Fit>,
+    /// Phones and tablets only, as chosen (None: not asked yet).
+    phones_only: Option<bool>,
+    /// Devices are on and one is paired.
+    phones_ready: bool,
 }
 
 #[tauri::command]
 fn displays(handle: AppHandle, app: State<'_, App>) -> Displays {
-    let picked = app.prefs.lock().unwrap().display.clone();
+    let (picked, phones_only) = {
+        let p = app.prefs.lock().unwrap();
+        (p.display.clone(), p.phones_only)
+    };
+    let phones_ready = app.phones.ready();
     let Some(w) = handle.get_webview_window("main") else {
-        return Displays { list: vec![], picked, current: None, touch_ok: true, fit: None };
+        return Displays { list: vec![], picked, current: None, touch_ok: true, fit: None, phones_only, phones_ready };
     };
     let list = display_list(&w);
     let cur = pick_display(&list, picked.as_deref()).cloned();
@@ -1262,6 +1329,8 @@ fn displays(handle: AppHandle, app: State<'_, App>) -> Displays {
         picked,
         touch_ok,
         fit: *app.fit.lock().unwrap(),
+        phones_only,
+        phones_ready,
     }
 }
 
@@ -1271,6 +1340,7 @@ fn set_display(handle: AppHandle, app: State<'_, App>, id: Option<String>) {
     let p = {
         let mut p = app.prefs.lock().unwrap();
         p.display = id;
+        p.phones_only = Some(false);
         p.clone()
     };
     save_prefs(&handle, &p);
@@ -1597,7 +1667,7 @@ impl phone::Host for PhoneHost {
                 "world_chart" => to_value(world_chart(h.clone(), app).await?).map_err(|e| e.to_string()),
                 "wake_screen" => {
                     let h2 = h.clone();
-                    let _ = h.run_on_main_thread(move || wake(&h2));
+                    let _ = h.run_on_main_thread(move || wake(&h2, !off_this_pc(&h2)));
                     Ok(Value::Null)
                 }
                 // This PC's console hears what a phone changed.
@@ -1688,14 +1758,14 @@ fn main() {
     linux::pick_backend();
     tauri::Builder::default()
         // Starting the app again (from the Start menu while it sits in the tray) shows it.
-        .plugin(tauri_plugin_single_instance::init(|h, _, _| wake(h)))
+        .plugin(tauri_plugin_single_instance::init(|h, _, _| wake(h, true)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(App::default())
         .invoke_handler(tauri::generate_handler![
             key, wheel, ui_ready, user_ships, past_logs, history_load, history_save, release_keys, game_info, read_binds, install_binds, run_as_admin, quit,
             save_profile, load_profile, save_user_ships, install_profile_binds, binds_backups, read_binds_backup, dismiss_binds_loss, save_page, page_files,
             get_prefs, set_pref, wake_screen, sleep_screen, screen_dark, check_update, install_update, perf,
-            displays, set_display, fix_touch, refit, identify_screens, night_backlight, report_issue, report_info, save_report, world_prices, world_status, world_chart,
+            displays, set_display, set_phones_only, settle, fix_touch, refit, identify_screens, night_backlight, report_issue, report_info, save_report, world_prices, world_status, world_chart,
             phones_view, phones_enable, phones_set, phones_forget, share,
             telemetry_now, game_action, telemetry_setup, telemetry_enable, telemetry_record, scan_decode
         ])
@@ -1776,7 +1846,7 @@ fn main() {
                 if background {
                     idle(&handle);
                 } else {
-                    wake(&handle);
+                    appear(&handle);
                 }
             }
             // Displays come and go (the Edge sleeping, a resolution change): Windows says so

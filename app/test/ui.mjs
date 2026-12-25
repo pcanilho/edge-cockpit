@@ -602,12 +602,51 @@ await page.evaluate(() => window.xfd.showSection('screen'));
 await page.waitForTimeout(100);
 const disp = await page.evaluate(() => ({ cards: [...document.querySelectorAll('#displays .disp b')].map(b => b.textContent),
   cur: document.querySelector('#displays .cur b')?.textContent, warn: !document.getElementById('touch-health').hidden }));
-if (disp.cards.join('|') !== `${T('displays.auto')}|DELL U2723QE|XENEON EDGE` || disp.cur !== T('displays.auto') || !disp.warn) problems.push(`display picker is wrong: ${JSON.stringify(disp)}`);
+if (disp.cards.join('|') !== `${T('displays.auto')}|DELL U2723QE|XENEON EDGE|${T('displays.phones')}` || disp.cur !== T('displays.auto') || !disp.warn) problems.push(`display picker is wrong: ${JSON.stringify(disp)}`);
 await page.click('#displays .disp >> nth=2');
 await page.waitForTimeout(100);
 if (await page.evaluate(() => document.querySelector('#displays .cur b')?.textContent) !== 'XENEON EDGE') problems.push('picking a display does not stick');
 await checkLabels('settings: screen with displays', true);
 if (shots) await page.screenshot({ path: join(shots, 'settings-screen-displays.png') });
+// Phones and tablets only: nothing paired leads to the pairing code, and the console stays; with one
+// paired it leaves when Settings closes. Picking a screen brings it back.
+{
+  const state = () => page.evaluate(() => ({ cur: document.querySelector('#displays .cur')?.dataset.id, only: window.xfdTestDisplays.phones_only, settled: window.xfdTestDisplays.settled,
+    pairing: !document.querySelector('.pane[data-sec=phones]').hidden, note: document.querySelector('#displays [data-id=phones] small').textContent }));
+  await page.click('#displays [data-id=phones]');
+  await page.waitForTimeout(100);
+  let s = await state();
+  if (!s.only || !s.pairing || s.note !== T('displays.phonesPair')) problems.push(`phones only, none paired, is wrong: ${JSON.stringify(s)}`);
+  await page.click('#sheet-close');
+  await page.waitForTimeout(100);
+  if ((await state()).settled) problems.push('phones only hides the console with nothing paired');
+  await page.evaluate(() => { window.xfdTestDisplays.phones_ready = true; document.getElementById('sheet').hidden = false; window.xfd.showSection('screen'); });
+  await page.waitForTimeout(100);
+  await checkLabels('settings: phones and tablets only', true);
+  if (await page.evaluate(() => !document.getElementById('touch-health').hidden || !document.getElementById('touch-chip').hidden)) problems.push('phones only still warns about the touchscreen');
+  // Four screens: every choice stays in one row, words whole.
+  await page.evaluate(() => { const l = window.xfdTestDisplays.list; l.push({ ...l[0], id: 'c', name: 'LG ULTRAGEAR', touch: false, primary: false }, { ...l[0], id: 'd', name: 'Display', touch: false, primary: false }); window.xfd.showSection('screen'); });
+  await page.waitForTimeout(100);
+  if (await page.evaluate(() => new Set([...document.querySelectorAll('#displays .disp')].map(b => b.offsetTop)).size) !== 1) problems.push('four screens take a second row');
+  await checkLabels('settings: four screens', true);
+  await page.evaluate(() => { window.xfdTestDisplays.list.length = 2; window.xfd.showSection('screen'); });
+  await page.waitForTimeout(100);
+  if (shots) await page.screenshot({ path: join(shots, 'settings-screen-phones-only.png') });
+  await page.click('#sheet-close');
+  await page.waitForTimeout(100);
+  s = await state();
+  if (s.cur !== 'phones' || !s.settled || s.note !== T('displays.phonesNote')) problems.push(`phones only does not leave this PC: ${JSON.stringify(s)}`);
+  await page.evaluate(() => { document.getElementById('sheet').hidden = false; window.xfd.showSection('screen'); window.xfd.setup(); });
+  await page.waitForTimeout(100);
+  const rows = await page.evaluate(() => [...document.querySelectorAll('#su-rows .su-row b')].map(b => b.textContent));
+  if (rows.length !== 4 || rows[0] !== T('displays.phones')) problems.push(`setup check with phones only is wrong: ${JSON.stringify(rows)}`);
+  await checkLabels('setup check: phones and tablets only');
+  await page.evaluate(() => { document.getElementById('setup').hidden = true; });
+  await page.click('#displays .disp >> nth=2');
+  await page.waitForTimeout(100);
+  s = await state();
+  if (s.only || s.cur !== 'XENEON EDGE' && s.cur !== '\\\\.\\DISPLAY2') problems.push(`picking a screen after phones only is wrong: ${JSON.stringify(s)}`);
+}
 // Screen check: a console smaller than its screen (mixed scales) shows the scale on each
 // card, an amber row and chip with Refit; Refit clears them.
 await page.evaluate(() => Object.assign(window.xfdTestDisplays, { fit: { want: [2560, 720], got: [1707, 480] } }) && window.xfdTestDisplays.list.forEach((d, i) => { d.scale = i ? 100 : 150; }));
@@ -751,6 +790,17 @@ await page.click('#lgd-done');
   await page.click('[data-a=next]');
   await page.click('[data-a=next]');
   if ((await shipPages())?.length !== 10) problems.push('welcome: Every page does not bring the ship pages back');
+  // Only a phone or tablet: Done tells the app, and the next time it is what shows as chosen.
+  await page.evaluate(() => window.xfd.welcome());
+  await page.waitForSelector('.wc-card');
+  await page.click('[data-kind=phone]');
+  for (let i = 0; i < 4; i++) await page.click('[data-a=next]');
+  if (!(await page.evaluate(() => window.xfdTestDisplays.phones_only))) problems.push('welcome: only a phone or tablet does nothing');
+  await page.evaluate(() => window.xfd.welcome());
+  await page.waitForSelector('.wc-tile.cur[data-kind=phone]');
+  await page.click('[data-kind=monitor]');
+  for (let i = 0; i < 4; i++) await page.click('[data-a=next]');
+  if (await page.evaluate(() => window.xfdTestDisplays.phones_only)) problems.push('welcome: another monitor keeps phones and tablets only');
   await page.evaluate(() => { window.xfdTestPhones.enabled = false; });
 }
 

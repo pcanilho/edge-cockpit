@@ -309,6 +309,7 @@ export default {
     ended: "Fin",
   },
   setup: {
+    phonesOnly: "La consola no aparece en este PC. El icono de la bandeja la muestra",
     label: "Instalación",
     title: "Configurar Edge Cockpit",
     testKey: "Probar una tecla",
@@ -613,6 +614,9 @@ export default {
     lightOff: "Desactivado: solo se atenúa la consola",
   },
   displays: {
+    phones: "Solo móviles y tabletas",
+    phonesNote: "Desaparece de este PC al cerrar los ajustes. El icono de la bandeja la trae de vuelta",
+    phonesPair: "Empareja antes uno en Dispositivos",
     auto: "Automático",
     now: "Actual: {name}",
     finds: "Encuentra la pantalla táctil",

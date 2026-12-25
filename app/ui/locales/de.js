@@ -309,6 +309,7 @@ export default {
     ended: "Ende",
   },
   setup: {
+    phonesOnly: "Die Konsole erscheint nicht auf diesem PC. Das Symbol im Infobereich zeigt sie",
     label: "Einrichtung",
     title: "Edge Cockpit einrichten",
     testKey: "Taste testen",
@@ -613,6 +614,9 @@ export default {
     lightOff: "Aus: nur die Konsole dimmt",
   },
   displays: {
+    phones: "Nur Smartphones und Tablets",
+    phonesNote: "Verschwindet von diesem PC, wenn Sie die Einstellungen schließen. Das Symbol im Infobereich holt sie zurück",
+    phonesPair: "Zuerst unter Geräte eines koppeln",
     auto: "Automatisch",
     now: "Jetzt {name}",
     finds: "Findet den Touchscreen",

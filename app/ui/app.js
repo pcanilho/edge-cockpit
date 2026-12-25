@@ -1483,20 +1483,28 @@ async function paintDisplays() {
   const box = $('displays');
   if (!d) { box.innerHTML = ''; return; }
   const cur = d.list.find(x => x.id === d.current);
-  const card = (id, name, note) => `<button class="disp${(d.picked ?? null) === id ? ' cur' : ''}" data-id="${controls.esc(id ?? '')}"><b>${controls.esc(name)}</b><small>${controls.esc(note)}</small></button>`;
+  const only = !!d.phones_only;
+  const card = (id, name, note) => `<button class="disp${(only ? 'phones' : d.picked ?? null) === id ? ' cur' : ''}" data-id="${controls.esc(id ?? '')}"><b>${controls.esc(name)}</b><small>${controls.esc(note)}</small></button>`;
   // Scale shows when the screens differ, which is when a move between them can go wrong.
   const mixed = new Set(d.list.map(x => x.scale ?? 100)).size > 1;
   box.innerHTML = card(null, tr('displays.auto'), cur ? tr('displays.now', { name: cur.name }) : tr('displays.finds')) +
-    d.list.map(x => card(x.id, x.name, [`${x.width} × ${x.height}`, mixed && x.scale && tr('displays.scale', { scale: x.scale }), x.touch && tr('displays.touch'), x.primary && tr('displays.main')].filter(Boolean).join(' · '))).join('');
+    d.list.map(x => card(x.id, x.name, [`${x.width} × ${x.height}`, mixed && x.scale && tr('displays.scale', { scale: x.scale }), x.touch && tr('displays.touch'), x.primary && tr('displays.main')].filter(Boolean).join(' · '))).join('') +
+    card('phones', tr('displays.phones'), tr(d.phones_ready ? 'displays.phonesNote' : 'displays.phonesPair'));
   box.querySelectorAll('.disp').forEach(b => controls.pressable(b, { up: async () => {
     tick('toggle');
-    await bridge.setDisplay(b.dataset.id || null);
+    if (b.dataset.id === 'phones') {
+      await bridge.setPhonesOnly(true);
+      // Nothing paired yet: the pairing code is the next step.
+      if (!d.phones_ready) { showSection('phones'); return; }
+    } else await bridge.setDisplay(b.dataset.id || null);
+    nightSent = undefined; paintNight();
     paintDisplays();
   } }));
-  const bad = fitWrong(d);
+  // A console that is not on this PC's screens needs neither their touch nor their size.
+  const off = d.phones_only && d.phones_ready, bad = !off && fitWrong(d), touchOk = d.touch_ok || off;
   // One warning row at a time, size first: the touch chip stays on the status screen.
-  $('touch-health').hidden = d.touch_ok || bad;
-  $('touch-chip').hidden = d.touch_ok;
+  $('touch-health').hidden = touchOk || bad;
+  $('touch-chip').hidden = touchOk;
   $('fit-health').hidden = !bad;
   $('fit-chip').hidden = !bad;
   if (bad) {
@@ -1506,6 +1514,8 @@ async function paintDisplays() {
     $('act-refit').querySelector('small').textContent = tr('fit.refitNote', { screen: cur?.name || tr('fit.itsScreen') });
   }
 }
+/** Settings or the welcome screen closed: with phones and tablets only, the console goes from this PC. */
+const settle = () => bridge.settle().then(off => { if (off) { nightSent = undefined; paintNight(); } }).catch(() => {});
 /** The console's size after its last move differs from its screen's. */
 const fitWrong = d => !!d?.fit && (d.fit.want[0] !== d.fit.got[0] || d.fit.want[1] !== d.fit.got[1]);
 async function refit() {
@@ -1586,7 +1596,7 @@ function paintCallouts() {
   if (tp.isTele(current)) paintGauges();
 }
 document.querySelectorAll('#callouts-seg button').forEach(b => controls.pressable(b, { up: () => setCallout(b.dataset.v) }));
-controls.pressable($('sheet-close'), { up: () => openSheet(false) });
+controls.pressable($('sheet-close'), { up: () => { openSheet(false); settle(); } });
 controls.pressable($('auto'), { up: () => { tick('toggle'); setOpt('auto', !opts.auto); } });
 async function installBinds() {
   try { await bridge.installBinds(); toast(tr('binds.installed')); }
@@ -1822,11 +1832,13 @@ async function paintSetup() {
   const ch = info.channel ? info.channel.split(/[\\/]/).pop().toUpperCase() : null;
   const cur = d?.list.find(x => x.id === d.current);
   const scales = d && new Set(d.list.map(x => x.scale ?? 100)).size > 1 ? tr('setup.mainScale', { scale: d.list.find(x => x.primary)?.scale ?? 100 }) : '';
+  const off = d?.phones_only && d.phones_ready;
   const rows = [
-    !d || !cur ? ['unknown', tr('setup.screen'), tr('setup.inApp')]
+    off ? ['ok', tr('displays.phones'), tr('setup.phonesOnly')]
+      : !d || !cur ? ['unknown', tr('setup.screen'), tr('setup.inApp')]
       : fitWrong(d) ? ['warn', tr('setup.wrongSize', { w: d.fit.got[0], h: d.fit.got[1], screen: cur.name }), tr('setup.shouldBe', { w: d.fit.want[0], h: d.fit.want[1] }), tr('settings.screen.refit'), refit]
       : ['ok', tr('setup.fills', { screen: cur.name }), (cur.scale ? tr('setup.sizeScale', { w: cur.width, h: cur.height, scale: cur.scale }) : tr('setup.size', { w: cur.width, h: cur.height })) + scales],
-    !d ? ['unknown', tr('setup.touch'), tr('setup.inApp')]
+    off ? null : !d ? ['unknown', tr('setup.touch'), tr('setup.inApp')]
       : LINUX ? ['unknown', tr('setup.touch'), tr('setup.touchUntold', { name: cur?.name ?? '' })]
       : !touch ? ['warn', tr('setup.noTouch'), tr('setup.noTouchNote')]
       : !d.touch_ok ? ['warn', tr('settings.screen.touchElsewhere'), tr('setup.touchWrong', { name: touch.name }), tr('settings.screen.fixTouch'), () => bridge.fixTouch()]
@@ -1841,7 +1853,7 @@ async function paintSetup() {
       : info.game_elevated == null ? ['unknown', tr('setup.admin'), tr('setup.adminInFront')]
       : info.game_elevated && !info.elevated ? ['warn', tr('setup.gameAdmin'), tr('setup.gameAdminNote'), tr('send.restartAdmin'), bridge.runAsAdmin]
       : ['ok', tr('setup.sameRights'), info.elevated ? tr('setup.bothAdmin') : tr('setup.neitherAdmin')],
-  ];
+  ].filter(Boolean);
   const ready = rows.filter(r => r[0] === 'ok').length;
   $('su-count').textContent = tr('setup.count', { ready, total: rows.length });
   const esc = controls.esc;
@@ -1852,7 +1864,7 @@ function showSetup() { setupOpen = true; $('setup').hidden = false; $('su-test')
 controls.pressable($('su-done'), { up: () => {
   tick('tap'); setupOpen = false; $('setup').hidden = true; store.set('setup-done', true);
   // The first time, the legend follows the setup check.
-  if (!store.get('legend-seen', false)) showLegend();
+  if (!store.get('legend-seen', false)) showLegend(); else settle();
 } });
 // ---------- controls legend: once after the first setup check, then from the ? on the status screen ----------
 // Each sample is drawn with the console's own key styles, so it looks like the key it explains.
@@ -1876,7 +1888,7 @@ function showLegend() {
   $('lgd-rows').innerHTML = LEGEND.filter(r => live || !r[4]).map(([sample, b, p0, p1]) => [sample, b, live && p1 ? p1 : p0]).map(([sample, b, p]) => `<div class="lgd-row"><div class="lgd-s" aria-hidden="true">${sample}</div><div class="txt"><b>${esc(b)}</b><p>${esc(p)}</p></div></div>`).join('');
   $('legend').hidden = false;
 }
-controls.pressable($('lgd-done'), { up: () => { tick('tap'); $('legend').hidden = true; store.set('legend-seen', true); } });
+controls.pressable($('lgd-done'), { up: () => { tick('tap'); $('legend').hidden = true; store.set('legend-seen', true); settle(); } });
 controls.pressable($('help'), { up: () => { tick('tap'); showLegend(); } });
 
 // Test a key: mobiGlas, which opens and closes without changing anything in game.
@@ -2928,12 +2940,13 @@ function openWelcome() {
           : set ? (info.running ? tr('link.noAnswer', { port }) : tr('welcome.teleWaiting')) : tr('settings.link.offNote') };
     },
     teleOn: () => (teleAll() ? Promise.resolve() : toggleTelemetry()),
-    apply: ({ pages }) => {
+    apply: ({ kind, pages, phonesOnly }) => {
+      if ((kind === 'phone') !== !!phonesOnly) bridge.setPhonesOnly(kind === 'phone').then(paintDisplays);
       // A blank start: one page of yours, open in the page builder, before the ship pages go.
       if (!pages.length && !CUSTOM.size) newPage(blankPage(tr('pages.newName', { n: 1 }), newId()));
       if (pages.join() !== opts.shipPages.join()) setOpt('shipPages', pages);
     },
-    closed: () => { if (!store.get('setup-done', false)) showSetup(); },
+    closed: () => { if (!store.get('setup-done', false)) showSetup(); else settle(); },
   }));
 }
 /** A new page of yours: saved, shown, and open in the editor. */
@@ -3020,6 +3033,11 @@ if (demo) { opts.auto = false; show(demo); }
 if (!onPhone && bridge.inApp && !store.get('setup-done', false) && store.get('welcome', null) === null) store.set('welcome', true);
 if (!onPhone && (bridge.inApp ? store.get('welcome', false) === true : new URLSearchParams(location.search).has('welcome'))) openWelcome();
 else if (!onPhone && (bridge.inApp ? !store.get('setup-done', false) : new URLSearchParams(location.search).has('setup'))) showSetup();
+// "Only a phone or tablet" chosen in the welcome screen of 0.17 or older, which did not act on it: the
+// console goes from this PC now. Not with a Xeneon Edge connected, which would go blank unasked.
+if (!onPhone && store.get('screenKind', null) === 'phone' && !store.get('phonesOnlyAsked', false)) bridge.displays().then(d => {
+  if (d.phones_only == null && !d.list.some(x => x.width === 2560 && x.height === 720)) return bridge.setPhonesOnly(true).then(() => { if (store.get('welcome', false) !== true && !setupOpen) settle(); paintDisplays(); });
+}).catch(() => {});
 stage.classList.remove('booting');
 window.xfd = {
   myPages: () => [...CUSTOM.values()],

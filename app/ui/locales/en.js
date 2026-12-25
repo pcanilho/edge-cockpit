@@ -308,6 +308,7 @@ export default {
     ended: "Ended",
   },
   setup: {
+    phonesOnly: "The console stays off this PC's screens. The tray icon shows it",
     label: "Setup",
     title: "Set up Edge Cockpit",
     testKey: "Test a key",
@@ -613,6 +614,9 @@ export default {
     lightOff: "Off: only the console dims",
   },
   displays: {
+    phones: "Phones and tablets only",
+    phonesNote: "Leaves this PC when you close Settings. The tray icon brings it back",
+    phonesPair: "Pair one in Devices first",
     auto: "Automatic",
     now: "Now {name}",
     finds: "Finds the touchscreen",

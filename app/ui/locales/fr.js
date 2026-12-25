@@ -309,6 +309,7 @@ export default {
     ended: "Fin",
   },
   setup: {
+    phonesOnly: "La console ne s'affiche pas sur ce PC. L'icône de la zone de notification l'affiche",
     label: "Installation",
     title: "Configurer Edge Cockpit",
     testKey: "Tester une touche",
@@ -613,6 +614,9 @@ export default {
     lightOff: "Désactivé : seule la console s'assombrit",
   },
   displays: {
+    phones: "Téléphones et tablettes seulement",
+    phonesNote: "Quitte ce PC quand vous fermez les réglages. L'icône de la zone de notification la ramène",
+    phonesPair: "Associez-en un d'abord dans Appareils",
     auto: "Automatique",
     now: "Actuel : {name}",
     finds: "Trouve l'écran tactile",

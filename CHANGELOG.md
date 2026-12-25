@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.17.1
+
+- **Only a phone or tablet.** With this chosen in the welcome screen, the console now stays off the PC's screens once a device is paired; before, it stayed on the main screen, on top ([#159](https://github.com/pcanilho/edge-cockpit/issues/159)). If you chose it earlier, it takes effect after the update, unless a Xeneon Edge is connected. Settings › Screen › Show the console on has the same choice, Phones and tablets only. The tray icon, or opening the app again, shows the console on the PC.
+- **Hidden stays hidden.** With Settings › Devices left open, a console hidden from the tray came back within a minute.
+
 ## 0.17.0
 
 - **Linux (beta)**: an AppImage, a .deb and an .rpm. The console finds the game in its Wine or Proton prefix, links to its telemetry and never takes the focus from it. Tested on virtual Sway and GNOME desktops, not yet with the real game.
