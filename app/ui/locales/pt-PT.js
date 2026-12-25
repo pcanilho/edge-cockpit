@@ -349,6 +349,10 @@ export default {
     sameRights: "Os mesmos direitos que o jogo",
     bothAdmin: "Ambos correm como administrador.",
     neitherAdmin: "Nenhum corre como administrador.",
+    touchUntold: "Não verificado no Linux. Se os toques caírem noutro ecrã, associe o ecrã tátil a {name} nas definições do ambiente de trabalho.",
+    keys: "Envio de teclas",
+    keysVirtual: "Chegam ao jogo por um teclado virtual.",
+    keysX11: "Vão pelo X11. Se o ambiente de trabalho pedir para permitir o controlo remoto, aceite.",
     count: "Instalação · {ready} de {total} prontos",
     testSent: "Enviada {bind}. O mobiGlas deve abrir no jogo; teste de novo para o fechar.",
     testNotSent: "Não enviada. A mensagem em baixo diz porquê.",
@@ -2224,5 +2228,22 @@ export default {
     skip: "Saltar",
     next: "Seguinte",
     back: "Voltar",
+  },
+  /** On Linux these take the place of the texts with the same name. */
+  linux: {
+    settings: {
+      language: { auto: "Como o sistema" },
+      general: { autostart: "Iniciar com a sessão", setupNote: "Ecrã tátil, jogo, perfil de controlos e envio de teclas" },
+      feedback: {
+        calloutsNote: "Uma voz neste PC diz estes avisos. Aterragem é altura, razão de descida e trem",
+        calloutsNoVoice: "Este PC não tem uma voz que a consola possa usar, por isso nada é dito",
+      },
+    },
+    send: {
+      blocked: "O Linux recusou a tecla. A verificação mostra como as teclas são enviadas.",
+      restartAdmin: "Verificação",
+    },
+    fit: { mixed: "O ambiente de trabalho não lhe deu o ecrã inteiro.", notWhole: "O ambiente de trabalho não lhe deu o ecrã inteiro." },
+    sig: { nogame: "Ainda não disponível no Linux", nogameNote: "Esta versão não consegue ler a janela do jogo." },
   },
 };

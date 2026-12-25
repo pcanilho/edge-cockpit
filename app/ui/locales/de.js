@@ -349,6 +349,10 @@ export default {
     sameRights: "Gleiche Rechte wie das Spiel",
     bothAdmin: "Beide laufen als Administrator.",
     neitherAdmin: "Keines läuft als Administrator.",
+    touchUntold: "Unter Linux nicht geprüft. Landen Berührungen auf einem anderen Bildschirm, ordnen Sie den Touchscreen in den Desktop-Einstellungen {name} zu.",
+    keys: "Tastendrücke",
+    keysVirtual: "Sie erreichen das Spiel über eine virtuelle Tastatur.",
+    keysX11: "Sie laufen über X11. Fragt der Desktop nach Fernsteuerung, erlauben Sie sie.",
     count: "Einrichtung · {ready} von {total} bereit",
     testSent: "{bind} gesendet. mobiGlas sollte sich im Spiel öffnen; nochmals testen zum Schließen.",
     testNotSent: "Nicht gesendet. Die Meldung unten sagt, warum.",
@@ -2223,5 +2227,22 @@ export default {
     skip: "Überspringen",
     next: "Weiter",
     back: "Zurück",
+  },
+  /** On Linux these take the place of the texts with the same name. */
+  linux: {
+    settings: {
+      language: { auto: "Wie das System" },
+      general: { autostart: "Beim Anmelden starten", setupNote: "Touchscreen, Spiel, Steuerungsprofil und Tastendrücke" },
+      feedback: {
+        calloutsNote: "Eine Stimme auf diesem PC sagt sie an. Landung: Höhe, Sinkrate und Fahrwerk",
+        calloutsNoVoice: "Dieser PC hat keine Stimme, die die Konsole nutzen kann, also wird nichts angesagt",
+      },
+    },
+    send: {
+      blocked: "Linux hat die Taste abgelehnt. Die Prüfung zeigt, wie Tasten gesendet werden.",
+      restartAdmin: "Prüfung",
+    },
+    fit: { mixed: "Der Desktop hat ihr nicht den ganzen Bildschirm gegeben.", notWhole: "Der Desktop hat ihr nicht den ganzen Bildschirm gegeben." },
+    sig: { nogame: "Noch nicht unter Linux", nogameNote: "Diese Version kann das Spielfenster nicht lesen." },
   },
 };

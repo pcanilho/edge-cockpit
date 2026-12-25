@@ -348,6 +348,10 @@ export default {
     sameRights: "Same rights as the game",
     bothAdmin: "Both run as administrator.",
     neitherAdmin: "Neither runs as administrator.",
+    touchUntold: "Not checked on Linux. If touches land on another screen, map the touchscreen to {name} in the desktop's settings.",
+    keys: "Key presses",
+    keysVirtual: "They reach the game through a virtual keyboard.",
+    keysX11: "They go through X11. If the desktop asks to allow remote control, say yes.",
     count: "Setup · {ready} of {total} ready",
     testSent: "Sent {bind}. mobiGlas should open in game; test again to close it.",
     testNotSent: "Not sent. The message at the bottom says why.",
@@ -2226,5 +2230,22 @@ export default {
     skip: "Skip",
     next: "Next",
     back: "Back",
+  },
+  /** On Linux these take the place of the texts with the same name. */
+  linux: {
+    settings: {
+      language: { auto: "As the system" },
+      general: { autostart: "Start when I sign in", setupNote: "Touchscreen, game, control profile and key presses" },
+      feedback: {
+        calloutsNote: "A voice on this PC says these. Landing is heights, sink rate and gear",
+        calloutsNoVoice: "This PC has no voice the console can use, so nothing is said",
+      },
+    },
+    send: {
+      blocked: "Linux refused the key press. The setup check shows how keys are sent.",
+      restartAdmin: "Setup check",
+    },
+    fit: { mixed: "The desktop did not give it the whole screen.", notWhole: "The desktop did not give it the whole screen." },
+    sig: { nogame: "Not on Linux yet", nogameNote: "This version can't read the game window." },
   },
 };

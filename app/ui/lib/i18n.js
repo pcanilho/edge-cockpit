@@ -8,12 +8,14 @@ import en from '../locales/en.js';
 
 /** Languages the console speaks, by tag, with their own name for the picker. */
 export const LANGS = { en: 'English', 'pt-PT': 'Português', fr: 'Français', de: 'Deutsch', es: 'Español' };
-/** The language picked in Settings ('auto' or missing follows Windows), read once before anything is drawn. */
+/** Whether the console runs on Linux (in a browser preview, with ?linux). A phone never does: it shows the PC's words. */
+export const LINUX = globalThis.__TAURI__ ? /Linux/.test(globalThis.navigator?.userAgent) : new URLSearchParams(globalThis.location?.search).has('linux');
+/** The language picked in Settings ('auto' or missing follows the system), read once before anything is drawn. */
 function pick() {
   let want = 'auto';
   try { want = JSON.parse(localStorage.getItem('xfd-lang')) || 'auto'; } catch { /* no storage: auto */ }
   if (want in LANGS) return want;
-  // Windows' own order of preference; Brazilian Portuguese stays English rather than read as pt-PT.
+  // The system's own order of preference; Brazilian Portuguese stays English rather than read as pt-PT.
   for (const l of (globalThis.navigator?.languages || []).map(l => l.toLowerCase())) {
     if (l === 'pt-pt' || l === 'pt') return 'pt-PT';
     const base = l.split('-')[0];
@@ -41,6 +43,12 @@ function flatten(o, pre = '', out = new Map()) {
 // English underneath, so a key the other language lacks still shows words, never a key name.
 const table = flatten(en);
 if (LANG !== 'en') flatten((await import(`../locales/${LANG}.js`)).default, '', table);
+
+// On Linux the linux.* texts take the place of the ones they are named after, and paths lean the other way.
+if (LINUX) {
+  for (const [k, v] of table) if (typeof v === 'string') table.set(k, v.replaceAll('\\', '/').replaceAll('Windows', 'Linux'));
+  for (const [k, v] of table) if (k.startsWith('linux.')) table.set(k.slice(6), v);
+}
 
 /** Every key in the table (for the tests). */
 export const keys = () => [...table.keys()];
