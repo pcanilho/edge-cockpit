@@ -11,11 +11,20 @@ mod game;
 mod keys;
 mod phone;
 mod tailor;
+#[cfg_attr(not(windows), allow(dead_code))]
 mod scan;
 mod telemetry;
 mod world;
+#[cfg(target_os = "linux")]
+mod linux;
+#[cfg(target_os = "linux")]
+mod linux_input;
 #[cfg(windows)]
 mod win;
+#[cfg(target_os = "linux")]
+use linux_input as input;
+#[cfg(windows)]
+use win as input;
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
@@ -25,7 +34,9 @@ use std::sync::Mutex;
 use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::{AppHandle, Emitter, Manager, PhysicalPosition, State, WebviewWindow};
+#[cfg(not(target_os = "linux"))]
+use tauri::PhysicalPosition;
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 #[derive(Default)]
 struct App {
@@ -136,6 +147,22 @@ fn game_focused() -> bool {
     {
         win::foreground_exe().is_some_and(|e| e.to_ascii_lowercase().ends_with("\\starcitizen.exe"))
     }
+    #[cfg(target_os = "linux")]
+    {
+        linux_input::game_in_front()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
+    {
+        false
+    }
+}
+
+/// Whether the game runs as administrator and the console doesn't, so Windows drops its input.
+fn game_out_of_reach() -> bool {
+    #[cfg(windows)]
+    {
+        !win::is_elevated() && win::foreground_elevated()
+    }
     #[cfg(not(windows))]
     {
         false
@@ -156,9 +183,9 @@ async fn send_key(app: &App, spec: String, mode: String, ms: Option<u64>, anywhe
     if !anywhere && !game_focused() {
         return Err("no-game".into());
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
-        if mode != "up" && !win::is_elevated() && win::foreground_elevated() {
+        if mode != "up" && game_out_of_reach() {
             return Err("blocked".into());
         }
         match mode.as_str() {
@@ -179,7 +206,7 @@ async fn send_key(app: &App, spec: String, mode: String, ms: Option<u64>, anywhe
         }
         Ok(())
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (app, mode, ms, chord);
         Err("not-windows".into())
@@ -312,6 +339,8 @@ fn telemetry_record(handle: AppHandle, app: State<'_, App>, on: bool) -> Result<
     {
         let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{}", path.display())).spawn();
     }
+    #[cfg(target_os = "linux")]
+    linux::open(&dir.to_string_lossy());
     Ok(Some(path.to_string_lossy().into_owned()))
 }
 
@@ -343,24 +372,24 @@ async fn wheel(clicks: i32, mods: Option<String>, anywhere: bool) -> Result<(), 
     if !anywhere && !game_focused() {
         return Err("no-game".into());
     }
-    #[cfg(windows)]
+    #[cfg(any(windows, target_os = "linux"))]
     {
-        if !win::is_elevated() && win::foreground_elevated() {
+        if game_out_of_reach() {
             return Err("blocked".into());
         }
         if held.is_empty() {
-            return win::wheel(clicks);
+            return input::wheel(clicks);
         }
         // Like a chord: the modifier lands a frame before the wheel and leaves a frame after.
         const GAP_MS: u64 = 25;
-        win::send(&held, false)?;
+        input::send(&held, false)?;
         tokio_sleep(GAP_MS).await;
-        let r = win::wheel(clicks);
+        let r = input::wheel(clicks);
         tokio_sleep(GAP_MS).await;
-        let up = win::send(&held, true);
+        let up = input::send(&held, true);
         r.and(up)
     }
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = (clicks, held);
         Err("not-windows".into())
@@ -370,25 +399,25 @@ async fn wheel(clicks: i32, mods: Option<String>, anywhere: bool) -> Result<(), 
 /// Presses or releases a chord. Modifiers go down a moment before the key and come up a
 /// moment after it: the game reads input once a frame, and a modifier landing in the
 /// same frame as its key is missed (RCtrl+F2 then reads as F2, the starmap).
-#[cfg(windows)]
+#[cfg(any(windows, target_os = "linux"))]
 async fn press(chord: &[keys::Key], up: bool) -> Result<(), String> {
     const GAP_MS: u64 = 25;
     let (mods, key) = chord.split_at(chord.len().saturating_sub(1));
     if mods.is_empty() {
-        return win::send(key, up);
+        return input::send(key, up);
     }
     if up {
-        win::send(key, true)?;
+        input::send(key, true)?;
         tokio_sleep(GAP_MS).await;
-        win::send(mods, true)
+        input::send(mods, true)
     } else {
-        win::send(mods, false)?;
+        input::send(mods, false)?;
         tokio_sleep(GAP_MS).await;
-        win::send(key, false)
+        input::send(key, false)
     }
 }
 
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 async fn tokio_sleep(ms: u64) {
     tauri::async_runtime::spawn_blocking(move || std::thread::sleep(Duration::from_millis(ms))).await.ok();
 }
@@ -397,8 +426,8 @@ fn release_all(app: &App) {
     let held: Vec<String> = app.held.lock().unwrap().drain().collect();
     for spec in held {
         if let Ok(_c) = keys::chord(&spec) {
-            #[cfg(windows)]
-            let _ = win::send(&_c, true);
+            #[cfg(any(windows, target_os = "linux"))]
+            let _ = input::send(&_c, true);
         }
     }
 }
@@ -466,7 +495,9 @@ struct ReportInfo {
 fn report_info() -> ReportInfo {
     #[cfg(windows)]
     let os = win::windows_version();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    let os = linux::version();
+    #[cfg(not(any(windows, target_os = "linux")))]
     let os = std::env::consts::OS.to_string();
     ReportInfo { os, webview: tauri::webview_version().unwrap_or_default() }
 }
@@ -489,6 +520,8 @@ fn save_report(handle: AppHandle, text: String) -> Result<String, String> {
     {
         let _ = std::process::Command::new("explorer.exe").arg(format!("/select,{}", path.display())).spawn();
     }
+    #[cfg(target_os = "linux")]
+    linux::open(&dir.to_string_lossy());
     Ok(path.to_string_lossy().into_owned())
 }
 
@@ -505,7 +538,11 @@ fn report_issue(title: String, body: String) -> bool {
     {
         win::open_url(&url)
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        linux::open(&url)
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let _ = url;
         false
@@ -525,7 +562,9 @@ struct Perf {
 fn perf(app: State<'_, App>) -> Perf {
     #[cfg(windows)]
     let (ticks, mem) = win::usage();
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    let (ticks, mem) = linux::usage();
+    #[cfg(not(any(windows, target_os = "linux")))]
     let (ticks, mem) = (0u64, 0u64);
     let now = std::time::Instant::now();
     let cores = std::thread::available_parallelism().map_or(1, |n| n.get()) as f64;
@@ -773,6 +812,8 @@ fn set_pref(handle: AppHandle, app: State<'_, App>, name: String, value: bool) {
     if name == "autostart" {
         #[cfg(windows)]
         win::set_autostart(value);
+        #[cfg(target_os = "linux")]
+        linux::set_autostart(value);
         if let Some(item) = handle.try_state::<TrayAutostart>() {
             let _ = item.0.set_checked(value);
         }
@@ -793,6 +834,8 @@ fn tray_autostart(handle: &AppHandle) {
     save_prefs(handle, &p);
     #[cfg(windows)]
     win::set_autostart(p.autostart);
+    #[cfg(target_os = "linux")]
+    linux::set_autostart(p.autostart);
     if let Some(item) = handle.try_state::<TrayAutostart>() {
         let _ = item.0.set_checked(p.autostart);
     }
@@ -877,13 +920,17 @@ fn show_panel(handle: &AppHandle, on: bool) {
     if on {
         #[cfg(windows)]
         win::show_no_activate();
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        linux::show(&w, true);
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = w.show();
         place(&w);
     } else {
         #[cfg(windows)]
         win::hide_panel();
-        #[cfg(not(windows))]
+        #[cfg(target_os = "linux")]
+        linux::show(&w, false);
+        #[cfg(not(any(windows, target_os = "linux")))]
         let _ = w.hide();
     }
     if let Some(item) = handle.try_state::<TrayToggle>() {
@@ -1005,7 +1052,7 @@ async fn night_backlight(handle: AppHandle, level: Option<u32>) -> Result<Option
 }
 
 /// Star Citizen started: wake the screen, show the panel and wait for it to exit.
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 fn game_started(handle: &AppHandle, pid: u32) {
     let app = handle.state::<App>();
     if app.game.swap(pid, Ordering::SeqCst) == pid {
@@ -1025,6 +1072,10 @@ fn game_started(handle: &AppHandle, pid: u32) {
                 }
             }
             win::forget_game();
+        }
+        #[cfg(target_os = "linux")]
+        while linux::alive(pid) {
+            std::thread::sleep(Duration::from_secs(5));
         }
         let app = h.state::<App>();
         if app.game.compare_exchange(pid, 0, Ordering::SeqCst, Ordering::SeqCst).is_ok() {
@@ -1132,7 +1183,15 @@ fn display_list(w: &WebviewWindow) -> Vec<Disp> {
             .map(|d| Disp { id: d.id, name: d.name, rect: d.rect, primary: d.primary, touch: d.touch, scale: d.scale })
             .collect()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "linux")]
+    {
+        // Which display a touchscreen belongs to is the desktop's setting, and not told.
+        linux::displays(w)
+            .into_iter()
+            .map(|d| Disp { id: d.id, name: d.name, rect: d.rect, primary: d.primary, touch: false, scale: d.scale })
+            .collect()
+    }
+    #[cfg(not(any(windows, target_os = "linux")))]
     {
         let primary = w.primary_monitor().ok().flatten();
         w.available_monitors()
@@ -1262,11 +1321,17 @@ fn identify_screens(handle: AppHandle) {
             .visible(false)
             .build();
         if let Ok(b) = made {
-            // Position first, so the size is taken at the scale of that display.
-            let _ = b.set_position(PhysicalPosition::new(d.rect.0 + (d.rect.2 - bw) / 2, d.rect.1 + (d.rect.3 - bh) / 2));
-            let _ = b.set_size(tauri::PhysicalSize::new(bw as u32, bh as u32));
-            let _ = b.set_position(PhysicalPosition::new(d.rect.0 + (d.rect.2 - bw) / 2, d.rect.1 + (d.rect.3 - bh) / 2));
-            let _ = b.show();
+            #[cfg(target_os = "linux")]
+            linux::show_label(&b, d.rect, (bw, bh));
+            #[cfg(not(target_os = "linux"))]
+            {
+                // Position first, so the size is taken at the scale of that display.
+                let at = PhysicalPosition::new(d.rect.0 + (d.rect.2 - bw) / 2, d.rect.1 + (d.rect.3 - bh) / 2);
+                let _ = b.set_position(at);
+                let _ = b.set_size(tauri::PhysicalSize::new(bw as u32, bh as u32));
+                let _ = b.set_position(at);
+                let _ = b.show();
+            }
             labels.push(label);
         }
     }
@@ -1285,7 +1350,13 @@ fn place(w: &WebviewWindow) {
         Some((x, y, wd, ht)) => {
             #[cfg(windows)]
             let got = win::place(x, y, wd, ht);
-            #[cfg(not(windows))]
+            // The size follows once the desktop has given it (see resized).
+            #[cfg(target_os = "linux")]
+            let got: Option<fit::Rect> = {
+                linux::place(w, (x, y, wd, ht));
+                None
+            };
+            #[cfg(not(any(windows, target_os = "linux")))]
             let got = {
                 let _ = w.set_position(PhysicalPosition::new(x, y));
                 let _ = w.set_size(tauri::PhysicalSize::new(wd as u32, ht as u32));
@@ -1298,9 +1369,22 @@ fn place(w: &WebviewWindow) {
         None => {
             // Only one display: a 2560 x 720 window on it, at half size in points, so a Retina
             // screen shows it at full resolution and labels stay readable.
-            let _ = w.set_size(tauri::LogicalSize::new(1280.0, 360.0));
-            let _ = w.set_position(PhysicalPosition::new(40, 40));
+            #[cfg(target_os = "linux")]
+            linux::place_window(w, (1280, 360));
+            #[cfg(not(target_os = "linux"))]
+            {
+                let _ = w.set_size(tauri::LogicalSize::new(1280.0, 360.0));
+                let _ = w.set_position(PhysicalPosition::new(40, 40));
+            }
         }
+    }
+}
+
+/// The console got a new size from the desktop.
+#[cfg(target_os = "linux")]
+fn resized(w: &WebviewWindow, (wd, ht): (i32, i32)) {
+    if let Some(r) = edge_rect(w) {
+        record_fit(w.app_handle(), r, (r.0, r.1, wd, ht));
     }
 }
 
@@ -1348,7 +1432,9 @@ fn watch_game(handle: AppHandle) {
                 since_scan = Duration::ZERO;
                 #[cfg(windows)]
                 let from_exe = win::foreground_exe().and_then(|e| game::channel_from_exe(&e));
-                #[cfg(not(windows))]
+                #[cfg(target_os = "linux")]
+                let from_exe = Some(handle.state::<App>().game.load(Ordering::SeqCst)).filter(|p| *p != 0).and_then(linux::channel_of);
+                #[cfg(not(any(windows, target_os = "linux")))]
                 let from_exe: Option<PathBuf> = None;
                 let found = from_exe.or_else(|| game::find_channel(None));
                 let state = handle.state::<App>();
@@ -1528,8 +1614,8 @@ impl phone::Host for PhoneHost {
         for spec in held {
             if let Ok(_c) = keys::chord(&spec) {
                 self.0.state::<App>().held.lock().unwrap().remove(&spec);
-                #[cfg(windows)]
-                let _ = win::send(&_c, true);
+                #[cfg(any(windows, target_os = "linux"))]
+                let _ = input::send(&_c, true);
             }
         }
     }
@@ -1546,6 +1632,7 @@ fn tray(handle: &AppHandle) -> tauri::Result<()> {
     let quit_item = MenuItem::with_id(handle, "quit", "Quit", true, None::<&str>)?;
     let sep = || PredefinedMenuItem::separator(handle);
     let (s1, s2, s3) = (sep()?, sep()?, sep()?);
+    #[cfg_attr(not(windows), allow(unused_mut))]
     let mut items: Vec<&dyn tauri::menu::IsMenuItem<tauri::Wry>> =
         vec![&version, &s1, &toggle, &settings, &setup, &s2, &autostart, &update, &s3, &quit_item];
     // The Microsoft Store updates its own copy.
@@ -1577,7 +1664,23 @@ fn tray(handle: &AppHandle) -> tauri::Result<()> {
     Ok(())
 }
 
+/// Looks for the game every few seconds: a desktop doesn't tell when another program starts.
+#[cfg(target_os = "linux")]
+fn watch_start(handle: AppHandle) {
+    std::thread::spawn(move || loop {
+        if handle.state::<App>().game.load(Ordering::SeqCst) == 0 {
+            if let Some(pid) = linux::find_game() {
+                let h = handle.clone();
+                let _ = handle.run_on_main_thread(move || game_started(&h, pid));
+            }
+        }
+        std::thread::sleep(Duration::from_secs(4));
+    });
+}
+
 fn main() {
+    #[cfg(target_os = "linux")]
+    linux::pick_backend();
     tauri::Builder::default()
         // Starting the app again (from the Start menu while it sits in the tray) shows it.
         .plugin(tauri_plugin_single_instance::init(|h, _, _| wake(h)))
@@ -1599,6 +1702,10 @@ fn main() {
                 // Also keeps the path right after the app moves or updates.
                 win::set_autostart(true);
             }
+            #[cfg(target_os = "linux")]
+            if prefs.autostart {
+                linux::set_autostart(true);
+            }
             if first_run {
                 save_prefs(&handle, &prefs);
             }
@@ -1618,7 +1725,21 @@ fn main() {
                 let got = win::setup_panel(raw, x, y, wd, ht);
                 record_fit(&handle, (x, y, wd, ht), got);
             }
-            #[cfg(not(windows))]
+            #[cfg(target_os = "linux")]
+            {
+                linux_input::device();
+                linux::setup_panel(&w)?;
+                place(&w);
+                linux::show(&w, true);
+                let console = w.clone();
+                w.on_window_event(move |e| {
+                    if let tauri::WindowEvent::CloseRequested { api, .. } = e {
+                        api.prevent_close();
+                        linux::reopen(&console);
+                    }
+                });
+            }
+            #[cfg(not(any(windows, target_os = "linux")))]
             {
                 place(&w);
                 w.show()?;
@@ -1640,6 +1761,8 @@ fn main() {
                     game_started(&handle, pid);
                 }
             }
+            #[cfg(target_os = "linux")]
+            watch_start(handle.clone());
             if handle.state::<App>().game.load(Ordering::SeqCst) == 0 {
                 #[cfg(windows)]
                 let background = std::env::args().any(|a| a == "--background") || win::started_at_signin();
@@ -1664,6 +1787,16 @@ fn main() {
                         }
                         let _ = h2.emit("displays", ());
                     });
+                });
+            }
+            #[cfg(target_os = "linux")]
+            {
+                let h = handle.clone();
+                linux::on_display_change(move || {
+                    if let Some(w) = h.get_webview_window("main") {
+                        place(&w);
+                    }
+                    let _ = h.emit("displays", ());
                 });
             }
             Ok(())

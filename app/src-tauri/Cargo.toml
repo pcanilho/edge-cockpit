@@ -78,6 +78,14 @@ windows = { version = "0.101", features = [
   "Storage_Streams",
 ] }
 
+[target.'cfg(target_os = "linux")'.dependencies]
+# A window that never takes the focus on Wayland; the same GTK the window library uses.
+gtk = "0.18"
+gtk-layer-shell = { version = "0.8", features = ["v0_6"] }
+# Key presses: the virtual keyboard, and which window is in front.
+libc = "0.2"
+x11rb = { version = "0.14", default-features = false, features = ["xtest"] }
+
 [profile.release]
 lto = true
 codegen-units = 1

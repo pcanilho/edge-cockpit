@@ -1,0 +1,79 @@
+name: Linux
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: linux
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: |
+            app/src-tauri
+            app/src-tauri/contract
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: What the app and its test need
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends \
+            libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell-dev protobuf-compiler \
+            webkit2gtk-driver dbus-daemon xwayland xterm sway grim wayvnc mutter xdotool imagemagick python3-gi \
+            wine wine64 gcc-mingw-w64-x86-64
+      - name: Page files
+        working-directory: app
+        run: |
+          npm ci
+          node scripts/sync.mjs
+      - name: No warnings on Linux
+        working-directory: app/src-tauri
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: App
+        working-directory: app/src-tauri
+        run: cargo build --locked --features tauri/custom-protocol
+      - name: CIG's mock game
+        working-directory: app/src-tauri/contract
+        run: cargo build --locked --example mock-game
+      - name: Finds the game, links to it, and presses reach it without taking the focus
+        run: |
+          x86_64-w64-mingw32-gcc -municode -mwindows -Wall -o "$RUNNER_TEMP/StarCitizen.exe" app/test/wine-game.c
+          for desktop in sway gnome; do
+            echo "== $desktop"
+            /usr/bin/python3 app/test/linux.py app/src-tauri/target/debug/edge-cockpit app/src-tauri/contract/target/debug/examples/mock-game --game "$RUNNER_TEMP/StarCitizen.exe" --desktop "$desktop" --shots shots || failed=1
+          done
+          exit "${failed:-0}"
+      - name: The virtual keyboard types what it is told
+        working-directory: app/src-tauri
+        env:
+          # It reads the keyboard back, which takes root.
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER: sudo
+        run: |
+          sudo modprobe uinput || { sudo apt-get install -y -q "linux-modules-extra-$(uname -r)" && sudo modprobe uinput; }
+          cargo test --locked -- --ignored uinput
+      - name: Screenshots and logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: linux
+          path: shots
+          if-no-files-found: ignore

@@ -57,7 +57,7 @@ jobs:
         working-directory: app/src-tauri
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+          sudo apt-get install -y -q --no-install-recommends libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libgtk-layer-shell-dev
           cargo test --locked
       - name: The telemetry link agrees with CIG's schema and links to its mock game
         working-directory: app/src-tauri/contract

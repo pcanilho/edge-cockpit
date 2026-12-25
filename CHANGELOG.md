@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Runs on Linux, from source for now.** The console finds the game in its Wine or Proton prefix (Linux Users Group helper, Lutris, Heroic, Faugus, Bottles, Steam), links to its telemetry, and never takes the focus from it. Tested on Sway and GNOME.
+- **Keys on Linux.** Keys, holds, the wheel and mouse buttons go to the game only while it is in front, through a virtual keyboard. Without the right to make one they go through X11, and KDE Plasma and GNOME may ask you to allow that. A game set to run on Wayland itself, or inside Gamescope, gets no keys yet.
+
 ## 0.16.0
 
 - **Approach shows the ground you flew over.** The height you measured draws the ground behind the ship, with the path down and where it meets the ground at this rate. Ahead of the ship nothing is measured, and the page says so.
