@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.17.0
 
-- **Linux (beta)**: an AppImage, a .deb and an .rpm. The console finds the game in its Wine or Proton prefix, links to its telemetry and never takes the focus from it. Tested on virtual Sway and GNOME desktops, not yet with the real game. [How to install](docs/linux.md).
+- **Linux (beta)**: an AppImage, a .deb and an .rpm. The console finds the game in its Wine or Proton prefix, links to its telemetry and never takes the focus from it. Tested on virtual Sway and GNOME desktops, not yet with the real game.
 - **Keys on Linux.** Keys, holds, the wheel and mouse buttons go to the game only while it is in front, through a virtual keyboard. Without the right to make one they go through X11, and KDE Plasma and GNOME may ask you to allow that. A game set to run on Wayland itself, or inside Gamescope, gets no keys yet.
 
 ## 0.16.0

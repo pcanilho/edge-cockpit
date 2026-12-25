@@ -28,6 +28,8 @@ From the [Microsoft Store](https://apps.microsoft.com/detail/9N40T11TSHC1) (upda
 
 The welcome screen does the rest: screen, ship pages, telemetry, phone pairing.
 
+**Linux (beta)**: AppImage, .deb or .rpm from the [latest release](../../releases/latest). Tested on virtual desktops, not yet with the real game. [docs/linux.md](docs/linux.md).
+
 ## What it does
 
 - **Ship pages** per role (fighter, mining, salvage, cargo and more), plus On foot, MFD, Map with a 3D system chart, Log and Verse (market, timers, server status). [Change a ship's role](docs/ships.md).
