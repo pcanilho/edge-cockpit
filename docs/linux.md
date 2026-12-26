@@ -1,6 +1,6 @@
 # Linux (beta)
 
-Same console, same keybinds, same telemetry as on Windows. Every change is tested on virtual Sway and GNOME desktops, with CIG's mock game and a Windows program in Wine. Nobody has tested it with the real game yet: [tell us how it goes](https://github.com/pcanilho/edge-cockpit/issues/new?template=bug.yml).
+Same console, same keybinds, same telemetry as on Windows. Every change is tested on virtual Sway and GNOME desktops, with CIG's mock game and a Windows program in Wine. [Tell us how it goes](https://github.com/pcanilho/edge-cockpit/issues/new?template=bug.yml).
 
 ## Install
 
