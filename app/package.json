@@ -14,10 +14,10 @@
   },
   "devDependencies": {
     "@fontsource/chakra-petch": "5.3.1",
-    "@fontsource/inter": "5.3.1",
+    "@fontsource/inter": "5.3.2",
     "@fontsource/jetbrains-mono": "5.3.1",
-    "@tauri-apps/cli": "2.13.0",
-    "playwright": "1.65.2",
-    "three": "0.187.0"
+    "@tauri-apps/cli": "2.13.1",
+    "playwright": "1.66.1",
+    "three": "0.188.0"
   }
 }
