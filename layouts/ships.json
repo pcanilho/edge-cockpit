@@ -1,6 +1,6 @@
 {
  "source": "https://api.star-citizen.wiki",
- "gameVersion": "4.10.3-LIVE.13165946",
+ "gameVersion": "5.0.0-LIVE.13486822",
  "roles": [
   "light-fighter",
   "heavy-fighter",
@@ -13,13 +13,6 @@
  ],
  "ships": {
   "AEGS_Avenger_Stalker": {
-   "name": "Aegis Avenger Stalker",
-   "role": "light-fighter",
-   "has": [
-    "missiles"
-   ]
-  },
-  "AEGS_Avenger_Stalker_Display": {
    "name": "Aegis Avenger Stalker",
    "role": "light-fighter",
    "has": [
@@ -109,16 +102,6 @@
    "role": "multi-crew",
    "has": []
   },
-  "AEGS_Idris_P_FW_25": {
-   "name": "Aegis Idris-P",
-   "role": "multi-crew",
-   "has": []
-  },
-  "AEGS_Idris_P_TSG": {
-   "name": "Aegis Idris-P",
-   "role": "multi-crew",
-   "has": []
-  },
   "AEGS_Javelin": {
    "name": "Aegis Javelin",
    "role": "multi-crew",
@@ -128,11 +111,6 @@
   },
   "AEGS_Reclaimer": {
    "name": "Aegis Reclaimer",
-   "role": "salvage",
-   "has": []
-  },
-  "AEGS_Reclaimer_Showdown": {
-   "name": "Aegis Reclaimer 2949 Best In Show Edition",
    "role": "salvage",
    "has": []
   },
@@ -208,6 +186,13 @@
     "missiles"
    ]
   },
+  "AEGS_Tiburon_Collector_Military": {
+   "name": "Aegis Tiburon Wikelo War Special",
+   "role": "multi-crew",
+   "has": [
+    "missiles"
+   ]
+  },
   "AEGS_Vanguard": {
    "name": "Aegis Vanguard Warden",
    "role": "multi-crew",
@@ -258,18 +243,13 @@
     "missiles"
    ]
   },
+  "ANVL_Auxilia": {
+   "name": "Anvil HM6 Auxilia",
+   "role": "ground",
+   "has": []
+  },
   "ANVL_Ballista": {
    "name": "Anvil HM6 Ballista",
-   "role": "ground",
-   "has": []
-  },
-  "ANVL_Ballista_Dunestalker": {
-   "name": "Anvil HM6 Ballista Dunestalker",
-   "role": "ground",
-   "has": []
-  },
-  "ANVL_Ballista_Snowblind": {
-   "name": "Anvil HM6 Ballista Snowblind",
    "role": "ground",
    "has": []
   },
@@ -295,11 +275,6 @@
    ]
   },
   "ANVL_Carrack": {
-   "name": "Anvil Carrack",
-   "role": "multi-crew",
-   "has": []
-  },
-  "ANVL_Carrack_BIS2950": {
    "name": "Anvil Carrack",
    "role": "multi-crew",
    "has": []
@@ -543,11 +518,6 @@
    "role": "multi-crew",
    "has": []
   },
-  "ANVL_Valkyrie_BIS2950": {
-   "name": "Anvil Valkyrie",
-   "role": "multi-crew",
-   "has": []
-  },
   "ARGO_ATLS": {
    "name": "Argo ATLS",
    "role": "ground",
@@ -623,7 +593,7 @@
    ]
   },
   "ARGO_MPUV_1T": {
-   "name": "Argo MPUV Tractor",
+   "name": "Argo MPUV",
    "role": "cargo",
    "has": [
     "tractor"
@@ -821,13 +791,6 @@
     "tractor"
    ]
   },
-  "DRAK_Caterpillar_Boarded_ShatteredBlade": {
-   "name": "Drake Caterpillar",
-   "role": "cargo",
-   "has": [
-    "tractor"
-   ]
-  },
   "DRAK_Caterpillar_Pirate": {
    "name": "Drake Caterpillar Pirate",
    "role": "cargo",
@@ -850,6 +813,13 @@
    ]
   },
   "DRAK_Command_Module": {
+   "name": "Drake Command Module",
+   "role": "cargo",
+   "has": [
+    "tractor"
+   ]
+  },
+  "DRAK_Command_Module_Collector_Industrial": {
    "name": "Drake Command Module",
    "role": "cargo",
    "has": [
@@ -885,14 +855,6 @@
     "tractor"
    ]
   },
-  "DRAK_Cutlass_Black_BIS2950": {
-   "name": "Drake Cutlass Black",
-   "role": "cargo",
-   "has": [
-    "missiles",
-    "tractor"
-   ]
-  },
   "DRAK_Cutlass_Black_Exec_Military": {
    "name": "Cutlass Black PYAM Exec",
    "role": "cargo",
@@ -917,20 +879,7 @@
     "qed"
    ]
   },
-  "DRAK_Cutlass_Blue_BIS2950": {
-   "name": "Drake Cutlass Blue",
-   "role": "heavy-fighter",
-   "has": [
-    "missiles",
-    "qed"
-   ]
-  },
   "DRAK_Cutlass_Red": {
-   "name": "Drake Cutlass Red",
-   "role": "medical",
-   "has": []
-  },
-  "DRAK_Cutlass_Red_BIS2950": {
    "name": "Drake Cutlass Red",
    "role": "medical",
    "has": []
@@ -1015,6 +964,21 @@
     "missiles"
    ]
   },
+  "DRAK_Ironclad_Assault_Collector_Military": {
+   "name": "Drake Ironclad Assault Wikelo War Special",
+   "role": "multi-crew",
+   "has": [
+    "missiles"
+   ]
+  },
+  "DRAK_Ironclad_Collector_Industrial": {
+   "name": "Drake Ironclad Wikelo Work Special",
+   "role": "cargo",
+   "has": [
+    "missiles",
+    "tractor"
+   ]
+  },
   "DRAK_Marauder": {
    "name": "Drake Marauder",
    "role": "light-fighter",
@@ -1029,6 +993,13 @@
   },
   "DRAK_Pitbull": {
    "name": "Drake Pitbull",
+   "role": "light-fighter",
+   "has": [
+    "missiles"
+   ]
+  },
+  "DRAK_Pitbull_Collector_Stealth": {
+   "name": "Drake Pitbull Wikelo Sneak Special",
    "role": "light-fighter",
    "has": [
     "missiles"
@@ -1135,6 +1106,11 @@
    "role": "ground",
    "has": []
   },
+  "GRIN_MFC": {
+   "name": "Greycat MFC",
+   "role": "ground",
+   "has": []
+  },
   "GRIN_MTC": {
    "name": "Greycat MTC",
    "role": "ground",
@@ -1147,12 +1123,12 @@
   },
   "GRIN_ROC": {
    "name": "Greycat ROC",
-   "role": "ground",
+   "role": "mining",
    "has": []
   },
   "GRIN_ROC_DS": {
    "name": "Greycat ROC-DS",
-   "role": "ground",
+   "role": "mining",
    "has": []
   },
   "GRIN_STV": {
@@ -1325,6 +1301,16 @@
    "role": "mining",
    "has": []
   },
+  "MISC_Raptor": {
+   "name": "MISC RAPTOR",
+   "role": "ground",
+   "has": []
+  },
+  "MISC_Raptor_Cargo": {
+   "name": "MISC PELICAN",
+   "role": "ground",
+   "has": []
+  },
   "MISC_Razor": {
    "name": "Mirai Razor",
    "role": "light-fighter",
@@ -1419,6 +1405,13 @@
   },
   "MISC_Starlite": {
    "name": "MISC Starlite",
+   "role": "light-fighter",
+   "has": [
+    "missiles"
+   ]
+  },
+  "MISC_Starlite_Collector_Industrial": {
+   "name": "MISC Starlite Wikelo Work Special",
    "role": "light-fighter",
    "has": [
     "missiles"
@@ -1532,13 +1525,6 @@
     "missiles"
    ]
   },
-  "ORIG_600i_BIS2951": {
-   "name": "Origin 600i 2951 BIS",
-   "role": "multi-crew",
-   "has": [
-    "missiles"
-   ]
-  },
   "ORIG_600i_Executive_Edition": {
    "name": "Origin 600i Executive Edition",
    "role": "multi-crew",
@@ -1572,8 +1558,22 @@
     "missiles"
    ]
   },
+  "ORIG_m60": {
+   "name": "Origin M60",
+   "role": "light-fighter",
+   "has": [
+    "missiles"
+   ]
+  },
   "ORIG_m80": {
    "name": "Origin M80",
+   "role": "heavy-fighter",
+   "has": [
+    "missiles"
+   ]
+  },
+  "ORIG_m80_Collector_Stealth": {
+   "name": "Origin M80 Wikelo Sneak Special",
    "role": "heavy-fighter",
    "has": [
     "missiles"
@@ -1657,13 +1657,6 @@
     "missiles"
    ]
   },
-  "RSI_Constellation_Andromeda_GS_Display": {
-   "name": "RSI Constellation Mk IV Andromeda",
-   "role": "multi-crew",
-   "has": [
-    "missiles"
-   ]
-  },
   "RSI_Constellation_Aquila_GS": {
    "name": "RSI Constellation Mk IV Aquila",
    "role": "multi-crew",
@@ -1672,13 +1665,6 @@
    ]
   },
   "RSI_Constellation_Mk5_Centaurus": {
-   "name": "RSI Constellation Mk V Centaurus",
-   "role": "multi-crew",
-   "has": [
-    "missiles"
-   ]
-  },
-  "RSI_Constellation_Mk5_Centaurus_Display": {
    "name": "RSI Constellation Mk V Centaurus",
    "role": "multi-crew",
    "has": [
@@ -1801,7 +1787,7 @@
    ]
   },
   "RSI_Polaris_Collector_Military": {
-   "name": "RSI Polaris",
+   "name": "RSI Polaris Wikelo Special",
    "role": "multi-crew",
    "has": [
     "missiles"
@@ -1842,13 +1828,6 @@
     "missiles"
    ]
   },
-  "RSI_Skylark_Display": {
-   "name": "RSI Skylark",
-   "role": "light-fighter",
-   "has": [
-    "missiles"
-   ]
-  },
   "RSI_Ursa_Medivac": {
    "name": "RSI Ursa Medivac",
    "role": "ground",
@@ -1869,6 +1848,11 @@
    "role": "ground",
    "has": []
   },
+  "RSI_Ursa_Rover_Survey": {
+   "name": "RSI Ursa",
+   "role": "ground",
+   "has": []
+  },
   "RSI_Zeus_CL": {
    "name": "RSI Zeus Mk II CL",
    "role": "cargo",
@@ -1878,7 +1862,7 @@
    ]
   },
   "RSI_Zeus_CL_Collector_Indust": {
-   "name": "RSI Zeus Mk II CL",
+   "name": "RSI Zeus Mk II CL Wikelo Work Special",
    "role": "cargo",
    "has": [
     "missiles",
